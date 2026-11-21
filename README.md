@@ -72,7 +72,12 @@ Prepared configuration:
 
 Import the future GitHub repository into Vercel, set `main` as the production branch, and use `dev` for preproduction. Use separate Supabase variables for each environment. Set `VITE_APP_ENV=preprod` for `dev` and `production` for `main`. The build also recognizes Vercel's `dev` branch to show the **Préprod** badge. Version 0.3.0 is visible on desktop and mobile. Configure Deployment Checks using the GitHub `Quality / verify` status to prevent publishing a failing revision. Enable automatic deletion of merged branches and remove feature branches only after their changes reach production.
 
-Vercel project creation and CLI authentication succeeded. The GitHub installation of Vercel uses restricted repository access and does not yet include `Arnaud80/tidykinly`; add this repository at https://github.com/settings/installations/146382258 to complete the Git connection. No deployment is reported as successful until verified. The application remains available locally in demo mode.
+Both Vercel projects are connected to GitHub and their initial deployments are **READY**:
+
+- Preproduction: https://tidykinly-preprod.vercel.app — branch `dev`, with `VITE_APP_ENV=preprod` in all Vercel environments. Its domain tracks `dev`; other branches are ignored by its build command.
+- Production: https://tidykinly-prod.vercel.app — branch `main`, with `VITE_APP_ENV=production` in the production environment. Other branches are ignored by its build command.
+
+Vercel Authentication remains enabled. The initial deployment states and Git commit refs were verified through Vercel; hosted HTTP/browser acceptance testing was not performed. The CLI created automation bypass secrets while attempting HTTP verification; those newly created secrets were immediately revoked without being used. Neither deployment is connected to Supabase yet, so both explicitly run in demo mode.
 
 ## Task catalog settings
 

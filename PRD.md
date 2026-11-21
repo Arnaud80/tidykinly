@@ -164,7 +164,7 @@ Le catalogue des tâches est disponible dans les paramètres : liste, création 
 
 ## État de l’implémentation — 0.3.0
 
-Le nom public du thème est corrigé et la saisie d’un seul nom par tâche est opérationnelle. Le batch de traduction quotidienne est préparé et testé avec fournisseur simulé et PostgreSQL embarqué ; il n’est pas activé. Le dépôt GitHub et les projets Vercel Préprod/Prod sont créés ; Supabase est en attente, sans modification des projets existants. L’application locale reste en démonstration jusqu’au raccordement des données réelles.
+Le nom public du thème est corrigé et la saisie d’un seul nom par tâche est opérationnelle. Le batch de traduction quotidienne est préparé et testé avec fournisseur simulé et PostgreSQL embarqué ; il n’est pas activé. Le dépôt GitHub et les projets Vercel Préprod/Prod sont créés et reliés. Les premiers déploiements sont prêts sur les branches `dev` et `main`, avec protection Vercel conservée. Supabase est en attente, sans modification des projets existants. L’application locale reste en démonstration jusqu’au raccordement des données réelles.
 
 ## Décisions ouvertes
 

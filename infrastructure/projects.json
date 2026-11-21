@@ -11,14 +11,20 @@
     "preprod": {
       "name": "tidykinly-preprod",
       "projectId": "prj_8cBS3Fnu7ZF3unmhkIopnf427x5d",
-      "branch": "dev"
+      "branch": "dev",
+      "url": "https://tidykinly-preprod.vercel.app",
+      "deploymentId": "dpl_GRyxa6rhD2sbMqj7PhcxaGqWNYs2",
+      "deploymentStatus": "READY"
     },
     "production": {
       "name": "tidykinly-prod",
       "projectId": "prj_5SwBWxURFiWfzZ9SXuXKlFp55DhA",
-      "branch": "main"
+      "branch": "main",
+      "url": "https://tidykinly-prod.vercel.app",
+      "deploymentId": "dpl_DpXdE7gQX5XyrqX91fojtCnQVYPh",
+      "deploymentStatus": "READY"
     },
-    "gitConnectionStatus": "pending_repository_installation_access"
+    "gitConnectionStatus": "connected"
   },
   "supabase": {
     "organization": "DUHAMEL",
