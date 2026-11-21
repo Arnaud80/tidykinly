@@ -1,0 +1,371 @@
+export type Label = { fr: string; en: string };
+export type Theme = "warm" | "modern" | "modest";
+export type Member = {
+  id: string;
+  name: string;
+  role: "owner" | "adult" | "child";
+  canValidate: boolean;
+  avatar: string;
+};
+export type Room = { id: string; name: Label; icon: string };
+export type Task = {
+  sourceLanguage?: "fr" | "en";
+  revision?: number;
+  id: string;
+  name: Partial<Label>;
+  roomIds: string[];
+  difficulty: number;
+  minutes: number;
+  frequencyDays: number | null;
+  factor: number;
+};
+export type Completion = {
+  id: string;
+  requestId: string;
+  taskId: string;
+  performerId: string;
+  authorId: string;
+  roomIds: string[];
+  performedAt: string;
+  createdAt: string;
+  minutes: number;
+  points: number;
+  status: "provisional" | "validated" | "rejected" | "cancelled";
+};
+export type State = {
+  canConfigureTasks?: boolean;
+  householdId: string;
+  name: string;
+  timezone: string;
+  theme: Theme;
+  currentMemberId: string;
+  members: Member[];
+  rooms: Room[];
+  tasks: Task[];
+  completions: Completion[];
+  initial: Record<string, string>;
+};
+export const DAY = 86400000;
+export const active = (c: Completion) =>
+  c.status === "validated" || c.status === "provisional";
+export function points(difficulty: number, minutes: number) {
+  if (
+    !Number.isInteger(difficulty) ||
+    difficulty < 1 ||
+    difficulty > 5 ||
+    !Number.isInteger(minutes) ||
+    minutes < 1 ||
+    minutes > 1440
+  )
+    throw new Error("invalid_duration");
+  return difficulty * minutes;
+}
+export function latest(state: State, taskId: string, roomId: string) {
+  const dates = state.completions
+    .filter(
+      (c) => active(c) && c.taskId === taskId && c.roomIds.includes(roomId),
+    )
+    .map((c) => c.performedAt);
+  const baseline = state.initial[`${taskId}:${roomId}`];
+  if (baseline) dates.push(baseline);
+  return dates.sort().at(-1);
+}
+export function roomScore(
+  state: State,
+  roomId: string,
+  now = Date.now(),
+): number | null {
+  const tasks = state.tasks.filter(
+    (t) => t.frequencyDays && t.roomIds.includes(roomId),
+  );
+  if (!tasks.length || tasks.some((t) => !latest(state, t.id, roomId)))
+    return null;
+  const weights = tasks.reduce((s, t) => s + t.factor, 0);
+  return (
+    100 -
+    (tasks.reduce((s, t) => {
+      const frequency = t.frequencyDays! * DAY;
+      const due = Date.parse(latest(state, t.id, roomId)!) + frequency;
+      return s + Math.min(1, Math.max(0, (now - due) / frequency)) * t.factor;
+    }, 0) /
+      weights) *
+      100
+  );
+}
+export function houseScore(state: State, now = Date.now()) {
+  const scores = state.rooms
+    .map((r) => roomScore(state, r.id, now))
+    .filter((n): n is number => n !== null);
+  return scores.length
+    ? scores.reduce((a, b) => a + b, 0) / scores.length
+    : null;
+}
+export function scoreStatus(score: number | null) {
+  return score === null
+    ? "unknown"
+    : score >= 90
+      ? "clean"
+      : score >= 70
+        ? "care"
+        : score >= 40
+          ? "dirty"
+          : "late";
+}
+export function periodKey(
+  date: string,
+  period: "week" | "month" | "year",
+  timezone: string,
+) {
+  const p = new Intl.DateTimeFormat("en-CA", {
+    timeZone: timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(date));
+  const get = (type: string) => p.find((x) => x.type === type)!.value;
+  const day = `${get("year")}-${get("month")}-${get("day")}`;
+  if (period === "year") return day.slice(0, 4);
+  if (period === "month") return day.slice(0, 7);
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
+}
+export function ranking(
+  state: State,
+  period: "week" | "month" | "year",
+  now = new Date().toISOString(),
+) {
+  return state.members
+    .map((m) => ({
+      ...m,
+      ...state.completions
+        .filter(
+          (c) =>
+            active(c) &&
+            c.performerId === m.id &&
+            periodKey(c.performedAt, period, state.timezone) ===
+              periodKey(now, period, state.timezone),
+        )
+        .reduce(
+          (s, c) => ({
+            points: s.points + c.points,
+            provisional:
+              s.provisional + (c.status === "provisional" ? c.points : 0),
+          }),
+          { points: 0, provisional: 0 },
+        ),
+    }))
+    .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+export function trophies(state: State, memberId: string) {
+  const cs = state.completions.filter(
+    (c) => c.status === "validated" && c.performerId === memberId,
+  );
+  return {
+    firstTasks: [...new Set(cs.map((c) => c.taskId))],
+    milestones: [
+      5,
+      10,
+      20,
+      50,
+      100,
+      ...Array.from(
+        { length: Math.max(0, Math.floor(cs.length / 100) - 1) },
+        (_, i) => (i + 2) * 100,
+      ),
+    ].filter((n) => cs.length >= n),
+  };
+}
+export function declare(
+  state: State,
+  input: {
+    requestId: string;
+    taskId: string;
+    performerId: string;
+    roomIds: string[];
+    performedAt: string;
+    minutes: number;
+    confirmDuplicate?: boolean;
+  },
+  now = new Date().toISOString(),
+): State {
+  if (state.completions.some((c) => c.requestId === input.requestId))
+    return state;
+  const task = state.tasks.find((t) => t.id === input.taskId);
+  if (
+    !task ||
+    !state.members.some((m) => m.id === input.performerId) ||
+    !input.roomIds.length ||
+    new Set(input.roomIds).size !== input.roomIds.length ||
+    input.roomIds.some((id) => !task.roomIds.includes(id))
+  )
+    throw new Error("invalid_selection");
+  if (
+    !Number.isFinite(Date.parse(input.performedAt)) ||
+    Date.parse(input.performedAt) > Date.parse(now)
+  )
+    throw new Error("invalid_date");
+  const duplicate = state.completions.some(
+    (c) =>
+      active(c) &&
+      c.taskId === task.id &&
+      c.performedAt.slice(0, 16) === input.performedAt.slice(0, 16) &&
+      c.roomIds.some((id) => input.roomIds.includes(id)),
+  );
+  if (duplicate && !input.confirmDuplicate) throw new Error("duplicate");
+  const c: Completion = {
+    ...input,
+    id: crypto.randomUUID(),
+    authorId: state.currentMemberId,
+    createdAt: now,
+    points: points(task.difficulty, input.minutes),
+    status:
+      input.performerId === state.currentMemberId ? "provisional" : "validated",
+  };
+  return { ...state, completions: [...state.completions, c] };
+}
+export function changeStatus(
+  state: State,
+  id: string,
+  status: "validated" | "rejected" | "cancelled",
+): State {
+  const c = state.completions.find((c) => c.id === id),
+    member = state.members.find((m) => m.id === state.currentMemberId)!;
+  if (
+    !c ||
+    !active(c) ||
+    !(member.role === "owner" || member.canValidate) ||
+    (c.status === "provisional" &&
+      c.authorId === member.id &&
+      status !== "cancelled") ||
+    (c.status === "validated" && status !== "cancelled") ||
+    (c.status === "provisional" && status === "cancelled")
+  )
+    throw new Error("forbidden");
+  return {
+    ...state,
+    completions: state.completions.map((c) =>
+      c.id === id ? { ...c, status } : c,
+    ),
+  };
+}
+export function autoValidate(state: State, now = Date.now()): State {
+  return {
+    ...state,
+    completions: state.completions.map((c) =>
+      c.status === "provisional" && now - Date.parse(c.createdAt) >= 3 * DAY
+        ? { ...c, status: "validated" }
+        : c,
+    ),
+  };
+}
+export function setTheme(state: State, theme: Theme): State {
+  if (
+    state.members.find((m) => m.id === state.currentMemberId)?.role !== "owner"
+  )
+    throw new Error("forbidden");
+  return { ...state, theme };
+}
+export function initializeRoom(
+  state: State,
+  roomId: string,
+  date = new Date().toISOString(),
+): State {
+  const member = state.members.find((m) => m.id === state.currentMemberId);
+  if (member?.role !== "owner") throw new Error("forbidden");
+  const initial = { ...state.initial };
+  state.tasks
+    .filter((t) => t.frequencyDays && t.roomIds.includes(roomId))
+    .forEach((t) => {
+      initial[`${t.id}:${roomId}`] = date;
+    });
+  return { ...state, initial };
+}
+
+export type TaskInput = Omit<
+  Task,
+  "id" | "name" | "sourceLanguage" | "revision"
+> & {
+  id?: string;
+  language: "fr" | "en";
+  name: string;
+};
+
+export function availableTasks(state: State, language: "fr" | "en"): Task[] {
+  return state.tasks.filter((task) => !!task.name[language]?.trim());
+}
+
+export function canConfigureTasks(state: State): boolean {
+  const member = state.members.find(
+    (member) => member.id === state.currentMemberId,
+  );
+  return (
+    member?.role === "owner" ||
+    (member?.role === "adult" && state.canConfigureTasks === true)
+  );
+}
+
+export function saveTask(state: State, input: TaskInput): State {
+  if (!canConfigureTasks(state)) throw new Error("forbidden");
+  if (
+    !["fr", "en"].includes(input.language) ||
+    typeof input.name !== "string" ||
+    !input.name.trim() ||
+    [...input.name.trim()].length > 120
+  ) {
+    throw new Error("invalid_task_name");
+  }
+  points(input.difficulty, input.minutes);
+  if (
+    !Number.isInteger(input.factor) ||
+    input.factor < 1 ||
+    input.factor > 5 ||
+    (input.frequencyDays !== null &&
+      (!Number.isInteger(input.frequencyDays) ||
+        input.frequencyDays < 1 ||
+        input.frequencyDays > 3650))
+  ) {
+    throw new Error("invalid_task_settings");
+  }
+  if (
+    !Array.isArray(input.roomIds) ||
+    !input.roomIds.length ||
+    new Set(input.roomIds).size !== input.roomIds.length ||
+    input.roomIds.some((id) => !state.rooms.some((room) => room.id === id))
+  ) {
+    throw new Error("invalid_rooms");
+  }
+  if (
+    input.id !== undefined &&
+    !state.tasks.some((task) => task.id === input.id)
+  )
+    throw new Error("task_not_found");
+  const existing = state.tasks.find((task) => task.id === input.id);
+  const renamed =
+    !existing || existing.name[input.language] !== input.name.trim();
+  const task: Task = {
+    id: input.id ?? crypto.randomUUID(),
+    name: renamed
+      ? { [input.language]: input.name.trim() }
+      : { ...existing!.name },
+    sourceLanguage: renamed
+      ? input.language
+      : (existing!.sourceLanguage ?? "fr"),
+    revision: renamed
+      ? (existing?.revision ?? 0) + 1
+      : (existing!.revision ?? 1),
+    roomIds: [...input.roomIds],
+    difficulty: input.difficulty,
+    minutes: input.minutes,
+    frequencyDays: input.frequencyDays,
+    factor: input.factor,
+  };
+  return {
+    ...state,
+    tasks: input.id
+      ? state.tasks.map((existing) =>
+          existing.id === task.id ? task : existing,
+        )
+      : [...state.tasks, task],
+  };
+}
