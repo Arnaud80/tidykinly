@@ -1,0 +1,11 @@
+---
+description: Start the local server and provide its URL for user testing
+alwaysApply: true
+---
+
+# Local testing handoff
+
+- When the user needs to test the application, start or reuse its local development server.
+- Use `sh scripts/dev.sh` if the terminal does not initialize NVM.
+- Verify that the server responds before sharing its actual URL.
+- Keep the server running while the user tests; do not stop it during handoff.

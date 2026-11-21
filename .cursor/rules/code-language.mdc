@@ -1,0 +1,10 @@
+---
+description: Use English throughout the codebase and developer documentation
+alwaysApply: true
+---
+
+# Codebase language
+
+- Write source code, identifiers, comments, test descriptions, configuration comments, and developer documentation (including README.md) in English.
+- Keep application copy localized in French and English; this convention does not remove French translations.
+- Product specifications and historical design mockups may retain their original language.
