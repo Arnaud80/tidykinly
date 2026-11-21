@@ -72,7 +72,7 @@ Prepared configuration:
 
 Import the future GitHub repository into Vercel, set `main` as the production branch, and use `dev` for preproduction. Use separate Supabase variables for each environment. Set `VITE_APP_ENV=preprod` for `dev` and `production` for `main`. The build also recognizes Vercel's `dev` branch to show the **Préprod** badge. Version 0.3.0 is visible on desktop and mobile. Configure Deployment Checks using the GitHub `Quality / verify` status to prevent publishing a failing revision. Enable automatic deletion of merged branches and remove feature branches only after their changes reach production.
 
-Vercel project creation succeeded. Git connection and deployments require a valid CLI session for the newly created projects. The connector is authenticated, but its tools do not expose Git linking for an existing unlinked project.
+Vercel project creation and CLI authentication succeeded. The GitHub installation of Vercel uses restricted repository access and does not yet include `Arnaud80/tidykinly`; add this repository at https://github.com/settings/installations/146382258 to complete the Git connection. No deployment is reported as successful until verified. The application remains available locally in demo mode.
 
 ## Task catalog settings
 
