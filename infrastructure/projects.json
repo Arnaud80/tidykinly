@@ -1,10 +1,39 @@
 {
-  "github": {"repository": "Arnaud80/tidykinly", "visibility": "private", "productionBranch": "main", "preproductionBranch": "dev"},
+  "github": {
+    "repository": "Arnaud80/tidykinly",
+    "visibility": "private",
+    "productionBranch": "main",
+    "preproductionBranch": "dev",
+    "status": "main_and_dev_published"
+  },
   "vercel": {
     "teamId": "team_twHL2vA88Cll5MBY545YiQIG",
-    "preprod": {"name": "tidykinly-preprod", "projectId": "prj_8cBS3Fnu7ZF3unmhkIopnf427x5d"},
-    "production": {"name": "tidykinly-prod", "projectId": "prj_5SwBWxURFiWfzZ9SXuXKlFp55DhA"}
+    "preprod": {
+      "name": "tidykinly-preprod",
+      "projectId": "prj_8cBS3Fnu7ZF3unmhkIopnf427x5d",
+      "branch": "dev"
+    },
+    "production": {
+      "name": "tidykinly-prod",
+      "projectId": "prj_5SwBWxURFiWfzZ9SXuXKlFp55DhA",
+      "branch": "main"
+    },
+    "gitConnectionStatus": "pending_repository_installation_access"
   },
-  "supabase": {"organization": "DUHAMEL", "organizationId": "ufqaqvmrelgwtzkgdmbp", "status": "pending_free_project_limit", "requestedProjects": ["tidykinly-preprod", "tidykinly-prod"], "region": "eu-west-3"},
-  "translation": {"provider": "google-cloud-translation-nmt", "enabled": false, "dailyScheduleUtc": "05:20", "monthlyCharacterCapPerEnvironment": 200000}
+  "supabase": {
+    "organization": "DUHAMEL",
+    "organizationId": "ufqaqvmrelgwtzkgdmbp",
+    "status": "pending_free_project_limit",
+    "requestedProjects": [
+      "tidykinly-preprod",
+      "tidykinly-prod"
+    ],
+    "region": "eu-west-3"
+  },
+  "translation": {
+    "provider": "google-cloud-translation-nmt",
+    "enabled": false,
+    "dailyScheduleUtc": "05:20",
+    "monthlyCharacterCapPerEnvironment": 200000
+  }
 }
