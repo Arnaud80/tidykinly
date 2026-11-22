@@ -1,0 +1,9 @@
+project_id = "tidykinly"
+[auth]
+site_url = "https://tidykinly.vercel.app"
+additional_redirect_urls = ["https://tidykinly.vercel.app/**"]
+minimum_password_length = 8
+[auth.email]
+enabled = true
+enable_confirmations = true
+secure_password_change = true

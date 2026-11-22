@@ -183,7 +183,7 @@ function dialog() {
 }
 function render() {
   document.documentElement.lang = lang;
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.3.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}<small>${t("familyNote")}</small></div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div><button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button><button class="text-button" ${live ? 'id="logout"' : 'data-open="auth"'}>${live ? t("logout") : t("connect")}</button></div></div>${!live ? `<div class="demo-banner">${t("demo")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>` : ""}${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}<footer>Tidykinly v0.3.0 ${environment === "preprod" ? '<b class="preprod">Préprod</b>' : ""} <span>·</span> ${t("subtitle")}</footer></main></div>${dialog()}`;
+  app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.4.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}<small>${t("familyNote")}</small></div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div><button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button><button class="text-button" ${live ? 'id="logout"' : 'data-open="auth"'}>${live ? t("logout") : t("connect")}</button></div></div>${!live ? `<div class="demo-banner">${t("demo")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>` : ""}${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}<footer>Tidykinly v0.4.0 ${environment === "preprod" ? '<b class="preprod">Préprod</b>' : ""} <span>·</span> ${t("subtitle")}</footer></main></div>${dialog()}`;
   bind();
   if (modal) {
     const d = document.querySelector("dialog")!;
@@ -497,13 +497,12 @@ function bind() {
       busy = true;
       const f = new FormData(e.target as HTMLFormElement);
       try {
-        persist(
-          await mutate("create", {
-            name: f.get("householdName"),
-            memberName: f.get("name"),
-          }),
-        );
+        const created = await mutate("create", {
+          name: f.get("householdName"),
+          memberName: f.get("name"),
+        });
         live = true;
+        persist(created);
         modal = "";
         render();
       } catch {

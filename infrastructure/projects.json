@@ -8,38 +8,39 @@
   },
   "vercel": {
     "teamId": "team_twHL2vA88Cll5MBY545YiQIG",
-    "preprod": {
-      "name": "tidykinly-preprod",
-      "projectId": "prj_8cBS3Fnu7ZF3unmhkIopnf427x5d",
-      "branch": "dev",
-      "url": "https://tidykinly-preprod.vercel.app",
-      "deploymentId": "dpl_GRyxa6rhD2sbMqj7PhcxaGqWNYs2",
-      "deploymentStatus": "READY"
-    },
     "production": {
-      "name": "tidykinly-prod",
+      "name": "tidykinly",
       "projectId": "prj_5SwBWxURFiWfzZ9SXuXKlFp55DhA",
       "branch": "main",
-      "url": "https://tidykinly-prod.vercel.app",
-      "deploymentId": "dpl_DpXdE7gQX5XyrqX91fojtCnQVYPh",
-      "deploymentStatus": "READY"
+      "url": "https://tidykinly.vercel.app"
     },
     "gitConnectionStatus": "connected"
   },
   "supabase": {
     "organization": "DUHAMEL",
     "organizationId": "ufqaqvmrelgwtzkgdmbp",
-    "status": "pending_free_project_limit",
-    "requestedProjects": [
-      "tidykinly-preprod",
-      "tidykinly-prod"
-    ],
-    "region": "eu-west-3"
+    "projectId": "xcyaojjayzyomqnpreel",
+    "name": "tidykinly",
+    "region": "eu-west-3",
+    "status": "ACTIVE_HEALTHY",
+    "apiUrl": "https://xcyaojjayzyomqnpreel.supabase.co",
+    "migrationsApplied": ["initial_household_schema", "task_translation_worker"]
   },
   "translation": {
     "provider": "google-cloud-translation-nmt",
     "enabled": false,
     "dailyScheduleUtc": "05:20",
-    "monthlyCharacterCapPerEnvironment": 200000
+    "monthlyCharacterCapPerEnvironment": 200000,
+    "hostedEnvironments": ["production"]
+  },
+  "localPreproduction": {
+    "branch": "dev",
+    "supabaseProjectId": "tidykinly-local",
+    "appUrl": "http://127.0.0.1:5173",
+    "apiUrl": "http://127.0.0.1:55321",
+    "databasePort": 55322,
+    "studioUrl": "http://127.0.0.1:55323",
+    "mailUrl": "http://127.0.0.1:55324",
+    "dockerNetwork": "tidykinly-local-loopback"
   }
 }

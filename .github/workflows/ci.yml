@@ -20,7 +20,12 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
+      - run: npm run preprod:start
+      - run: npm run preprod:check
       - run: npm run check
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - run: npm audit --audit-level=high
+      - name: Stop local preproduction
+        if: always()
+        run: npm run preprod:stop
