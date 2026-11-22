@@ -34,6 +34,7 @@ export type Completion = {
 };
 export type State = {
   canConfigureTasks?: boolean;
+  customHouseImageId?: string;
   householdId: string;
   name: string;
   timezone: string;

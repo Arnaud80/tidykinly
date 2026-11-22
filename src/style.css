@@ -1,6 +1,5 @@
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&display=swap");
 :root {
-  font-family: "DM Sans", sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   color: #183c29;
   background: #f7f3eb;
   font-synthesis: none;
@@ -66,7 +65,7 @@ h2 {
   line-height: 1.15;
 }
 h1 {
-  font-family: Fraunces, Georgia, serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2rem, 3.4vw, 3.5rem);
   font-weight: 600;
   letter-spacing: -0.045em;
@@ -1087,3 +1086,98 @@ body:has(dialog) {
     gap: 12px;
   }
 }
+
+.onboarding-options { display: grid; gap: 1.5rem; }
+.onboarding-options section + section { border-top: 1px solid #ded8cb; padding-top: 1rem; }
+.invitation-list { list-style: none; padding: 0; }
+.invitation-list li { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; padding: .8rem 0; border-bottom: 1px solid #ded8cb; overflow-wrap: anywhere; }
+.invitation-list small { flex: 1 1 12rem; }
+#shared-code { font-family: monospace; font-size: .9rem; }
+
+.public-shell { max-width: 1120px; margin: 0 auto; padding: 1.5rem; min-height: 100dvh; display: flex; flex-direction: column; }
+.public-shell > main { flex: 1; padding: 3rem 0; min-width: 0; }
+.public-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.public-header > div { display: flex; gap: .5rem; flex-wrap: wrap; }
+.public-access { max-width: 680px; margin: 3rem auto; padding: 2rem; }
+.legal-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; font-size: .875rem; }
+.legal-footer nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+.legal-footer a, .legal-page a { color: #16492f; text-underline-offset: .2em; }
+.legal-page { max-width: 780px; margin: 0 auto; overflow-wrap: anywhere; }
+.legal-page h1 { font-size: clamp(1.8rem, 5vw, 2.75rem); }
+.legal-page h2 { font-size: 1.35rem; margin-top: 2rem; }
+.legal-page dt { font-weight: 600; margin-top: .75rem; }
+.legal-page dd { margin: .25rem 0; }
+.legal-pending { border-left: 4px solid #976c30; padding: 1rem; background: #fff4d8; }
+@media(max-width: 760px) {
+ .public-shell { padding: 1rem; }
+ .public-shell > main { padding: 1.5rem 0; }
+ .public-access { margin: 1rem auto; padding: 1.5rem; }
+ .legal-footer nav { flex-direction: column; gap: .75rem; }
+}
+.legal-footer span { display: inline; }
+
+.public-shell:has(.landing) { max-width: 1336px; padding: 1.5rem 3rem; }
+.public-shell:has(.landing) > main { padding: 2rem 0 0; }
+.landing h1,.landing h2 { font-family: Georgia,"Times New Roman",serif; font-weight: 500; letter-spacing: -.045em; line-height: 1.08; }
+.landing h1 { font-size: clamp(2.7rem,4.7vw,4.6rem); margin: 0; }
+.landing h2 { font-size: clamp(2rem,3vw,3rem); margin: 0; }
+.landing h3 { font-size: 1.15rem; line-height: 1.4; letter-spacing: -.02em; margin: 0; }
+.landing p { color: #57685c; }
+.landing-hero { display: grid; grid-template-columns: 1fr 1fr; gap: 26px; align-items: center; padding: 1.5rem 0 4rem; }
+.landing-eyebrow { text-transform: uppercase; letter-spacing: .14em; font-size: .75rem; font-weight: 750; margin: 0 0 22px; }
+.landing-intro { font-size: 1.125rem; line-height: 1.7; margin-top: 24px; max-width: 530px; }
+.landing-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
+.landing-actions button { padding: 15px 21px; border-radius: 8px; min-height: 52px; font-size: .95rem; font-weight: 650; }
+.landing-private { font-size: .8rem; max-width: 390px; line-height: 1.6; margin-top: 21px; }
+.landing-art { background: #edf0df; border-radius: 48% 48% 14px 14px; padding: 44px 0 20px; }
+.landing-art figure { margin: 0; }
+.landing-art img { width: 100%; height: auto; display: block; }
+.landing-art figcaption { font-size: .7rem; text-align: center; color: #52664c; padding: 10px 18px; }
+.landing-art > p { text-align: center; font-family: Georgia,serif; font-style: italic; font-size: 1.2rem; color: #30583e; }
+.landing-section { padding: 65px 0; }
+.landing-section > h2 { max-width: 680px; margin-bottom: 42px; }
+.landing-benefits,.landing-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 45px; }
+.landing-benefits section { border-top: 1px solid #d8ddce; padding-top: 25px; }
+.landing-benefits section > span { display: block; color: #ba6e3e; font-size: 1.8rem; line-height: 1; margin-bottom: 22px; }
+.landing-benefits p { line-height: 1.75; margin: 12px 0 0; }
+.landing-children { padding: 40px 48px; background: #f0e9db; border-radius: 12px; display: grid; grid-template-columns: 140px 1fr; gap: 30px; align-items: center; margin: 25px 0; }
+.landing-children h2 { font-size: 2.2rem; }
+.landing-children p { max-width: 660px; margin-top: 18px; line-height: 1.8; }
+.landing-children > span { font-size: 5.5rem; color: #bd744c; line-height: 1; }
+.landing-children small { font-size: 2.5rem; color: #687e50; }
+.landing-steps section > span { font-size: 2.7rem; line-height: 1; color: #8b9e74; display: block; margin-bottom: 20px; }
+.landing-steps p { font-size: .95rem; margin-top: 10px; }
+.landing-closing { text-align: center; border-top: 1px solid #d8ddce; padding: 56px 0 80px; }
+.landing-closing h2 { max-width: 690px; margin-inline: auto; }
+.landing-closing .landing-actions { justify-content: center; }
+@media(max-width:760px) {
+ .public-shell:has(.landing) { padding: 1rem 1.25rem; }
+ .public-shell:has(.landing) .public-header .brand { font-size: 1.5rem; }
+ .public-shell:has(.landing) .public-header { gap: .5rem; }
+ .landing-hero { grid-template-columns: 1fr; gap: 30px; padding: 1rem 0 2rem; }
+ .landing h1 { font-size: 2.8rem; }
+ .landing h2 { font-size: 2rem; }
+ .landing-intro { font-size: 1rem; }
+ .landing-actions { flex-direction: column; }
+ .landing-actions button { width: 100%; }
+ .landing-art { margin: 0 8px; padding-top: 28px; }
+ .landing-section { padding: 40px 0; }
+ .landing-section > h2 { margin-bottom: 28px; }
+ .landing-benefits,.landing-steps { grid-template-columns: 1fr; gap: 28px; }
+ .landing-benefits section { position: relative; padding: 22px 0 0 44px; }
+ .landing-benefits section > span { position: absolute; top: 24px; left: 0; font-size: 1.6rem; }
+ .landing-benefits p { font-size: .95rem; margin-top: 8px; }
+ .landing-children { grid-template-columns: 1fr; gap: 18px; padding: 28px 24px; }
+ .landing-children > span { font-size: 3rem; }
+ .landing-children small { font-size: 1.8rem; }
+ .landing-children h2 { font-size: 1.9rem; }
+ .landing-steps section { position: relative; padding-left: 48px; }
+ .landing-steps section > span { position: absolute; left: 0; top: 0; font-size: 2rem; }
+ .landing-closing { padding: 38px 0 45px; }
+}
+#house-image-form textarea { font: inherit; width: 100%; border: 1px solid #ded8cb; border-radius: 10px; padding: .8rem; resize: vertical; color: inherit; background: #fffdf8; }
+#house-image-form button,#refresh-house-image { margin-top: 1rem; }
+.house-preview { margin: 1.5rem 0; }
+.house-preview img { display: block; max-width: 100%; width: 420px; border-radius: 12px; }
+.public-header .brand { display: inline-flex; align-items: baseline; gap: .35rem; }
+.public-header .brand span { display: inline; height: auto; font-size: 2.4rem; line-height: .7; }

@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, signIn } from "./fixtures.ts";
 test("declare for a child, inspect history and cancel with recalculation", async ({
   page,
 }) => {
@@ -10,7 +10,7 @@ test("declare for a child, inspect history and cancel with recalculation", async
     .getByRole("button", { name: "＋ Déclarer une tâche", exact: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Qui l’a réalisée ?").selectOption("lea");
+  await dialog.getByLabel("Qui l’a réalisée ?").selectOption({ label: "Léa" });
   await dialog.getByLabel("Chambre", { exact: true }).uncheck();
   await expect(dialog.locator("output")).toHaveText("60 points");
   await dialog
@@ -92,7 +92,7 @@ test("configure a task, retain historical points and use the new defaults", asyn
   await page
     .getByRole("dialog")
     .getByLabel("Qui l’a réalisée ?")
-    .selectOption("lea");
+    .selectOption({ label: "Léa" });
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Enregistrer", exact: true })
@@ -212,7 +212,7 @@ test("create a task in the current language and hide it until translation is ava
 });
 
 test("unauthorized members can read the catalog but cannot edit it", async ({
-  page,
+  page, connectedHousehold,
 }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
@@ -224,12 +224,8 @@ test("unauthorized members can read the catalog but cannot edit it", async ({
     .getByRole("dialog")
     .getByRole("button", { name: "Enregistrer", exact: true })
     .click();
-  await page.evaluate(() => {
-    const state = JSON.parse(localStorage.getItem("tidykinly.demo.v1")!);
-    state.currentMemberId = "alex";
-    localStorage.setItem("tidykinly.demo.v1", JSON.stringify(state));
-  });
-  await page.reload();
+  await page.getByRole("button", { name: "Se déconnecter", exact: true }).click();
+  await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
   const catalog = page.getByRole("region", { name: "Catalogue des tâches" });
   await expect(catalog.locator(".catalog-task")).toHaveCount(5);

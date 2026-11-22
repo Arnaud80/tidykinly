@@ -1,0 +1,67 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { PGlite } from '@electric-sql/pglite';
+
+const ids = [1,2,3,4,5,6].map(i => `${i}${'0'.repeat(7)}-0000-4000-8000-000000000000`);
+test('invitations enforce owner authority, confirmed recipients, expiration, revocation and single household membership', async () => {
+ const db = new PGlite();
+ try {
+  await db.exec(`create role anon; create role authenticated; create schema auth;
+   create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz);
+   create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+   grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
+  for (let i=0;i<ids.length;i++) await db.query('insert into auth.users values($1,$2,$3)', [ids[i],`user${i}@example.test`,i===5?null:new Date().toISOString()]);
+  for (const file of ['schema.sql','invitations.sql']) await db.exec(await readFile(new URL(`../supabase/${file}`, import.meta.url),'utf8'));
+  const identity = async (i: number) => db.exec(`reset role; select set_config('request.jwt.claim.sub','${ids[i] || ''}',false); set role authenticated;`);
+  const rpc = async (action: string,payload: unknown={}) => (await db.query<{data:any}>('select public.household_invitation($1,$2::jsonb) data',[action,JSON.stringify(payload)])).rows[0].data;
+  await db.exec('set role anon');
+  await assert.rejects(()=>rpc('list'), /permission denied/);
+  await identity(99); await assert.rejects(()=>rpc('list'), /unauthenticated/);
+  await identity(0);
+  const created = (await db.query<{data:any}>("select public.household_action('create','{\"name\":\"Home\",\"memberName\":\"Owner\"}') data")).rows[0].data;
+  const code = await rpc('code');
+  assert.match(code.token,/^[a-f0-9]{32}$/);
+  await identity(1);
+  for(const action of ['list','code','email','revoke']) await assert.rejects(()=>rpc(action,{email:'x@example.test',id:code.id}),/forbidden/);
+  await assert.rejects(()=>db.query('select * from private.household_invites'),/permission denied/);
+  assert.equal((await rpc('join',{token:'wrong',memberName:'New'})).error,'invalid_invitation');
+  const joined = await rpc('join',{token:code.token.toUpperCase().match(/.{4}/g).join('-'),memberName:'Member'});
+  assert.equal(joined.householdId,created.householdId);
+  assert.equal(joined.members.at(-1).role,'adult');
+  assert.equal(joined.canConfigureTasks,false);
+  await assert.rejects(()=>rpc('join',{token:code.token,memberName:'Again'}),/already_member/);
+  await identity(2);
+  assert.equal((await rpc('join',{token:code.token,memberName:'Second'})).members.length,3);
+  await identity(0);
+  const rotated = await rpc('code');
+  await assert.rejects(()=>rpc('email',{email:'invalid'}),/invalid_email/);
+  const email = await rpc('email',{email:'  USER3@example.test  '});
+  await identity(4);
+  assert.equal((await rpc('join',{token:code.token,memberName:'Wrong'})).error,'invalid_invitation');
+  assert.equal((await rpc('join',{token:email.token,memberName:'Wrong email'})).error,'invalid_invitation');
+  await identity(5);
+  await assert.rejects(()=>rpc('join',{token:rotated.token,memberName:'Unconfirmed'}),/email_unconfirmed/);
+  await identity(3);
+  const accepted = await rpc('join',{token:email.token,memberName:'Recipient',role:'owner'});
+  assert.equal(accepted.members.at(-1).role,'adult');
+  await identity(4);
+  assert.equal((await rpc('join',{token:email.token,memberName:'Reuse'})).error,'invalid_invitation');
+  await identity(0);
+  assert.equal((await rpc('list')).find((i:any)=>i.id===email.id).accepted,true);
+  assert.equal(JSON.stringify(await rpc('list')).includes(rotated.token),false);
+  await rpc('revoke',{id:rotated.id});
+  await identity(4);
+  assert.equal((await rpc('join',{token:rotated.token,memberName:'Revoked'})).error,'invalid_invitation');
+  await identity(0);
+  const expired = await rpc('code');
+  await db.exec(`reset role; update private.household_invites set expires_at=now()-interval '1 second' where id='${expired.id}';`);
+  await identity(4);
+  assert.equal((await rpc('join',{token:expired.token,memberName:'Expired'})).error,'invalid_invitation');
+  for(let i=0;i<10;i++) await rpc('join',{token:'bad',memberName:'Attempt'});
+  assert.equal((await rpc('join',{token:'bad',memberName:'Limited'})).error,'rate_limited');
+  await identity(0);
+  for(let i=0;i<16;i++) { try {await rpc('code')} catch {} }
+  await assert.rejects(()=>rpc('code'),/rate_limited/);
+ } finally { await db.close(); }
+});

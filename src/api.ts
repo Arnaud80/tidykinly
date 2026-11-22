@@ -2,8 +2,11 @@ import { createClient } from "@supabase/supabase-js";
 import type { State } from "./domain.ts";
 const env = (import.meta as unknown as { env: Record<string, string> }).env;
 export const environment = env.VITE_APP_ENV || "development";
+const targetAllowed = environment !== "preprod" ||
+  env.VITE_SUPABASE_URL === "http://127.0.0.1:55321" ||
+  env.VITE_SUPABASE_URL === "http://localhost:55321";
 export const supabase =
-  env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY
+  targetAllowed && env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY
     ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
     : null;
 export async function loadHousehold(): Promise<State | null> {
@@ -18,6 +21,50 @@ export async function mutate(action: string, payload: unknown): Promise<State> {
     action,
     payload,
   });
+  if (error) throw error;
+  return data as State;
+}
+
+export type Invitation = {
+  id: string; kind: "code" | "email"; email: string | null;
+  expiresAt: string; revoked: boolean; accepted: boolean;
+};
+export async function invitationAction<T>(action: string, payload: unknown = {}): Promise<T> {
+  if (!supabase) throw new Error("not_configured");
+  const { data, error } = await supabase.rpc("household_invitation", { action, payload });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data as T;
+}
+export async function sendInvitation(email: string, language: string) {
+  const { data } = await supabase!.auth.getSession();
+  if (!data.session) throw new Error("unauthenticated");
+  const response = await fetch("/api/invitations", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` },
+    body: JSON.stringify({ email, language }),
+  });
+  if (!response.ok) throw new Error(response.status === 503 ? "mail_unavailable" : "mail_failed");
+}
+
+export type HouseImageStatus = {
+  owner: boolean; enabled: boolean; activeId: string | null; activeUrl: string | null;
+  candidate: { id: string; status: "pending" | "ready" | "failed" } | null;
+  previewUrl: string | null; nextAt: string | null;
+};
+export async function houseImageRequest(payload?: unknown): Promise<HouseImageStatus & {status?: string}> {
+  const { data } = await supabase!.auth.getSession();
+  if (!data.session) throw new Error("unauthenticated");
+  const response = await fetch("/api/house-images", {
+    method: payload ? "POST" : "GET",
+    headers: { Authorization: `Bearer ${data.session.access_token}`, ...(payload ? { "Content-Type": "application/json" } : {}) },
+    ...(payload ? { body: JSON.stringify(payload) } : {}),
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || "generation_failed");
+  return result;
+}
+export async function houseImageAction(action: string, payload: unknown): Promise<State> {
+  const { data, error } = await supabase!.rpc("house_image_action", { action, payload });
   if (error) throw error;
   return data as State;
 }

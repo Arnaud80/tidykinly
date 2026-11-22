@@ -26,7 +26,9 @@
     "apiUrl": "https://xcyaojjayzyomqnpreel.supabase.co",
     "migrationsApplied": [
       "initial_household_schema",
-      "task_translation_worker"
+      "task_translation_worker",
+      "household_invitations",
+      "custom_house_images"
     ],
     "authConfiguration": {
       "status": "verified",
@@ -55,5 +57,13 @@
     "studioUrl": "http://127.0.0.1:55323",
     "mailUrl": "http://127.0.0.1:55324",
     "dockerNetwork": "tidykinly-local-loopback"
+  },
+  "productionRelease": {
+    "version": "0.7.0",
+    "requestedOn": "2026-11-22",
+    "branch": "main",
+    "googleImageGenerationEnabled": false,
+    "googleImageMonthlyBudgetUsd": 5,
+    "externalInvitationEmailConfigured": false
   }
 }
