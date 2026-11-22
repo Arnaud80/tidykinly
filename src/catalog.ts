@@ -13,7 +13,7 @@ export function taskCatalog(state: State, lang: Lang): string {
     editable = canConfigureTasks(state);
   return `<section class="card settings-card" aria-labelledby="catalog-heading">
     <div class="catalog-heading"><h2 id="catalog-heading">${t.catalog}</h2>${editable ? `<button class="primary" data-edit-task="">＋ ${t.addTask}</button>` : ""}</div>
-    <p>${t.catalogHelp}</p>${!editable ? `<p class="muted">${t.catalogReadOnly}</p>` : ""}
+    ${!editable ? `<p class="muted">${t.catalogReadOnly}</p>` : ""}
     <div class="catalog-list">${
       availableTasks(state, lang)
         .map(
@@ -47,7 +47,7 @@ export function taskEditor(state: State, lang: Lang, id: string): string {
     <div class="form-row"><div><label for="task-recurrence">${t.recurrence}</label><select id="task-recurrence" name="recurrence"><option value="recurring" ${task.frequencyDays !== null ? "selected" : ""}>${t.recurring}</option><option value="one-off" ${task.frequencyDays === null ? "selected" : ""}>${t.oneOff}</option></select></div><label id="frequency-field" ${task.frequencyDays === null ? "hidden" : ""}>${t.frequencyDays}<input name="frequencyDays" type="number" min="1" max="3650" step="1" value="${task.frequencyDays ?? 7}" ${task.frequencyDays === null ? "disabled" : "required"}></label></div>
     <label>${t.cleanlinessFactor}<input name="factor" type="number" min="1" max="5" step="1" value="${task.factor}" required></label>
     <label for="catalog-points">${t.referencePoints}</label><output id="catalog-points" class="preview-points">${task.difficulty * task.minutes} ${t.points}</output>
-    <p class="muted">${t.catalogImpact}</p><p id="catalog-error" class="form-error" role="alert"></p>
+    <p id="catalog-error" class="form-error" role="alert"></p>
     <div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div>
   </form>`;
 }

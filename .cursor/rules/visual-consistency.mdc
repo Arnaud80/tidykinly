@@ -1,0 +1,17 @@
+---
+description: Apply approved visual changes consistently across Tidykinly
+alwaysApply: true
+---
+
+- For every interface change, load `.cursor/skills/tidykinly-ux-ui/SKILL.md`.
+- Before visual work, read `docs/design-system.md` and `PRD.md`.
+- Treat each approved visual change as a shared-system change: audit all affected
+  components, states, public/authenticated pages, locales, responsive layouts,
+  email layouts, generated Auth templates and current previews.
+- Update shared tokens, styles and renderers; avoid page-specific patches for
+  global requirements. Keep native email compatibility when adapting web styles.
+- Every button is shadow-free. Keep visible green keyboard focus.
+- Regenerate derived email templates/icons when their sources change.
+- Update the design guide, impact map and PRD decision journal together.
+- Verify affected surfaces in desktop/mobile and FR/EN; include connected pages
+  when changing shared controls. Historical mockups remain explicitly archived.

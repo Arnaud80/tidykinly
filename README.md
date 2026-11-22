@@ -1,4 +1,4 @@
-# Tidykinly — 0.7.0
+# Tidykinly — 0.7.1
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -179,3 +179,103 @@ Tests cover authentication, owner-only mutations, household isolation, budget re
 ## Production release 0.7.0
 
 The owner authorized production publication on November 22, 2026. Both `household_invitations` and `custom_house_images` migrations have been applied to the hosted Tidykinly Supabase project and their private access controls verified. Test household seeding remains local only. Vercel production is configured with `HOUSE_IMAGE_ENABLED=false`, `HOUSE_IMAGE_MONTHLY_BUDGET_USD=5` and the production application origin. Google and external invitation email remain unavailable until their respective server credentials are configured. Shareable household codes are available without external invitation delivery. Existing Vercel deployment protection is preserved.
+
+## Transactional email templates
+
+The approved cream/forest-green layout is shared by all templates in
+`server/email-templates.mjs`. Invitations send both HTML and plain text through
+Resend in production and through the local capture service in preproduction.
+Dynamic household names and details are escaped. Email links use the configured
+application origin; the future `tidykinly.com` domain is not enabled yet.
+
+`npm run email:export` regenerates Supabase confirmation, password recovery and
+email-change HTML in `supabase/templates/`. These files preserve the official
+`{{ .ConfirmationURL }}` token and choose English when `.Data.language` is `en`,
+otherwise French. Signup records this language preference as display metadata;
+it is never used for authorization. Exporting files does **not** install them
+into hosted Supabase. Recovery and email-change user journeys must be verified
+before enabling their respective templates. Reminder, weekly summary and
+administrative alert renderers are available; their dispatch jobs are not enabled.
+Reminder/summary rendering requires a preferences URL. Dispatch must also check
+current membership and email preferences server-side.
+
+Production setup:
+
+1. Verify `tidykinly.duhamel.biz` in Resend (verified on 22 November 2026).
+   Leave click/open tracking disabled so Auth and invitation links are preserved.
+2. In Vercel **Production**, set server-only `RESEND_API_KEY` to a sending-only
+   key scoped to this domain. `INVITATION_FROM` is configured as
+   `Tidykinly <noreply@tidykinly.duhamel.biz>`; keep `APP_ORIGIN` set to the
+   current production site. Never place these credentials in frontend variables.
+3. In Supabase Authentication → Email → SMTP Settings, configure host
+   `smtp.resend.com`, port `465`, username `resend`, password set to a dedicated
+   sending-only Resend key, sender name `Tidykinly`, and sender email
+   `noreply@tidykinly.duhamel.biz`. Preserve existing Auth controls. Install the
+   generated confirmation HTML; use a bilingual subject such as
+   `Tidykinly — Confirmez votre adresse / Confirm your email`.
+4. Deploy the tested changes through `dev` then `main`. Environment changes
+   apply to new deployments. Verify actual delivery only with explicitly
+   designated test recipients. No test message is sent automatically.
+
+The Supabase SMTP connection is separate from Vercel's API credentials. Local
+Supabase must retain its local mailbox and must never use production SMTP.
+For later domain migration, verify the new sending domain first, then update
+sender settings, application origin and Supabase URL allowlists together.
+
+Official references: [Supabase templates](https://supabase.com/docs/guides/auth/auth-email-templates)
+and [Resend SMTP with Supabase](https://resend.com/docs/send-with-supabase-smtp).
+The Vercel CLI is currently absent; `npm i -g vercel` is recommended for future
+environment, deployment and log operations.
+
+The email header reproduces the site's lowercase wordmark and ochre chevron
+using inline text styles. It requires no remote image or screenshot asset.
+Browser icons use the same chevron and a forest-green lowercase initial.
+`public/favicon.svg` is the vector icon; ICO, PNG and Apple touch variants
+provide browser fallbacks. Regenerate raster variants with
+`python3 scripts/generate-icons.py` (requires Pillow).
+
+As of November 22, 2026, the sending domain is verified and the production
+`RESEND_API_KEY` is present as a Sensitive Vercel variable; its value was not read.
+Hosted SMTP/template installation and the email code release remain pending.
+
+## Account forms
+
+Public account creation and sign-in use independent dialogs. Signup requires
+matching password confirmation before contacting Supabase, uses `new-password`
+autocomplete and sends the current language as presentation metadata. Sign-in
+uses `current-password` and never submits a signup request. Invitations preserve
+their token while the user explicitly chooses either flow. Google, Apple and X
+buttons include locally hosted brand assets; provider availability still depends
+on the existing Supabase configuration. No OAuth provider was enabled by this UI
+change. Run `npx playwright test tests/e2e/auth-forms.spec.ts tests/e2e/invitations.spec.ts`
+to verify both forms and the local invitation flow.
+
+## Visual identity and consistency
+
+Read [the visual identity and change impact map](docs/design-system.md) before
+changing product presentation. Global visual decisions apply to all affected
+components and states, both locales, responsive layouts and email equivalents.
+Buttons are shadow-free, with visible green keyboard focus. Persistent guidance
+lives in `AGENTS.md` and `.cursor/rules/visual-consistency.mdc`.
+
+Password-manager compatibility: email fields remain `type="email"` but use
+`autocomplete="username"`, with stable `auth-email` / `auth-password` IDs.
+Same-flow, same-language UI refreshes keep the existing form nodes; failed Auth
+requests report errors inline instead of destroying input fields. Passwords are
+never copied to browser storage, HTML attributes or logs. Closing the dialog or
+changing account flow/locale clears the fields. Browser tests cover DOM identity,
+retained values, failed submissions and retries. Chrome's native save/generation
+popup still requires manual verification with the user's browser profile.
+See [Chrome form guidance](https://developer.chrome.com/docs/modern-web-guidance/guides/forms/autofill-sign-in-form).
+
+Interface copy is intentionally concise: landing slogans/captions and repeated
+helper text have been removed, while field labels, actionable errors, consent,
+quotas and legal notices remain. Disabled custom-home generation options are
+collapsed behind an explicit disclosure. Account privacy links keep the original
+form open and use only a screen-reader description for the new browsing context.
+
+The account-dialog refresh guard now keeps the form continuously attached to the
+DOM. Reusing a node after removing it is insufficient for generated-password
+tracking: password-manager regression tests observe removal mutations, in addition
+to checking values and element identity. They failed with the detach/reinsert
+implementation and now require zero removals during same-flow refreshes/retries.

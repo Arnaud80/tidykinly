@@ -12,7 +12,7 @@ test('email handler authenticates, authorizes, hides tokens and revokes on deliv
  const calls:any[]=[]; let allowed=true; let delivery=true; let networkCalls=0;
  const handler=createInvitationHandler(env,{
   createClient:()=>({auth:{getUser:async()=>({data:{user:{id:'owner'}}})},rpc:async(name:string,p:any)=>{calls.push(p);return allowed?{data:invite,error:null}:{error:{message:'forbidden'}}}}),
-  fetch:async(url:string,options:any)=>{networkCalls++;assert.equal(url,'https://api.resend.com/emails');assert.equal(options.headers['Idempotency-Key'],'invitation/123');return {ok:delivery};}
+  fetch:async(url:string,options:any)=>{networkCalls++;assert.equal(url,'https://api.resend.com/emails');assert.equal(options.headers['Idempotency-Key'],'invitation/123');const payload=JSON.parse(options.body);assert.match(payload.html,/<html lang="fr"/);assert.match(payload.text,/7 jours/);return {ok:delivery};}
  });
  async function run(headers:any={authorization:'Bearer real'},method='POST') {
   let result:any; const res={setHeader(){},statusCode:0,end(body:string){result={status:this.statusCode,body:JSON.parse(body)}}};

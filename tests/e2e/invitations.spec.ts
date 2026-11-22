@@ -19,7 +19,9 @@ test('signup, confirmation, create, email invitation and shared code join work e
  async function signup(p:Page,index:number) {
   await p.getByRole('button',{name:'Créer mon compte',exact:true}).first().click();
   await p.locator('#auth-form').getByLabel('Adresse e-mail').fill(emails[index]);
-  await p.locator('#auth-form').getByLabel('Mot de passe').fill(password);
+  const form = p.locator('#auth-form');
+  await form.locator('#auth-password').fill(password);
+  await form.locator('#auth-password-confirmation').fill(password);
   await p.locator('#auth-form').getByRole('button',{name:'Créer un compte',exact:true}).click();
   await expect(p.getByRole('status')).toContainText('confirmer votre compte');
   const users=await admin.auth.admin.listUsers();
@@ -61,16 +63,18 @@ test('signup, confirmation, create, email invitation and shared code join work e
    await guest.goto(i===2?link:'/');
    if(i===2) {
     await expect(guest.getByRole('dialog')).toContainText('Vous avez reçu une invitation');
-    // Signup uses the already-open auth form for invited guests.
+    // Invited guests explicitly choose their account flow.
+    await guest.getByRole('dialog').getByRole('button',{name:'Créer un compte',exact:true}).click();
     await guest.locator('#auth-form').getByLabel('Adresse e-mail').fill(emails[i]);
-    await guest.locator('#auth-form').getByLabel('Mot de passe').fill(password);
+    await guest.locator('#auth-form').getByLabel('Mot de passe',{exact:true}).fill(password);
+    await guest.locator('#auth-form').getByLabel('Confirmer le mot de passe').fill(password);
     await guest.locator('#auth-form').getByRole('button',{name:'Créer un compte',exact:true}).click();
     await expect(guest.getByRole('status')).toContainText('confirmer votre compte');
     const users=await admin.auth.admin.listUsers(); const user=users.data.users.find(u=>u.email===emails[i]);ids.push(user!.id);
     const confirmed=await admin.auth.admin.updateUserById(user!.id,{email_confirm:true});expect(confirmed.error).toBeNull();
     await guest.getByRole('button',{name:'Se connecter',exact:true}).click();
     await guest.locator('#auth-form').getByLabel('Adresse e-mail').fill(emails[i]);
-    await guest.locator('#auth-form').getByLabel('Mot de passe').fill(password);
+    await guest.locator('#auth-form').getByLabel('Mot de passe',{exact:true}).fill(password);
     await guest.locator('#auth-form').getByRole('button',{name:'Se connecter',exact:true}).click();
    } else await signup(guest,i);
    await guest.locator('#join-form').getByLabel('Votre prénom').fill(i===1?'Code member':'Email member');

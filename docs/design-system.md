@@ -1,0 +1,137 @@
+# Tidykinly visual identity
+
+Status: working reference for the approved “Maison ensemble / Maison vivante”
+direction. Updated November 22, 2026. Applies to all current product surfaces.
+
+## Brand and tone
+
+A warm, welcoming home, shared effort and recognition without blame. Use the
+lowercase **tidykinly** wordmark, forest-green lettering and an ochre roof chevron.
+The site logo is styled text, not a screenshot. Email reproduces it with inline
+text styles. Favicons simplify it to the chevron and lowercase initial.
+Preserve visible provider names beside the locally hosted Google, Apple and X
+logos; do not recolor provider marks or replace them with generic icons.
+
+## Palette and typography
+
+| Role | Token / value | Use |
+| --- | --- | --- |
+| Main text | `--color-ink`: `#183c29` | Titles and readable body text |
+| Canvas | `--color-canvas`: `#f7f3eb` | Warm page background |
+| Surface | `--color-surface`: `#fffaf3` | Controls and light surfaces |
+| Accent | `--color-accent`: `#df8c49` | Chevron and decorative accents |
+| Action | `--color-action`: `#1d572f` | Main actions and email CTA |
+| Hover | `--color-action-hover`: `#215f35` | Main action hover |
+| Keyboard focus | `--color-focus`: `#1d572f` | Visible outline, no brown halo |
+| Button shadow | `--button-shadow`: `none` | Every button and interactive variant |
+
+Use system sans-serif fonts for the web, 16 px base, 1.5 body line height and
+bold, compact headings. Wordmark weight is 700 with tight letter spacing. Email
+uses Arial/system sans-serif for body copy and Georgia for editorial headings,
+with pixel dimensions and inline styling for email-client compatibility.
+Avoid external font requests. Keep user-facing copy French/English and leave room
+for longer translations. Ochre is decorative, not the default small-text color.
+
+## Controls and surfaces
+
+- All buttons are flat: **no box shadow, text shadow or drop shadow**, including
+  main actions, space buttons, task actions, selected period segments, OAuth,
+  icon/close controls, settings choices, hover, focus and disabled states.
+- A subtle border is allowed; main actions retain the approved green treatment.
+  The existing primary web gradient is permitted, without a raised bottom edge.
+- Keep visible keyboard focus using the green shared token; never remove focus
+  indicators to satisfy a shadow change. Inputs and links use the same focus hue.
+- Standard controls use 12 px corners; cards approximately 20–24 px. Keep spacing
+  consistent with adjacent shared components rather than adding local exceptions.
+- Shadows on noninteractive cards and dialogs may remain to distinguish layers.
+  A card containing a button does not make the button itself shadowed.
+- Status meaning must remain available in text, not color alone. Decorative
+  illustrations and provider images use empty alt; meaningful images need alt.
+
+## Account and email conventions
+
+Signup and login have independent dialogs and actions. Signup includes password
+confirmation and new-password autocomplete. Both OAuth groups now say “Ou se
+connecter avec” / “Or sign in with”. Invitations keep an explicit choice of flow.
+
+Emails share the approved cream/forest-green identity, lowercase wordmark and
+single primary action. They use presentation tables, inline styles, HTML and
+plain-text equivalents. No remote logo screenshot or SVG is required in email.
+Exported Supabase templates preserve official verification links and language
+branches. Optional email dispatch must enforce preferences and household access.
+
+## Change impact map
+
+| Shared concern | Source and affected surfaces |
+| --- | --- |
+| Web colors, buttons, focus, spacing | `src/style.css`; public landing/legal, signup/login, onboarding, dashboard, tasks, rankings, settings, dialogs, notices |
+| Logo and brand icons | `src/main.ts`, `public/favicon.svg`, `scripts/generate-icons.py`, `index.html`; both site headers, browser tabs, Apple touch icon, email wordmark |
+| User-facing copy | `src/i18n.ts`, `src/landing.ts`, related feature renderers; both locales and all entry points |
+| Email presentation | `server/email-templates.mjs`, `server/invitations.mjs`, `scripts/export-email-templates.mjs`, `supabase/templates/`, current `maquettes/emails/index.html` |
+| Authentication providers | `public/brands/`, shared auth renderer in `src/main.ts`; signup and login |
+
+## Required workflow for every visual change
+
+1. Identify every affected component and state using the map and a repository
+   search. Treat a global request as global, not just the selected DOM element.
+2. Update the shared token/style/template first. Use a local exception only for a
+   genuinely different component requirement and document why.
+3. Apply equivalent changes to both locales, desktop/mobile, connected/public
+   screens and email where relevant. Email uses inline equivalents of web tokens.
+4. Regenerate derived outputs (`npm run email:export` or icon generation) when
+   their source changes. Update current previews. Preserve historical approved
+   mockups as archives rather than silently rewriting their history.
+5. Update this guide and the PRD decision journal in the same iteration.
+6. Verify computed styles and interaction on representative affected surfaces;
+   use existing functional checks when applicable. Run the build. Report any
+   intentional exclusions and any pending hosted rollout explicitly.
+
+This is enforced as a project rule in `AGENTS.md` and
+`.cursor/rules/visual-consistency.mdc`. The browser suite checks shadow-free
+buttons and green keyboard focus on public and connected surfaces to catch
+regressions in shared controls. It is a regression guard, not a substitute for
+reviewing the impact map for each new change.
+
+## Password-manager compatibility
+
+Both account forms use stable input IDs and `autocomplete="username"` for the
+email identifier. Signup password fields use `new-password`; login uses
+`current-password`. Keep the actual form continuously attached during same-flow, same-locale
+refreshes (removing and reinserting the same node is insufficient) and show retryable errors inline. Do not serialize secrets into HTML,
+logs, browser storage or retained application state. Closing or switching account
+flow/locale starts fresh fields. Native browser password prompts need manual QA.
+
+## Contextual legal links
+
+Privacy links inside account dialogs open a separate browsing context using
+`target="_blank"` and `rel="noopener"`, with a localized screen-reader-only new-tab description; no visible suffix.
+Keep the original form and its values intact. Apply this shared behavior to signup,
+login and invitation entry dialogs. Footer navigation remains in the current tab.
+The browser decides whether the new context is a tab or window. See
+[W3C G200](https://www.w3.org/WAI/WCAG21/Techniques/general/G200) and
+[W3C G201](https://www.w3.org/WAI/WCAG21/Techniques/general/G201).
+
+## Mandatory UX/UI skill
+
+Every interface task must use
+[tidykinly-ux-ui](../.cursor/skills/tidykinly-ux-ui/SKILL.md), including small browser
+feedback fixes. The skill covers complete interactions, retained input, navigation,
+error/retry states, accessibility, responsive/localized consistency and verification
+before user testing. `AGENTS.md` requires it explicitly, independently of automatic
+skill discovery. Native browser and provider limitations must be reported.
+
+## Concise interface copy
+
+Keep the interface focused on the current action: descriptive heading, fields,
+primary action and only the information needed to choose safely. Avoid repeating
+headings in helper paragraphs, decorative slogans, illustration captions and
+implementation/provider configuration details in ordinary user flows. Shorten
+errors without removing the next step. Apply copy edits in French and English.
+
+Keep legal information, consent, quota/expiry consequences and provisional-point
+status available. Do not remove functionality to shorten an interface. Place
+secondary explanation at the action it explains rather than duplicating it on
+all screens. Preserve the shared private-account and invitation behavior.
+Privacy links stay in a new context with no visible “new tab” annotation, as
+requested; screen readers retain the short description. Email/legal content is
+not abbreviated merely because ordinary screen copy was shortened.

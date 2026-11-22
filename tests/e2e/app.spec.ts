@@ -230,5 +230,5 @@ test("unauthorized members can read the catalog but cannot edit it", async ({
   const catalog = page.getByRole("region", { name: "Catalogue des tâches" });
   await expect(catalog.locator(".catalog-task")).toHaveCount(5);
   await expect(catalog.getByRole("button")).toHaveCount(0);
-  await expect(catalog).toContainText("Seuls le responsable");
+  await expect(catalog).toContainText("Modification réservée aux adultes habilités.");
 });
