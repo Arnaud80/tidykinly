@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       "import.meta.env.VITE_APP_ENV": JSON.stringify(
         process.env.VITE_APP_ENV ||
           env.VITE_APP_ENV ||
-          (process.env.VERCEL_GIT_COMMIT_REF === "dev"
+          (process.env.VERCEL_GIT_COMMIT_REF === "develop"
             ? "preprod"
             : process.env.VERCEL_ENV === "production"
               ? "production"

@@ -6,10 +6,34 @@ A responsive French-English family home-care application built with TypeScript, 
 
 | Environment | Application | Data and authentication |
 | --- | --- | --- |
-| Local preproduction (`dev`) | http://127.0.0.1:5173 | Dedicated Docker Supabase stack on port 55321 |
+| Local preproduction (`develop`) | http://127.0.0.1:5173 | Dedicated Docker Supabase stack on port 55321 |
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
-The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `dev` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Release workflow
+
+1. Fetch `origin`. For each new session or feature, create a fresh working
+   branch from `origin/develop`. Use the `codex/` prefix for Codex branches.
+2. Push the working branch and open a PR into `develop`. Validate that
+   revision with local Docker/Supabase and wait for the GitHub `Quality`
+   check to pass before merging. Keep the working branch until production
+   verification.
+3. Open a promotion PR from the repository's `develop` branch to `main`.
+   Wait for `Quality` and merge with a **merge commit** so `develop` remains
+   an ancestor of `main`. Coordinate promotions so `develop` has no
+   unreleased changes when it is time to synchronize it.
+4. Verify that Vercel marks the deployment for the exact `main` commit Ready,
+   the production domain points to that deployment, and a smoke check passes.
+5. Fetch both branches. Verify `origin/develop` is an ancestor of
+   `origin/main`, then fast-forward `develop` to `origin/main` using a
+   normal push. If the branches have diverged, preserve the additional
+   changes and reconcile them before cleanup. Confirm that both remote
+   branches have the same commit, then delete the delivered working branches.
+
+Only the synchronization in step 5 uses a direct update to a shared branch.
+GitHub automatic head-branch deletion is disabled to preserve `develop` and
+defer working-branch cleanup until production is verified.
 
 ## Start local preproduction
 
@@ -213,7 +237,7 @@ Production setup:
    `noreply@tidykinly.duhamel.biz`. Preserve existing Auth controls. Install the
    generated confirmation HTML; use a bilingual subject such as
    `Tidykinly — Confirmez votre adresse / Confirm your email`.
-4. Deploy the tested changes through `dev` then `main`. Environment changes
+4. Deploy the tested changes through `develop` then `main`. Environment changes
    apply to new deployments. Verify actual delivery only with explicitly
    designated test recipients. No test message is sent automatically.
 
