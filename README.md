@@ -63,7 +63,7 @@ npm run prod:auth:diff
 npm run prod:auth:push
 ```
 
-These commands explicitly target only the production project and only the configuration fields declared in that file. The site URL and allowed redirects must point to `https://tidykinly.vercel.app`. Configure Google, Apple and X separately in the production dashboard when their provider credentials are available.
+The declared production Auth settings were applied and verified on November 22, 2026, with no remaining declared configuration differences. These commands explicitly target only the production project and only the configuration fields declared in that file. The site URL and allowed redirects must point to `https://tidykinly.vercel.app`. Configure Google, Apple and X separately in the production dashboard when their provider credentials are available.
 
 Tables live in the private schema with RLS enabled and no direct table grants to clients. Public invoker RPC wrappers call private functions that check identity and household membership; the server determines points, authorship and statuses. Informational advisor notices about RLS without policies are intentional for these private tables: direct client access is denied and reads/writes go through controlled RPCs. The worker RPCs are callable only with server-side service-role credentials.
 
