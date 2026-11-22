@@ -224,7 +224,9 @@ test("unauthorized members can read the catalog but cannot edit it", async ({
     .getByRole("dialog")
     .getByRole("button", { name: "Enregistrer", exact: true })
     .click();
+  await expect(page.getByRole("dialog")).toBeHidden();
   await page.getByRole("button", { name: "Se déconnecter", exact: true }).click();
+  await expect(page.locator(".landing")).toBeVisible();
   await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
   const catalog = page.getByRole("region", { name: "Catalogue des tâches" });
