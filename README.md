@@ -1,4 +1,4 @@
-# Tidykinly — 0.4.0
+# Tidykinly — 0.7.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -44,17 +44,33 @@ npm run preprod:env     # Regenerate local environment values from the running s
 npm run preprod:reset -- --confirm-local-reset
 ```
 
-Email confirmation is required. Create an account through the app, open its confirmation email in the local mailbox, and create your household. Local smoke checks create disposable accounts and households, then remove only their own fixtures. The QA and reset helpers refuse remote API targets and never pass user-supplied remote flags to the CLI.
+Email confirmation is required. Create an account through the app, open its confirmation email in the local mailbox, and choose to create or join a household. Local smoke checks create disposable accounts and households, then remove only their own fixtures. The QA and reset helpers refuse remote API targets and never pass user-supplied remote flags to the CLI.
 
 Auth emails are captured locally, with no external SMTP configuration. Google translation is disabled and its API key is cleared in `.env.local`. OAuth providers require separately configured local provider credentials and callbacks; they are not copied from production.
 
-Before sign-in, the app offers explicitly labeled sample data stored on the current device. Demo data is never transferred to a connected household, and creating a real household does not overwrite the local demo. To return to a fully unconfigured demo, stop the app and move `.env.local` aside before restarting it.
+Signed-out visitors see only public account access and legal information. No household, ranking, history or completion action is rendered until authentication and the household snapshot have loaded successfully. Household data comes exclusively from Supabase. Legacy browser demo data is removed on startup and never imported into a household. A missing configuration, failed request or expired session never falls back to sample household data.
+
+`preprod:start` also populates two isolated test households through `preprod:seed`. Seeding is insert-only, preserves existing edits and user-created households, rejects remote URLs and refuses accounts colliding with non-fixture identities. The preproduction frontend also rejects non-local Supabase targets. The **Préprod** badge and SemVer version identify the environment.
+
+| Local test account | Role | Household |
+| --- | --- | --- |
+| `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
+| `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
+| `sam@tidykinly.invalid` | Owner | Appartement des Érables |
+
+All three accounts use the local-only password `redacted-local-fixture-password`. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
+
+```sh
+npm run preprod:seed   # Add missing local fixtures without resetting existing records
+```
+
+`preprod:check` verifies fixture login, household isolation and that reseeding leaves snapshots unchanged. Browser tests create disposable authenticated households in the local database; they no longer exercise a browser-only demo.
 
 ## Database and production configuration
 
 Production Supabase project: `xcyaojjayzyomqnpreel`, region `eu-west-3`, organization DUHAMEL. The initial household schema and task-translation worker have been applied as hosted migrations. Vercel Production receives only the API URL and publishable key; no service-role key is exposed through Vite.
 
-The local configuration loads `supabase/schema.sql` and `supabase/translations.sql` as an initial snapshot. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
+The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql` as an initial snapshot. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
 
 Production Auth URL settings are declared separately in `infrastructure/production/supabase/config.toml`. With an authenticated Supabase CLI session:
 
@@ -97,10 +113,69 @@ The worker reserves at most 200,000 characters per UTC month before calls, count
 
 ## Remaining V1 work
 
-Invitations, delegated permissions and child access activation; complete space configuration; author correction of provisional completions; email reminders and weekly summaries; dedicated modern/contemporary illustrations, dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
+Delegated permissions and child access activation; complete space configuration; author correction of provisional completions; email reminders and weekly summaries; dedicated modern/contemporary illustrations, dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
 
 The public theme is **Contemporary home** / **Maison contemporaine**. The internal `modest` identifier and compact, simple-house art direction remain implementation details.
 
 ## Repository language
 
 Use English for source code, comments, tests and developer documentation. Application copy remains French-English. Product specifications and historical mockups may retain their original language.
+
+## Signup and household invitations
+
+After email confirmation and sign-in, choose **Create my household** or **Join a household**. A V1 account belongs to one household. Joining adds an adult without configuration or validation privileges; child profile activation is a separate flow.
+
+Owners open **Settings → Invite to my household** to send a localized email invitation, generate/renew a shared code, or revoke either invitation type. Codes and email links expire after seven days. Codes allow multiple members to join; email links are single-use and require the recipient's confirmed address. Renewing a code invalidates the previous one. Copy the generated code before leaving settings; only its SHA-256 hash is stored in the database. Invitation secrets never appear in household snapshots or invitation lists. Joining requires an explicit form submission. Limits are ten join attempts per account per fifteen minutes and twenty invitations per household per hour, enforced in PostgreSQL.
+
+The same email handler runs as `/api/invitations` in Vite development and as a Vercel Function in production. It verifies the bearer token with Supabase Auth and calls RPCs using that user's authority; no service-role key is needed. Local preproduction captures invitation emails through Mailpit's HTTP send API at port 55324. It cannot send external mail. The response confirms provider acceptance, not delivery to an inbox. Failed sends revoke the invitation; the owner can retry explicitly.
+
+Production email sending requires server-only `RESEND_API_KEY`, `INVITATION_FROM` (an address on a verified sending domain), and `APP_ORIGIN=https://tidykinly.vercel.app`, plus the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never prefix email secrets with `VITE_`. Configure SPF/DKIM/DMARC and disable link tracking for transactional mail before enabling external sending. Without configuration, the UI explains email unavailability and codes remain usable.
+
+The incremental migration is in `supabase/migrations/20261122081022_household_invitations.sql`. Apply it to an existing database before enabling this UI; fresh local stacks load the invitations snapshot automatically. Existing local data is preserved when applying the incremental SQL. The invitation migration was applied to the hosted Tidykinly project on November 22, 2026. Production email delivery still requires configuration.
+
+## Public access, legal content and the next landing page
+
+The neutral public access screen is a privacy correction. The acquisition-page brief was approved on November 22, 2026. Three separate static proposals are available at `/maquettes/public-home/index.html`, in French and English with desktop/mobile PNGs. They reuse the existing concept illustration without exposing any household data. The owner selected and approved **Maison ensemble** on November 22, 2026. The responsive French-English application landing page now implements it, with working signup and invitation entry points. Historical mockups remain archived.
+
+Public hash routes `#legal`, `#privacy`, `#cookies` and `#terms` are available before and after sign-in and through direct links/reloads. They share a bilingual footer. The privacy notice is linked in the auth form and invitation emails. System fonts avoid contacting Google Fonts.
+
+`src/legal-config.ts` contains public publisher identity and policy fields to be completed with verified information. The current pages explicitly identify themselves as working drafts: publisher details supplied by the owner are now populated (Arnaud DUHAMEL EI, trading name Dudu Corp, address, email, publication director, SIREN/RNE, no share capital and the supplied VAT statement). The supplied business contact phone `+33 6 03 95 08 42` is populated with a `tel:` link. The host phone, legal bases, retention/erasure procedures, transfer safeguards, content credits and service commitments remain to be confirmed. Do not publish these drafts as finalized legal notices. A footer and draft notices alone do not establish legal compliance or implement data-subject request handling.
+
+Primary references: [Service Public website disclosures](https://entreprendre.service-public.gouv.fr/vosdroits/F37351), [CNIL transparency](https://www.cnil.fr/fr/conformite-rgpd-information-des-personnes-et-transparence), [CNIL cookies](https://www.cnil.fr/fr/cookies-et-autres-traceurs/que-dit-la-loi), and [Vercel identity](https://vercel.com/legal/privacy-notice).
+
+## Acquisition mockup review
+
+Open [the comparison gallery](http://127.0.0.1:5173/maquettes/public-home/index.html) with the local server running. The account buttons show a preview notice and do not create accounts or invitations. Each proposal supports the language switch and responsive desktop/mobile layouts. Source, screenshots and review notes live in `maquettes/public-home/`. Regenerate screenshots with `node scripts/render-public-mockups.mjs`; it checks both languages for horizontal overflow and JavaScript errors.
+
+Owner-described custom home generation was approved as a V1 extension. The owner-only settings panel generates a preview using Google, requires explicit confirmation before sending a description and applies the image only on approval. No live Google credentials have been supplied; paid calls remain disabled.
+
+## Custom home images through Google
+
+Owners open **Settings → A home that looks like yours**. Enter 20–1,200 characters describing architecture, colors and garden, omit personal data, and confirm sending the description to Google. A successful preview consumes the household's 30-day cooldown even if not applied. There is one in-flight request per household and at most three attempts per rolling day. Members can see only the applied image; other members cannot generate, preview or apply candidates. Built-in theme selection clears the custom image while preserving tasks, history and points.
+
+The server calls Google's documented `generateContent` REST endpoint using the pinned `gemini-3.1-flash-lite-image` model, one candidate, 1K square output, image-only modality and at most 2,048 output tokens. Descriptions and Google responses are not logged, descriptions are not persisted by the application, and the prompt contains no account or household identifiers. No search, tools or image references are sent. Obvious contact details are rejected, but users must still avoid personal details. Output is restricted to bounded PNG files; this is a decorative illustration rather than an architectural plan.
+
+Imagen was retired: the previously quoted Imagen 4 price is historical and must not be used as an integration target. Current Google pricing lists $0.0336 per 1K output image for the selected model, plus text/input tokens. See [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite-image) and [REST parameters](https://aistudio.google.com/api-reference/generate-content).
+
+The approved global budget is **USD 5 per UTC calendar month**, separately enforced in each environment's database. PostgreSQL reserves **7 US cents per attempt** before any provider call, conservatively covering the bounded request and output at the documented rates. Failed requests, storage failures and unknown timeout outcomes retain the reservation. This allows at most 71 attempts per month at a USD 5 budget. Existing request IDs do not reserve or call Google twice. Global budgeting uses row locking and household jobs use household locks. Actual billing may be lower than reservations; taxes, storage and unrelated provider usage are outside this application limit. Recheck prices before changing the pinned model or token limits.
+
+Required **server-only** environment variables:
+
+```dotenv
+HOUSE_IMAGE_ENABLED=true
+HOUSE_IMAGE_MONTHLY_BUDGET_USD=5
+GOOGLE_IMAGE_API_KEY=your-restricted-paid-project-key
+SUPABASE_SECRET_KEY=your-server-service-role-key
+```
+
+The server also uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose Google or Supabase server keys with a `VITE_` prefix, and do not paste keys into chat. Restrict the Google key to the Generative Language API on a billed project and configure provider-side quotas. The application flag defaults off; missing credentials or budget disable generation. `preprod:start` explicitly sets generation off and the budget to USD 5. To authorize a local paid test later, configure the key and flag locally and restart Vite. No paid test was run for this implementation.
+
+Apply `supabase/migrations/20261122105602_custom_house_images.sql` to existing databases before enabling the feature. New local stacks seed `house-images.sql` and `house-image-storage.sql`. The `house-images` bucket is private with a 2 MiB PNG cap and no direct client object policies. Server-authorized signed URLs expire after 120 seconds; household snapshot refreshes renew them. Only server-role worker functions can reserve budgets, finish jobs or resolve paths; public invoker wrappers check stored memberships. Objects are retained for the current scope; a production erasure/retention process still needs definition. Deleting a household's database rows does not automatically delete its storage objects.
+
+`/api/house-images` runs through the same handler in Vite and Vercel. The Vercel Function duration is configured to 120 seconds; the Google request times out at 90 seconds. Production activation still requires the hosted migration, a server-only Supabase key, the Google key, explicit enable flag and the approved budget in Vercel. Do not use the translation API key for image generation.
+
+Tests cover authentication, owner-only mutations, household isolation, budget reservation and idempotency, cooldown and retry limits, provider response bounds, signed private images, preview/application/reload and return to built-in themes. Google HTTP responses are simulated; browser tests use real local Supabase jobs, private storage and signed URLs without calling Google.
+
+## Production release 0.7.0
+
+The owner authorized production publication on November 22, 2026. Both `household_invitations` and `custom_house_images` migrations have been applied to the hosted Tidykinly Supabase project and their private access controls verified. Test household seeding remains local only. Vercel production is configured with `HOUSE_IMAGE_ENABLED=false`, `HOUSE_IMAGE_MONTHLY_BUDGET_USD=5` and the production application origin. Google and external invitation email remain unavailable until their respective server credentials are configured. Shareable household codes are available without external invitation delivery. Existing Vercel deployment protection is preserved.

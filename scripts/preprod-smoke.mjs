@@ -3,6 +3,8 @@ import { createClient } from "@supabase/supabase-js";
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import assert from "node:assert/strict";
+import { seedPreproduction } from "./preprod-seed.ts";
+import { fixtureAccounts, fixturePassword } from "./lib/preprod-fixtures.ts";
 import { requireLocalSupabase } from "./local-target.mjs";
 process.loadEnvFile(".env.local");
 const url = requireLocalSupabase(process.env.VITE_SUPABASE_URL);
@@ -81,6 +83,21 @@ try {
   );
   assert.ok((await anonymous.rpc("household_snapshot")).error);
   assert.ok((await clients[0].rpc("claim_task_translation")).error);
+  const fixtures = [];
+  for (const account of fixtureAccounts) {
+    const client = createClient(url, process.env.VITE_SUPABASE_PUBLISHABLE_KEY, options);
+    await checked(await client.auth.signInWithPassword({ email: account.email, password: fixturePassword }));
+    fixtures.push({ client, state: await checked(await client.rpc("household_snapshot")) });
+  }
+  assert.equal(fixtures[0].state.householdId, fixtures[1].state.householdId);
+  assert.notEqual(fixtures[0].state.householdId, fixtures[2].state.householdId);
+  const beforeSeed = JSON.stringify(fixtures.map(f => f.state));
+  await seedPreproduction();
+  const afterSeed = [];
+  for (const fixture of fixtures) afterSeed.push(await checked(await fixture.client.rpc("household_snapshot")));
+  assert.equal(JSON.stringify(afterSeed), beforeSeed, "Reseeding must preserve fixture edits and history.");
+  for (const fixture of fixtures) await fixture.client.auth.signOut();
+  console.log("PASS: seeded accounts, household isolation and non-destructive idempotent seeding.");
   console.log(
     "PASS: real local signup, mandatory confirmation, sign-in, household creation, child points, household isolation and worker permissions.",
   );

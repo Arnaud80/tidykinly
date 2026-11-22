@@ -1,30 +1,48 @@
 import "./style.css";
 import { taskCatalog, taskEditor, readTaskInput } from "./catalog.ts";
 import {
-  autoValidate,
   availableTasks,
   canConfigureTasks,
-  saveTask,
-  changeStatus,
-  declare,
   houseScore,
-  initializeRoom,
   latest,
   ranking,
   roomScore,
   scoreStatus,
-  setTheme,
   trophies,
   DAY,
   type State,
   type Theme,
 } from "./domain.ts";
-import { demoState } from "./demo.ts";
+import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
+import { houseImageSettings, houseImageCopy } from "./house-images.ts";
 import { messages, type Lang } from "./i18n.ts";
-import { environment, loadHousehold, mutate, supabase } from "./api.ts";
+import { environment, loadHousehold, mutate, supabase, invitationAction, sendInvitation, type Invitation, houseImageRequest, houseImageAction, type HouseImageStatus } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
-let state: State = demoState(),
+let authenticated = false;
+let householdFailed = false;
+let invitations: Invitation[] = [];
+let houseImage: HouseImageStatus | null = null;
+let houseImageError = "";
+let generatingHouse = false;
+let wantsInvitation = false;
+async function refreshHouseImage() {
+  if (!live) return;
+  try { houseImage = await houseImageRequest(); }
+  catch { houseImage = null; }
+}
+let sharedCode = "";
+let invitationError = "";
+const inviteFragment = new URLSearchParams(location.hash.slice(1)).get("invite");
+if (inviteFragment && /^[a-f0-9]{32}$/i.test(inviteFragment)) {
+  localStorage.setItem("tidykinly.invitation", inviteFragment);
+  window.history.replaceState(null, "", location.pathname + location.search);
+}
+let pendingInvite = localStorage.getItem("tidykinly.invitation") || "";
+function emptyState(): State {
+  return { householdId: "", name: "", timezone: "Europe/Paris", theme: "warm", currentMemberId: "", members: [], rooms: [], tasks: [], initial: {}, completions: [] };
+}
+let state: State = emptyState(),
   live = false,
   page = "home",
   period: "week" | "month" | "year" = "week",
@@ -34,12 +52,8 @@ let state: State = demoState(),
   notice = "",
   busy = false,
   duplicate = false;
-try {
-  const saved = localStorage.getItem("tidykinly.demo.v1");
-  if (saved) state = autoValidate(JSON.parse(saved));
-} catch {
-  localStorage.removeItem("tidykinly.demo.v1");
-}
+// Retire the browser-only household without importing it into any connected account.
+localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
 const esc = (s: unknown) =>
   String(s).replace(
@@ -70,13 +84,12 @@ const icon: Record<string, string> = {
 };
 function persist(next: State) {
   state = next;
-  if (!live) localStorage.setItem("tidykinly.demo.v1", JSON.stringify(state));
 }
-async function action(name: string, payload: unknown, local: () => State) {
-  if (busy) return;
+async function action(name: string, payload: unknown) {
+  if (busy || !live) return;
   busy = true;
   try {
-    persist(live ? await mutate(name, payload) : local());
+    persist(await mutate(name, payload));
     notice = t("saved");
     modal = "";
     render();
@@ -112,7 +125,7 @@ function tasks() {
 function home() {
   const score = houseScore(state),
     known = state.rooms.filter((r) => roomScore(state, r.id) !== null).length;
-  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1><p class="subtitle">${t("subtitle")}</p></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${state.rooms.length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="/house.png" alt=""></div><div class="room-grid">${state.rooms.map((r) => `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${r.icon} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`).join("")}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1><p class="subtitle">${t("subtitle")}</p></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${state.rooms.length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || "/house.png")}" alt=""></div><div class="room-grid">${state.rooms.map((r) => `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${r.icon} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`).join("")}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
 }
 function history() {
   return `<h1>${t("history")}</h1><div class="history-list">${
@@ -128,11 +141,22 @@ function history() {
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
 }
+function invitationSettings() {
+  if (!live || !owner()) return "";
+  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="generate-code">${t("generateCode")}</button><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${sharedCode ? `<p>${t("codeHelp")}</p><label>${t("sharedCode")}<input id="shared-code" readonly value="${esc(sharedCode)}"></label><button id="copy-code">${t("copyCode")}</button>` : ""}${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map(i => `<li><strong>${esc(i.email || t("sharedCode"))}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
+}
+async function refreshInvitations() {
+  try { invitations = await invitationAction<Invitation[]>("list"); invitationError = ""; }
+  catch { invitationError = t("invitationLoadError"); }
+}
+function setupBody() {
+  return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("joinCode")}<input name="token" value="${esc(pendingInvite)}" maxlength="300" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary">${t("joinHousehold")}</button></form></section></div>`;
+}
 function settings() {
-  return `<h1>${t("settings")}</h1>${taskCatalog(state, lang)}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><span aria-hidden="true">⌂</span>${t(theme)}</button>`).join("")}</div><small>${t("visualPending")}</small></section><section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}<p>${t("membersHelp")}</p>${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>${owner() && !state.rooms.some((r) => r.id === "garden") ? `<button class="primary" id="add-garden">${t("addGarden")}</button>` : ""}${!live ? `<button class="text-button danger" id="reset">${t("reset")}</button>` : ""}`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${taskCatalog(state, lang)}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><span aria-hidden="true">⌂</span>${t(theme)}</button>`).join("")}</div><small>${t("visualPending")}</small></section><section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}<p>${t("membersHelp")}</p>${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>${owner() && !state.rooms.some((r) => r.id === "garden") ? `<button class="primary" id="add-garden">${t("addGarden")}</button>` : ""}`;
 }
 function dialog() {
-  if (!modal) return "";
+  if (!modal || (!live && modal !== "auth" && modal !== "setup")) return "";
   let body = "";
   if (modal === "task-editor") {
     body = taskEditor(state, lang, editingTaskId);
@@ -160,9 +184,9 @@ function dialog() {
         "",
       )}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === user().id ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend>${task.roomIds.map((id) => `<label class="check"><input type="checkbox" name="rooms" value="${id}" checked>${label(state.rooms.find((r) => r.id === id)!.name)}</label>`).join("")}</fieldset><div class="form-row"><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><label>${t("duration")}<input type="number" name="minutes" value="${task.minutes}" min="1" max="1440" step="1" required></label></div><output class="preview-points" id="point-preview">${task.minutes * task.difficulty} ${t("points")}</output><div id="duration-warning" hidden><p>${t("durationWarning")}</p><label class="check"><input type="checkbox" name="longConfirmed">${t("confirmDuration")}</label></div><p class="form-error" role="alert" id="form-error"></p><label class="check" id="duplicate-confirm" ${duplicate ? "" : "hidden"}><input type="checkbox" name="duplicateConfirmed">${t("confirmDuplicate")}</label><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
   } else if (modal === "auth") {
-    body = `<h2>${t("connect")}</h2><p>${t("authHelp")}</p>${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form"><label>${t("email")}<input type="email" name="email" required autocomplete="email"></label><label>${t("password")}<input type="password" name="password" minlength="8" required autocomplete="current-password"></label><div class="dialog-actions"><button name="intent" value="signup">${t("signup")}</button><button name="intent" value="login" class="primary">${t("connect")}</button></div></form><div class="oauth">${["Google", "Apple", "X"].map((p) => `<button data-provider="${p === "X" ? "twitter" : p.toLowerCase()}">${p}</button>`).join("")}</div>`}`;
+    body = `<h2>${t("connect")}</h2><p>${t("signupHelp")}</p><p><a href="#privacy">${lang === "fr" ? "Confidentialité et données personnelles" : "Privacy and personal data"}</a></p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form"><label>${t("email")}<input type="email" name="email" required autocomplete="email"></label><label>${t("password")}<input type="password" name="password" minlength="8" required autocomplete="current-password"></label><div class="dialog-actions"><button name="intent" value="signup">${t("signup")}</button><button name="intent" value="login" class="primary">${t("connect")}</button></div></form><div class="oauth">${["Google", "Apple", "X"].map((p) => `<button data-provider="${p === "X" ? "twitter" : p.toLowerCase()}">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
-    body = `<h2>${t("newHousehold")}</h2><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form>`;
+    body = setupBody();
   } else if (modal.startsWith("room:")) {
     const id = modal.split(":")[1],
       r = state.rooms.find((r) => r.id === id)!;
@@ -183,7 +207,17 @@ function dialog() {
 }
 function render() {
   document.documentElement.lang = lang;
-  app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.4.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}<small>${t("familyNote")}</small></div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div><button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button><button class="text-button" ${live ? 'id="logout"' : 'data-open="auth"'}>${live ? t("logout") : t("connect")}</button></div></div>${!live ? `<div class="demo-banner">${t("demo")}</div>` : ""}${notice ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>` : ""}${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}<footer>Tidykinly v0.4.0 ${environment === "preprod" ? '<b class="preprod">Préprod</b>' : ""} <span>·</span> ${t("subtitle")}</footer></main></div>${dialog()}`;
+  const route = location.hash.slice(1);
+  const legal = isLegalPage(route);
+  const footer = legalFooter(lang, environment);
+  const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
+  const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
+  const feedback = notice ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>` : "";
+  if (!live || legal) {
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main>${feedback}${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t("onboarding")}</h1><p>${t("onboardingHelp")}</p><button class="primary" data-open="setup">${t("setup")} / ${t("joinHousehold")}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+  } else {
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.7.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}<small>${t("familyNote")}</small></div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div>${feedback}${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+  }
   bind();
   if (modal) {
     const d = document.querySelector("dialog")!;
@@ -205,7 +239,37 @@ function close() {
   duplicate = false;
   render();
 }
+async function applyHouseImage(action: string, payload: unknown) {
+  if (busy) return;
+  busy = true;
+  try { persist(await houseImageAction(action, payload)); await refreshHouseImage(); notice = t("saved"); }
+  catch { notice = t("error"); }
+  finally { busy = false; render(); }
+}
 function bind() {
+  document.querySelector<HTMLFormElement>("#house-image-form")?.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (generatingHouse || busy) return;
+    const form = event.target as HTMLFormElement;
+    const fields = new FormData(form);
+    generatingHouse = true;
+    houseImageError = "";
+    const description = String(fields.get("description"));
+    render();
+    try {
+      await houseImageRequest({ description, confirmed: fields.get("consent") === "on", requestId: crypto.randomUUID() });
+      await refreshHouseImage();
+    } catch (error) {
+      const code = error instanceof Error ? error.message : "generation_failed";
+      houseImageError = houseImageCopy[lang][code as keyof typeof houseImageCopy.fr] || houseImageCopy[lang].generation_failed;
+      await refreshHouseImage();
+    } finally { generatingHouse = false; render(); }
+  });
+  document.querySelector("#refresh-house-image")?.addEventListener("click", () => void refreshHouseImage().then(render));
+  document.querySelector<HTMLButtonElement>("#apply-house-image")?.addEventListener("click", event => {
+    void applyHouseImage("apply", { id: (event.currentTarget as HTMLButtonElement).dataset.imageId });
+  });
+  document.querySelector("#retry-household")?.addEventListener("click", () => void restore());
   document
     .querySelectorAll<HTMLButtonElement>("[data-edit-task]")
     .forEach((button) => {
@@ -251,7 +315,7 @@ function bind() {
       submit.disabled = true;
       try {
         persist(
-          live ? await mutate("task-save", input) : saveTask(state, input),
+          await mutate("task-save", input),
         );
         modal = "";
         notice = t("taskSaved");
@@ -266,22 +330,14 @@ function bind() {
   }
 
   document.querySelector("#add-garden")?.addEventListener("click", () => {
-    void action("garden", {}, () => ({
-      ...state,
-      rooms: [
-        ...state.rooms,
-        demoState().rooms.find((r) => r.id === "garden")!,
-      ],
-      tasks: [
-        ...state.tasks,
-        demoState().tasks.find((t) => t.id === "garden-task")!,
-      ],
-    }));
+    void action("garden", {});
   });
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(
     (b) =>
       (b.onclick = () => {
         page = b.dataset.page!;
+        sharedCode = "";
+        if (page === "settings" && live) void Promise.all([refreshInvitations(), refreshHouseImage()]).then(render);
         modal = "";
         notice = "";
         render();
@@ -300,6 +356,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
       (b.onclick = () => {
+        wantsInvitation = b.hasAttribute("data-auth-invitation");
         modal = b.dataset.open!;
         duplicate = false;
         render();
@@ -334,40 +391,21 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
     (b) =>
       (b.onclick = () => {
-        void action("theme", { theme: b.dataset.theme }, () =>
-          setTheme(state, b.dataset.theme as Theme),
-        );
+        void applyHouseImage("builtin", { theme: b.dataset.theme });
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-initialize]").forEach(
     (b) =>
       (b.onclick = () => {
-        void action("initialize", { roomId: b.dataset.initialize }, () =>
-          initializeRoom(state, b.dataset.initialize!),
-        );
+        void action("initialize", { roomId: b.dataset.initialize });
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-status]").forEach(
     (b) =>
       (b.onclick = () => {
-        void action(
-          "status",
-          { id: b.dataset.id, status: b.dataset.status },
-          () =>
-            changeStatus(
-              state,
-              b.dataset.id!,
-              b.dataset.status as "validated" | "rejected" | "cancelled",
-            ),
-        );
+        void action("status", { id: b.dataset.id, status: b.dataset.status });
       }),
   );
-  document.querySelector("#reset")?.addEventListener("click", () => {
-    if (confirm(t("resetConfirm"))) {
-      persist(demoState());
-      render();
-    }
-  });
   const form = document.querySelector<HTMLFormElement>("#declare-form");
   if (form) {
     form.querySelector<HTMLSelectElement>("[name=task]")!.onchange = (e) => {
@@ -418,7 +456,7 @@ function bind() {
       }
       busy = true;
       try {
-        persist(live ? await mutate("declare", input) : declare(state, input));
+        persist(await mutate("declare", input));
         notice = t("saved");
         modal = "";
         duplicate = false;
@@ -438,6 +476,7 @@ function bind() {
     .querySelector<HTMLFormElement>("#auth-form")
     ?.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (busy) return;
       const f = new FormData(e.target as HTMLFormElement),
         credentials = {
           email: String(f.get("email")),
@@ -448,7 +487,7 @@ function bind() {
         const intent = (e as SubmitEvent).submitter?.getAttribute("value");
         const { data, error } =
           intent === "signup"
-            ? await supabase!.auth.signUp(credentials)
+            ? await supabase!.auth.signUp({ ...credentials, options: { emailRedirectTo: window.location.origin } })
             : await supabase!.auth.signInWithPassword(credentials);
         if (error) throw error;
         if (data.session) await restore();
@@ -480,12 +519,13 @@ function bind() {
   document.querySelector("#logout")?.addEventListener("click", async () => {
     await supabase!.auth.signOut();
     live = false;
-    state = demoState();
-    try {
-      state =
-        JSON.parse(localStorage.getItem("tidykinly.demo.v1") || "null") ||
-        state;
-    } catch {}
+    authenticated = false;
+    sharedCode = "";
+    invitations = [];
+    houseImage = null;
+    state = emptyState();
+    page = "home";
+    notice = "";
     modal = "";
     render();
   });
@@ -502,6 +542,8 @@ function bind() {
           memberName: f.get("name"),
         });
         live = true;
+        localStorage.removeItem("tidykinly.invitation");
+        pendingInvite = "";
         persist(created);
         modal = "";
         render();
@@ -512,6 +554,58 @@ function bind() {
         busy = false;
       }
     });
+  document.querySelector<HTMLFormElement>("#join-form")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (busy) return;
+    busy = true;
+    const form = e.target as HTMLFormElement;
+    const button = form.querySelector<HTMLButtonElement>("button")!;
+    button.disabled = true;
+    const f = new FormData(form);
+    let token = String(f.get("token")).trim();
+    try {
+      if (token.includes("://")) token = new URLSearchParams(new URL(token).hash.slice(1)).get("invite") || "";
+      const joined = await invitationAction<State>("join", { token, memberName: f.get("name") });
+      live = true;
+      persist(joined);
+      pendingInvite = "";
+      localStorage.removeItem("tidykinly.invitation");
+      modal = "";
+      page = "home";
+      notice = t("saved");
+      render();
+    } catch (error) {
+      form.querySelector("#join-error")!.textContent = error instanceof Error && error.message.includes("rate_limited") ? t("joinLimit") : t("joinError");
+    } finally { busy = false; button.disabled = false; }
+  });
+  const invitationOperation = async (operation: () => Promise<void>) => {
+    if (busy) return;
+    busy = true;
+    document.querySelectorAll<HTMLButtonElement>("#invite-form button,#generate-code,[data-revoke-invitation]").forEach(b => b.disabled = true);
+    try { await operation(); await refreshInvitations(); }
+    catch (error) { notice = error instanceof Error && error.message === "mail_unavailable" ? t("mailUnavailable") : t("mailFailed"); }
+    finally { busy = false; render(); }
+  };
+  document.querySelector<HTMLFormElement>("#invite-form")?.addEventListener("submit", e => {
+    e.preventDefault();
+    const email = String(new FormData(e.target as HTMLFormElement).get("email"));
+    void invitationOperation(async () => { await sendInvitation(email, lang); notice = t("invitationSent"); });
+  });
+  document.querySelector("#generate-code")?.addEventListener("click", () => void invitationOperation(async () => {
+    const result = await invitationAction<{token: string}>("code");
+    sharedCode = result.token.match(/.{1,4}/g)!.join("-");
+    notice = t("saved");
+  }));
+  document.querySelector("#copy-code")?.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(sharedCode); notice = t("codeCopied"); render(); }
+    catch { document.querySelector<HTMLInputElement>("#shared-code")?.select(); }
+  });
+  document.querySelector("#refresh-invitations")?.addEventListener("click", () => void refreshInvitations().then(render));
+  document.querySelectorAll<HTMLButtonElement>("[data-revoke-invitation]").forEach(b => b.onclick = () => void invitationOperation(async () => {
+    await invitationAction("revoke", { id: b.dataset.revokeInvitation });
+    sharedCode = "";
+    notice = t("saved");
+  }));
   document
     .querySelector<HTMLFormElement>("#member-form")
     ?.addEventListener("submit", (e) => {
@@ -520,19 +614,7 @@ function bind() {
         name = String(f.get("name")).trim(),
         role = f.get("role") as "child" | "adult";
       if (!name) return;
-      void action("member", { name, role }, () => ({
-        ...state,
-        members: [
-          ...state.members,
-          {
-            id: crypto.randomUUID(),
-            name,
-            role,
-            canValidate: false,
-            avatar: name.slice(0, 1).toUpperCase(),
-          },
-        ],
-      }));
+      void action("member", { name, role });
     });
 }
 async function restore() {
@@ -540,30 +622,40 @@ async function restore() {
   const {
     data: { session },
   } = await supabase.auth.getSession();
-  if (!session) return;
+  if (!session) {
+    live = false; authenticated = false; state = emptyState();
+    if (pendingInvite && !isLegalPage(location.hash.slice(1))) modal = "auth";
+    else if (modal !== "auth") modal = "";
+    render(); return;
+  }
+  authenticated = true;
+  householdFailed = false;
   try {
     const loaded = await loadHousehold();
     if (loaded) {
       state = loaded;
       live = true;
+      await refreshHouseImage();
       modal = "";
-    } else modal = "setup";
+    } else { live = false; state = emptyState(); if (!isLegalPage(location.hash.slice(1))) modal = "setup"; }
     render();
   } catch {
+    live = false; state = emptyState(); householdFailed = true;
     notice = t("error");
     render();
   }
 }
+supabase?.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") {
+    authenticated = false; live = false; householdFailed = false;
+    state = emptyState(); invitations = []; houseImage = null; sharedCode = ""; modal = ""; notice = "";
+    render();
+  }
+});
+window.addEventListener("hashchange", () => { modal = ""; page = "home"; render(); });
 render();
 void restore();
-setInterval(() => {
-  if (!live) {
-    persist(autoValidate(state));
-    if (!modal) render();
-  } else if (!modal) {
-    void restore();
-  }
-}, 60000);
+setInterval(() => { if (authenticated && !modal) void restore(); }, 60000);
 document.addEventListener("keydown", (e) => {
   if (!modal) return;
   if (e.key === "Escape") {
@@ -573,7 +665,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Tab") {
     const items = [
       ...document.querySelectorAll<HTMLElement>(
-        "dialog button,dialog input,dialog select",
+        "dialog button,dialog input,dialog select,dialog a",
       ),
     ].filter((el) => !el.closest("[hidden]") && !el.hasAttribute("disabled"));
     const first = items[0],

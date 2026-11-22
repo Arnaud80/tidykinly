@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { requireLocalSupabase } from "../../scripts/local-target.mjs";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
-test("connected household creation preserves local demo data", async ({
+test("signed-out users see no household and new household data survives reload", async ({
   page,
 }) => {
   test.skip(
@@ -29,17 +29,8 @@ test("connected household creation preserves local demo data", async ({
   try {
     await page.goto("/");
     await expect(page.locator("footer .preprod")).toBeVisible();
-    await page
-      .getByRole("button", { name: "＋ Déclarer une tâche", exact: true })
-      .click();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Enregistrer", exact: true })
-      .click();
-    const demoBefore = await page.evaluate(() =>
-      localStorage.getItem("tidykinly.demo.v1"),
-    );
-    expect(demoBefore).toContain('"householdId":"demo"');
+    await expect(page.locator(".household,.house-panel,.task-card,.demo-banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Déclarer une tâche/ })).toHaveCount(0);
     await page
       .getByRole("button", { name: "Se connecter", exact: true })
       .click();
@@ -53,7 +44,7 @@ test("connected household creation preserves local demo data", async ({
       .getByRole("dialog")
       .getByLabel("Nom du foyer")
       .fill("QA connected household");
-    await page.getByRole("dialog").getByLabel("Votre prénom").fill("QA Owner");
+    await page.locator("#setup-form").getByLabel("Votre prénom").fill("QA Owner");
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Créer mon foyer", exact: true })
@@ -62,14 +53,18 @@ test("connected household creation preserves local demo data", async ({
       "QA connected household",
     );
     await expect(page.locator(".demo-banner")).toHaveCount(0);
-    expect(
-      await page.evaluate(() => localStorage.getItem("tidykinly.demo.v1")),
-    ).toBe(demoBefore);
+    await page.reload();
+    await expect(page.locator(".household")).toContainText("QA connected household");
+    expect(await page.evaluate(() => localStorage.getItem("tidykinly.demo.v1"))).toBeNull();
+    await page.locator('footer a[href="#legal"]').click();
+    await expect(page.getByRole("heading", { name: "Mentions légales", exact: true })).toBeVisible();
+    await page.locator('footer a[href="#home"]').click();
+    await expect(page.locator(".household")).toContainText("QA connected household");
     await page
       .getByRole("button", { name: "Se déconnecter", exact: true })
       .click();
-    await expect(page.locator(".demo-banner")).toBeVisible();
-    await expect(page.locator(".household")).toContainText("Famille Martin");
+    await expect(page.locator(".demo-banner,.household,.house-panel")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Une maison entretenue ensemble, des efforts reconnus pour chacun." })).toBeVisible();
   } finally {
     if (!/^[a-f0-9-]{36}$/.test(id))
       throw new Error("Invalid disposable account identifier.");

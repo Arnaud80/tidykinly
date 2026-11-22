@@ -1,6 +1,6 @@
 {
   "name": "tidykinly",
-  "version": "0.4.0",
+  "version": "0.7.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "preprod:stop": "node scripts/preprod-local.mjs stop",
     "preprod:env": "node scripts/preprod-local.mjs env",
     "preprod:reset": "node scripts/preprod-local.mjs reset",
+    "preprod:seed": "node --experimental-strip-types scripts/preprod-seed.ts",
     "preprod:check": "node scripts/preprod-smoke.mjs",
     "prod:auth:diff": "supabase --workdir infrastructure/production config diff --remote=xcyaojjayzyomqnpreel",
     "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes"

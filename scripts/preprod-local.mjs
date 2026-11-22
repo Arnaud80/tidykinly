@@ -59,6 +59,10 @@ function run(args, capture = false) {
     throw new Error(`Local Supabase ${args[0]} failed (${result.status}).`);
   return result.stdout;
 }
+function seedFixtures() {
+  const result = spawnSync(process.execPath, ["--experimental-strip-types", resolve(root, "scripts/preprod-seed.ts")], { cwd: root, stdio: "inherit" });
+  if (result.status !== 0) throw new Error("Could not populate local preproduction fixtures.");
+}
 function configure() {
   // Never print status: it includes the local service-role key.
   const values = Object.fromEntries(
@@ -86,6 +90,8 @@ function configure() {
     SUPABASE_URL: url,
     SUPABASE_SECRET_KEY: values.SERVICE_ROLE_KEY,
     TRANSLATION_ENABLED: "false",
+    HOUSE_IMAGE_ENABLED: "false",
+    HOUSE_IMAGE_MONTHLY_BUDGET_USD: "5",
     GOOGLE_TRANSLATE_API_KEY: "",
   };
   const lines = old.split("\n").filter((line) => {
@@ -116,6 +122,7 @@ try {
     ensureNetwork();
     run(["start"], true);
     configure();
+    seedFixtures();
   } else if (action === "env") configure();
   else if (action === "stop") run(["stop"]);
   else if (action === "reset") {
@@ -128,6 +135,7 @@ try {
       );
     run(["db", "reset", "--yes"]);
     configure();
+    seedFixtures();
   } else throw new Error("Expected start, stop, env, or reset.");
 } catch (error) {
   console.error(error.message);
