@@ -1,15 +1,11 @@
+import { notificationEmail } from './email-templates.mjs';
 import { createClient } from '@supabase/supabase-js';
 
 export function invitationEmail(invite, origin, language) {
-  const en = language === 'en';
   // The fragment never reaches HTTP logs or referrer headers.
-  const link = `${origin}/#invite=${invite.token}`;
-  const subject = en ? 'Join a household on Tidykinly' : 'Rejoindre un foyer sur Tidykinly';
-  const text = en
-    ? `You are invited to join ${invite.householdName} on Tidykinly.\n\nCreate an account or sign in with ${invite.email}, then accept the invitation:\n${link}\n\nThis invitation expires in 7 days and can be used once. If you were not expecting it, ignore this email.`
-    : `Vous êtes invité à rejoindre ${invite.householdName} sur Tidykinly.\n\nCréez un compte ou connectez-vous avec ${invite.email}, puis acceptez l’invitation :\n${link}\n\nCette invitation expire dans 7 jours et est utilisable une seule fois. Si vous ne l’attendiez pas, ignorez cet e-mail.`;
-  const privacy = `${origin}/#privacy`;
-  return { subject, text: text + (en ? `\n\nPrivacy and personal data: ${privacy}` : `\n\nConfidentialité et données personnelles : ${privacy}`) };
+  return notificationEmail({ kind: 'invitation', language, origin,
+    actionUrl: `${origin}/#invite=${invite.token}`, householdName: invite.householdName,
+    recipientEmail: invite.email });
 }
 
 export function createInvitationHandler(env, dependencies = {}) {
@@ -51,7 +47,7 @@ export function createInvitationHandler(env, dependencies = {}) {
       const response = await fetcher(local ? 'http://127.0.0.1:55324/api/v1/send' : 'https://api.resend.com/emails', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(!local ? { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Idempotency-Key': `invitation/${invite.id}` } : {}) },
-        body: JSON.stringify(local ? { From: { Email: 'hello@tidykinly.local', Name: 'Tidykinly' }, To: [{ Email: invite.email }], Subject: message.subject, Text: message.text } : { from: env.INVITATION_FROM, to: [invite.email], ...message }),
+        body: JSON.stringify(local ? { From: { Email: 'hello@tidykinly.local', Name: 'Tidykinly' }, To: [{ Email: invite.email }], Subject: message.subject, Text: message.text, HTML: message.html } : { from: env.INVITATION_FROM, to: [invite.email], ...message }),
         signal: AbortSignal.timeout(10000),
       });
       if (!response.ok) throw new Error('mail_failed');

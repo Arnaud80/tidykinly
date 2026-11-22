@@ -3,7 +3,7 @@ import type { Lang } from './i18n.ts';
 import { escapeHtml as esc } from './html.ts';
 export const houseImageCopy = {
   fr: {
-    title: 'Une maison à votre image', help: 'Décrivez son architecture, ses couleurs et son jardin. Google crée une illustration, pas un plan exact. Vous choisissez ensuite de l’appliquer.',
+    title: 'Une maison à votre image', help: 'Une illustration libre créée par Google, à appliquer après aperçu.',
     description: 'Décrivez votre maison', placeholder: 'Une petite maison en briques claires, un toit en tuiles, un salon lumineux et un jardin fleuri…',
     consent: 'Je confirme ne pas inclure d’adresse ni de données personnelles et transmettre cette description à Google pour générer l’illustration.',
     quota: 'Une génération puis un renouvellement tous les 30 jours par foyer. Un aperçu réussi compte même si vous ne l’appliquez pas.',
@@ -17,7 +17,7 @@ export const houseImageCopy = {
     generation_pending: 'Une génération est déjà en cours.', generation_failed: 'La génération a échoué. Votre maison actuelle est conservée.',
   },
   en: {
-    title: 'A home that looks like yours', help: 'Describe its architecture, colors and garden. Google creates an illustration, not an exact plan. You then choose whether to apply it.',
+    title: 'A home that looks like yours', help: 'A creative illustration by Google. Preview before applying.',
     description: 'Describe your home', placeholder: 'A small home with pale bricks, a tiled roof, a bright living room and a flower garden…',
     consent: 'I confirm that I have included no address or personal data and agree to send this description to Google to generate the illustration.',
     quota: 'One generation, then a new one every 30 days per household. A successful preview counts even if you do not apply it.',
@@ -35,5 +35,5 @@ export function houseImageSettings(status: HouseImageStatus | null, lang: Lang, 
   const t = houseImageCopy[lang];
   const cooldown = !!status?.nextAt && Date.parse(status.nextAt) > Date.now();
   const pending = status?.candidate?.status === 'pending';
-  return `<section class="card settings-card" id="house-image-settings"><h2>${t.title}</h2><p>${t.help}</p><p>${t.quota}</p>${!status?.enabled ? `<p>${t.unavailable}</p>` : ''}${cooldown ? `<p>${t.cooldown} ${esc(new Intl.DateTimeFormat(lang,{dateStyle:'long',timeStyle:'short'}).format(new Date(status!.nextAt!)))}.</p>` : ''}${pending ? `<p role="status">${t.pending}</p>` : ''}${status?.candidate?.status === 'failed' ? `<p>${t.failed}</p>` : ''}${error ? `<p role="alert">${esc(error)}</p>` : ''}<form id="house-image-form"><label>${t.description}<textarea name="description" minlength="20" maxlength="1200" rows="4" placeholder="${esc(t.placeholder)}" required ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}></textarea></label><label class="check"><input type="checkbox" name="consent" required ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}>${t.consent}</label><button class="primary" ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}>${generating ? t.generating : t.generate}</button></form><button id="refresh-house-image">${t.refresh}</button>${status?.previewUrl ? `<figure class="house-preview"><img src="${esc(status.previewUrl)}" alt="${t.preview}"></figure><button id="apply-house-image" class="primary" data-image-id="${status.candidate!.id}">${t.apply}</button>` : ''}</section>`;
+  return `<section class="card settings-card" id="house-image-settings"><h2>${t.title}</h2>${!status?.enabled ? `<p>${t.unavailable}</p><details><summary>${lang === "fr" ? "Voir les options" : "View options"}</summary>` : ''}<p>${t.help}</p><p>${t.quota}</p>${cooldown ? `<p>${t.cooldown} ${esc(new Intl.DateTimeFormat(lang,{dateStyle:'long',timeStyle:'short'}).format(new Date(status!.nextAt!)))}.</p>` : ''}${pending ? `<p role="status">${t.pending}</p>` : ''}${status?.candidate?.status === 'failed' ? `<p>${t.failed}</p>` : ''}${error ? `<p role="alert">${esc(error)}</p>` : ''}<form id="house-image-form"><label>${t.description}<textarea name="description" minlength="20" maxlength="1200" rows="4" placeholder="${esc(t.placeholder)}" required ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}></textarea></label><label class="check"><input type="checkbox" name="consent" required ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}>${t.consent}</label><button class="primary" ${!status?.enabled || generating || cooldown || pending ? 'disabled' : ''}>${generating ? t.generating : t.generate}</button></form>${!status?.enabled ? '</details>' : ''}<button id="refresh-house-image">${t.refresh}</button>${status?.previewUrl ? `<figure class="house-preview"><img src="${esc(status.previewUrl)}" alt="${t.preview}"></figure><button id="apply-house-image" class="primary" data-image-id="${status.candidate!.id}">${t.apply}</button>` : ''}</section>`;
 }

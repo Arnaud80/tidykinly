@@ -1,12 +1,13 @@
 {
   "name": "tidykinly",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "tsc --noEmit && vite build",
     "test": "node --experimental-strip-types --test tests/*.test.ts",
+    "email:export": "node scripts/export-email-templates.mjs",
     "test:e2e": "playwright test",
     "check": "npm test && npm run build",
     "translate:tasks": "node --experimental-strip-types scripts/translate-tasks.ts",

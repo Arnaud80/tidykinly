@@ -1,0 +1,56 @@
+import {test,expect} from '@playwright/test';
+for(const language of ['fr','en'])for(const signup of [true,false])test(`password manager fields survive errors and same-flow refresh (${language}, ${signup?'signup':'login'})`,async({page})=>{
+ await page.addInitScript(l=>localStorage.setItem('tidykinly.lang',l),language);
+ const trace: string[] = [];
+ page.on('console', message => { if (message.text().startsWith('[signup-trace]')) trace.push(message.text()); });
+ await page.goto('/?auth-trace');
+ const opener=page.locator(signup?'[data-open="signup"]':'[data-open="auth"]:not([data-auth-invitation])').first();
+ await opener.click();
+ const form=page.locator('#auth-form');
+ const original=await form.elementHandle();
+ await expect(form).toHaveAttribute('name',signup?'tidykinly-signup':'tidykinly-signin');
+ await expect(form.locator('[name=email]')).toHaveAttribute('autocomplete','username');
+ await expect(form.locator('[name=email]')).toHaveAttribute('id','auth-email');
+ await expect(form.locator('[name=password]')).toHaveAttribute('id','auth-password');
+ await form.locator('[name=email]').fill('password-manager@example.test');
+ await form.locator('[name=password]').fill('Generated.QA.Password!42');
+ if(signup)await form.locator('[name=confirmPassword]').fill('Generated.QA.Password!42');
+ await form.evaluate(form=>{
+  (window as any).__authFormRemovals=0;
+  const observer=new MutationObserver(records=>{
+   for(const record of records)for(const removed of record.removedNodes)
+    if(removed===form || removed.contains(form)) (window as any).__authFormRemovals++;
+  });
+  observer.observe(document.querySelector('#app')!,{childList:true,subtree:true});
+ });
+ // Simulate a same-flow UI refresh while the browser owns the generated fields.
+ await opener.dispatchEvent('click');
+ expect(await page.evaluate(()=>(window as any).__authFormRemovals)).toBe(0);
+ expect(await form.evaluate((current,previous)=>current===previous,original)).toBe(true);
+ await expect(form.locator('[name=password]')).toHaveValue('Generated.QA.Password!42');
+ let requests=0;
+ await page.route('**/auth/v1/'+(signup?'signup':'token')+'**',async route=>{
+  requests++;
+  expect(route.request().postDataJSON().email).toBe('password-manager@example.test');
+  await route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({code:'validation_failed',msg:'Temporary QA failure'})});
+ });
+ await form.locator('[type=submit]').click();
+ await expect(form.locator('[role=alert]')).not.toBeEmpty();
+ expect(await form.evaluate((current,previous)=>current===previous,original)).toBe(true);
+ await expect(form.locator('[name=email]')).toHaveValue('password-manager@example.test');
+ await expect(form.locator('[name=password]')).toHaveValue('Generated.QA.Password!42');
+ if(signup)await expect(form.locator('[name=confirmPassword]')).toHaveValue('Generated.QA.Password!42');
+ await form.locator('[type=submit]').click();
+ await expect.poll(()=>requests).toBe(2);
+ expect(await page.evaluate(()=>(window as any).__authFormRemovals)).toBe(0);
+
+ expect(await page.evaluate(()=>Object.values(localStorage).some(v=>v.includes('Generated.QA.Password!42')))).toBe(false);
+ await page.locator('[data-close]').click();
+ await opener.click();
+ await expect(page.locator('#auth-form [name=password]')).toHaveValue('');
+ if (signup) {
+  expect(trace).toContain('[signup-trace] submit same form email=true password=true confirmation=true');
+  expect(trace.join(' ')).not.toMatch(/Generated\.QA|password-manager@example/);
+ } else expect(trace).toEqual([]);
+ await original?.dispose();
+});
