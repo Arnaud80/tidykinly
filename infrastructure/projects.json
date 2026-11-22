@@ -3,7 +3,7 @@
     "repository": "Arnaud80/tidykinly",
     "visibility": "private",
     "productionBranch": "main",
-    "preproductionBranch": "dev",
+    "preproductionBranch": "develop",
     "status": "main_and_dev_published"
   },
   "vercel": {
@@ -49,7 +49,7 @@
     ]
   },
   "localPreproduction": {
-    "branch": "dev",
+    "branch": "develop",
     "supabaseProjectId": "tidykinly-local",
     "appUrl": "http://127.0.0.1:5173",
     "apiUrl": "http://127.0.0.1:55321",
