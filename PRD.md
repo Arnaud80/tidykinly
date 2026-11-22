@@ -176,3 +176,7 @@ Vercel Production est renommé « tidykinly » et le projet Vercel Préprod est 
 
 - Décliner le jardin et les deux nouveaux thèmes dans la direction graphique validée ; affiner leurs détails visuels.
 - Les maquettes sont des supports visuels statiques avec données fictives, sans connexion aux services. Elles comparent les accueils ordinateur et mobile ; les formulaires détaillés et autres écrans restent à décliner à partir de la maquette validée.
+
+### Finalisation Auth Production — 22 novembre 2026
+
+Les URL Auth de production sont appliquées et vérifiées : site `https://tidykinly.vercel.app` et redirections limitées à ce domaine. Le mot de passe minimum de huit caractères et le changement sécurisé sont activés. La configuration locale reste distincte. Les paramètres distants non déclarés ont été conservés.

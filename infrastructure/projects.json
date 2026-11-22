@@ -24,14 +24,27 @@
     "region": "eu-west-3",
     "status": "ACTIVE_HEALTHY",
     "apiUrl": "https://xcyaojjayzyomqnpreel.supabase.co",
-    "migrationsApplied": ["initial_household_schema", "task_translation_worker"]
+    "migrationsApplied": [
+      "initial_household_schema",
+      "task_translation_worker"
+    ],
+    "authConfiguration": {
+      "status": "verified",
+      "siteUrl": "https://tidykinly.vercel.app",
+      "redirectUrls": [
+        "https://tidykinly.vercel.app/**"
+      ],
+      "verifiedOn": "2026-11-22"
+    }
   },
   "translation": {
     "provider": "google-cloud-translation-nmt",
     "enabled": false,
     "dailyScheduleUtc": "05:20",
     "monthlyCharacterCapPerEnvironment": 200000,
-    "hostedEnvironments": ["production"]
+    "hostedEnvironments": [
+      "production"
+    ]
   },
   "localPreproduction": {
     "branch": "dev",
