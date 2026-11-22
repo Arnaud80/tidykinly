@@ -1,4 +1,4 @@
-# Tidykinly — PRD v0.10
+# Tidykinly — PRD v0.11
 
 **Statut** — Validé le 21 novembre 2026 ; maquette illustrée Maison vivante validée ; jardin et choix de trois thèmes ajoutés à la V1. Ce document évolue au fil des itérations.
 
@@ -65,7 +65,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Supabase gère la base de données et l'authentification. Connexion par e-mail et mot de passe, Google, X et Apple.
 - La sécurité est intégrée dès la conception. Les données sont isolées par foyer et les droits sont contrôlés côté serveur.
-- Le code est hébergé sur GitHub et l'application sur Vercel. La CI/CD couvre chaque fonctionnalité par des tests techniques et fonctionnels. Chaque push sur `dev` déclenche le déploiement en préproduction, et chaque push sur `main` le déploiement en production. Supprimer les branches de fonctionnalité après leur mise en production.
+- Le code est hébergé sur GitHub et l'application sur Vercel. La CI/CD couvre chaque fonctionnalité par des tests techniques et fonctionnels. La branche `dev` est validée sur une préproduction locale Docker/Supabase, sur le modèle du projet Openranking ; seul `main` est déployé en production sur Vercel. La CI reconstruit également une stack locale éphémère. Supprimer les branches de fonctionnalité après leur mise en production.
 - Afficher la version de l'application selon SemVer et une pastille **Préprod** sur l'environnement de préproduction.
 - Intégrer à chaque fonctionnalité les mises à jour disponibles des composants et bibliothèques. Une GitHub Action quotidienne détecte les vulnérabilités et alerte l'administrateur.
 
@@ -146,6 +146,8 @@ Le score de la maison est la moyenne des scores des pièces renseignées. L’ac
 
 - **v0.10 — 21 novembre 2026.** Le porteur du projet demande de renommer le thème public « Maison contemporaine », en conservant la modestie comme direction visuelle interne. La saisie des noms de tâches devient monolingue ; les tâches sans traduction dans la langue courante ne sont pas proposées. Préparation d’un batch quotidien Google NMT avec plafond de consommation, désactivé sans accès configuré. Création du dépôt privé GitHub et des deux projets Vercel. Après refus Supabase lié à la limite gratuite, le porteur du projet choisit explicitement de laisser Supabase en attente.
 
+- **v0.11 — 21 novembre 2026.** Le porteur du projet demande de renommer Vercel Prod « tidykinly », de supprimer Vercel Préprod et de remplacer celle-ci par une stack locale comme Openranking. Un emplacement gratuit étant libéré, création de Supabase « tidykinly » dans DUHAMEL pour la production. Préprod sur des ports dédiés 55321–55324, isolée des projets Openranking et de la production ; Studio et boîte mail locale disponibles. Les données locales persistent entre arrêts et redémarrages. La remise à zéro locale exige une confirmation explicite. Les tests de recette et la CI couvrent cette stack réelle.
+
 ### Convention technique confirmée — 21 novembre 2026
 
 Le code source, les commentaires et la documentation développeur, dont `README.md`, sont rédigés en anglais. Les textes de l’application restent bilingues français-anglais. Cette convention ne change pas le périmètre fonctionnel.
@@ -165,6 +167,10 @@ Le catalogue des tâches est disponible dans les paramètres : liste, création 
 ## État de l’implémentation — 0.3.0
 
 Le nom public du thème est corrigé et la saisie d’un seul nom par tâche est opérationnelle. Le batch de traduction quotidienne est préparé et testé avec fournisseur simulé et PostgreSQL embarqué ; il n’est pas activé. Le dépôt GitHub et les projets Vercel Préprod/Prod sont créés et reliés. Les premiers déploiements sont prêts sur les branches `dev` et `main`, avec protection Vercel conservée. Supabase est en attente, sans modification des projets existants. L’application locale reste en démonstration jusqu’au raccordement des données réelles.
+
+## État de l’implémentation — 0.4.0
+
+Vercel Production est renommé « tidykinly » et le projet Vercel Préprod est supprimé. Supabase Production est créé et le schéma initial et le worker de traduction sont installés par migrations. Une préproduction Supabase Docker indépendante fonctionne localement avec inscription, confirmation e-mail, connexion et tests d’isolation entre foyers. Le code conserve le badge Préprod et la version sur cette instance. Les notifications externes et les appels Google restent désactivés en local ; les e-mails Auth sont capturés dans la boîte locale. La configuration Auth de production est isolée dans un fichier distinct de la configuration locale.
 
 ## Décisions ouvertes
 

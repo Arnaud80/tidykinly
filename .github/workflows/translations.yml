@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [preprod, production]
+        environment: [production]
     environment: ${{ matrix.environment }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
