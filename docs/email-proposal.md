@@ -31,7 +31,7 @@ Pour les e-mails optionnels, vérifier les préférences côté serveur immédia
 - Expéditeur confirmé : `Tidykinly <noreply@tidykinly.duhamel.biz>`. Adresse de contact existante : `duducorp@duhamel.biz` ; son usage comme Reply-To reste à confirmer.
 - Invitations : configurer côté serveur Vercel Production `RESEND_API_KEY` avec une clé limitée à l’envoi sur ce domaine, `INVITATION_FROM` et `APP_ORIGIN=https://tidykinly.vercel.app`. Ne jamais préfixer un secret par `VITE_`, l’inscrire dans le dépôt ou le copier dans le chat. Le serveur possède déjà une clé d’idempotence par invitation et révoque les invitations après un échec de livraison.
 - Auth : configurer séparément le SMTP Resend de Supabase Production et ses modèles Auth. La clé API de l’application ne configure pas automatiquement les e-mails de confirmation Supabase. Conserver les liens et variables officiels Supabase ; vérifier la sélection de langue et les redirections avant activation.
-- Préproduction : conserver la boîte locale et l’absence d’envois externes. Production uniquement depuis `main`, après validation sur `dev`.
+- Préproduction : conserver la boîte locale et l’absence d’envois externes. Production uniquement depuis `main`, après validation sur `develop`.
 - Exploitation à prévoir : retours de livraison signés, rejets définitifs/plaintes, suppression des destinataires concernés, déduplication et reprises bornées. Aucun webhook ni ordonnanceur n’est actuellement ajouté par cette proposition.
 
 ## Validation et étapes
