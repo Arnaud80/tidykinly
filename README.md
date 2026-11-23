@@ -303,3 +303,9 @@ DOM. Reusing a node after removing it is insufficient for generated-password
 tracking: password-manager regression tests observe removal mutations, in addition
 to checking values and element identity. They failed with the detach/reinsert
 implementation and now require zero removals during same-flow refreshes/retries.
+
+The production confirmation template is declared in
+`infrastructure/production/supabase/config.toml`. Run `npm run email:export`
+before reviewing `npm run prod:auth:diff` and applying `npm run prod:auth:push`.
+The exporter keeps the production confirmation HTML synchronized with the shared
+layout. Only confirmation is declared for hosted installation in this iteration.
