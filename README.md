@@ -19,7 +19,9 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
    revision with local Docker/Supabase and wait for the GitHub `Quality`
    check to pass before merging. Keep the working branch until production
    verification.
-3. Open a promotion PR from the repository's `develop` branch to `main`.
+3. Give the user the running local preproduction URL and wait for explicit
+   production approval for that release. Then open a promotion PR from the
+   repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
    an ancestor of `main`. Coordinate promotions so `develop` has no
    unreleased changes when it is time to synchronize it.
