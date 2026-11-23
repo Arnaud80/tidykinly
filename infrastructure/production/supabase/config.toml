@@ -7,3 +7,7 @@ minimum_password_length = 8
 enabled = true
 enable_confirmations = true
 secure_password_change = true
+
+[auth.email.template.confirmation]
+subject = "Tidykinly — Confirmez votre adresse / Confirm your email"
+content_path = "./supabase/templates/confirmation.html"

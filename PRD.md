@@ -192,6 +192,8 @@ Le score de la maison est la moyenne des scores des pièces renseignées. L’ac
 
 ## Validation et journal des décisions
 
+- **23 novembre 2026 — modèle Auth Supabase.** Le porteur demande l’installation du modèle e-mail validé dans Supabase. Le modèle de confirmation FR/EN et son objet bilingue sont ajoutés à la configuration de production. Le lien officiel de confirmation et la langue fournie à l’inscription sont conservés. L’export produit également la copie de production afin de garder un rendu commun. Vérifier l’application distante après le circuit de PR.
+
 - **Circuit de livraison.** Le porteur fixe le passage par une branche de travail issue de `develop`, une PR vers `develop` validée en CI et localement, une PR de promotion vers `main`, la vérification sur Vercel, puis la synchronisation de `develop` sur `main` avant nettoyage. Ce circuit remplace le flux `dev` → `main` utilisé pour 0.7.1.
 
 - **Livraison 0.7.1.** Le porteur autorise la publication des corrections validées en préproduction. Cette version regroupe les formulaires de compte séparés, les retouches UX/UI, les icônes navigateur et les modèles d’invitation. Le générateur de mot de passe intégré est retiré. Le comportement natif du gestionnaire Chrome reste à confirmer. Les modèles Auth exportés et le raccordement SMTP Supabase nécessitent une configuration hébergée distincte.

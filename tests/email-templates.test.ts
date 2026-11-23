@@ -48,3 +48,9 @@ test('local delivery captures HTML and plain text without calling Resend',async(
  await handler({method:'POST',headers:{authorization:'Bearer session'},body:{email:'guest@example.test',language:'en'}},res);
  assert.equal(res.statusCode,200);assert.match(payload.HTML,/<html lang="en"/);assert.match(payload.Text,/7 days/);
 });
+
+test('production confirmation template matches the shared export', async () => {
+ const source = await readFile('supabase/templates/confirmation.html', 'utf8');
+ const production = await readFile('infrastructure/production/supabase/templates/confirmation.html', 'utf8');
+ assert.equal(production, source);
+});
