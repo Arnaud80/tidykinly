@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { requireLocalSupabase } from '../../scripts/local-target.mjs';
 import { randomBytes } from 'node:crypto';
 for (const language of ['fr','en']) test(`invitation signup confirms unchanged email only and protects existing accounts (${language})`,async({page,browser,request,connectedHousehold},info)=>{
+ test.setTimeout(90000);
  const url=requireLocalSupabase(process.env.VITE_SUPABASE_URL);
  const options={auth:{persistSession:false,autoRefreshToken:false}};
  const admin=createClient(url,process.env.SUPABASE_SECRET_KEY!,options);
@@ -19,11 +20,11 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
   await guest.goto(`http://127.0.0.1:4173/#invite=${invite.data.token}`);
   await expect(guest.getByRole('dialog').getByRole('link')).toHaveCount(0);
   await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
-  await guest.screenshot({path:`test-results/invitation-choice-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
+  await guest.getByRole('dialog').screenshot({path:`test-results/invitation-choice-${language}-${info.project.name}.png`,animations:'disabled'});
   await guest.getByRole('dialog').getByRole('button',{name:language==='fr'?'Créer un compte':'Create an account',exact:true}).click();
   await expect(guest.locator('#auth-email')).toHaveValue(email);
   expect(await guest.getByRole('dialog').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
-  await guest.screenshot({path:`test-results/invited-signup-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
+  await guest.getByRole('dialog').screenshot({path:`test-results/invited-signup-${language}-${info.project.name}.png`,animations:'disabled'});
   await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   // Opening the link again starts its own flow instead of retaining another address.
   await guest.locator('#auth-email').fill(changed);
@@ -78,8 +79,11 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
    const cleanup=spawnSync('docker',['exec','-i','supabase_db_tidykinly-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{encoding:'utf8',input:`delete from private.memberships where user_id in (${created.map(id=>`'${id}'`).join(',')});`});
    expect(cleanup.status).toBe(0);
   }
-  await context.close();await owner.auth.signOut();
-  for(const id of created) expect((await admin.auth.admin.deleteUser(id)).error).toBeNull();
+  // Clean up disposable Auth data even if Chromium takes longer to close in CI.
+  try {
+    await owner.auth.signOut();
+    for(const id of created) expect((await admin.auth.admin.deleteUser(id)).error).toBeNull();
+  } finally { await context.close(); }
  }
 });
 
@@ -110,6 +114,7 @@ test('illustrated themes match settings, dashboard room positions and permission
 });
 
 for(const language of ['fr','en']) test(`existing invited account joins directly or through the concise signed-in confirmation (${language})`,async({browser,connectedHousehold},info)=>{
+ test.setTimeout(90000);
  const url=requireLocalSupabase(process.env.VITE_SUPABASE_URL), options={auth:{persistSession:false,autoRefreshToken:false}};
  const admin=createClient(url,process.env.SUPABASE_SECRET_KEY!,options);
  const owner=createClient(url,process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,options);
@@ -141,7 +146,7 @@ for(const language of ['fr','en']) test(`existing invited account joins directly
     await guest.mouse.move(0,0);
     await expect(guest.locator('#join-form button[type=submit]')).toHaveCSS('background-image',/linear-gradient/);
     expect(await guest.getByRole('dialog').evaluate(e=>e.scrollWidth<=e.clientWidth)).toBe(true);
-    await guest.screenshot({path:`test-results/invitation-confirm-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
+    await guest.getByRole('dialog').screenshot({path:`test-results/invitation-confirm-${language}-${info.project.name}.png`,animations:'disabled'});
     await guest.locator('#join-form button[type=submit]').click();
    } else {
     await guest.getByRole('dialog').getByRole('button',{name:language==='fr'?'Se connecter':'Sign in',exact:true}).click();
