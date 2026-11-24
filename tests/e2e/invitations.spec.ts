@@ -64,16 +64,15 @@ test('signup, confirmation, create, email invitation with prefilled confirmed si
     // Invited guests explicitly choose their account flow.
     await guest.getByRole('dialog').getByRole('button',{name:'Créer un compte',exact:true}).click();
     await expect(guest.locator('#auth-email')).toHaveValue(emails[i]);
+    await guest.locator('#auth-name').fill('Email member');
     await guest.locator('#auth-password').fill(password);
     await guest.locator('#auth-password-confirmation').fill(password);
-    await guest.locator('#auth-form').getByRole('button',{name:'Créer un compte',exact:true}).click();
-    await expect(guest.locator('#setup-form')).toBeVisible();
+    await guest.locator('#auth-form').getByRole('button',{name:'Créer mon compte et rejoindre le foyer',exact:true}).click();
+    await expect(guest.locator('.household')).toContainText('Invitation QA '+suffix);
+    await expect(guest.locator('#setup-form,#join-form')).toHaveCount(0);
     const users=await admin.auth.admin.listUsers(); const user=users.data.users.find(u=>u.email===emails[i]);ids.push(user!.id);
     expect(user!.email_confirmed_at).toBeTruthy();
    } else await signup(guest,i);
-   await guest.locator('#join-form').getByLabel('Votre prénom').fill('Email member');
-   await expect(guest.locator('#join-form').getByLabel('Lien d’invitation')).not.toHaveValue('');
-   await guest.locator('#join-form').getByRole('button').click();
    await expect(guest.locator('.household')).toContainText('Invitation QA '+suffix);
    await guest.reload(); await expect(guest.locator('.household')).toContainText('Invitation QA '+suffix);
    await guest.getByRole('button',{name:'Paramètres',exact:true}).click();
