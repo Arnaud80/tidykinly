@@ -1,4 +1,5 @@
 import "./style.css";
+import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import { taskCatalog, taskEditor, readTaskInput } from "./catalog.ts";
 import {
@@ -243,7 +244,7 @@ function render() {
   if (!live || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t("onboarding")}</h1><p>${t("onboardingHelp")}</p><button class="primary" data-open="setup">${t("setup")} / ${t("joinHousehold")}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.7.2</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.8.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (modal) {
@@ -548,13 +549,31 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-provider]").forEach(
     (b) =>
       (b.onclick = async () => {
-        const { error } = await supabase!.auth.signInWithOAuth({
-          provider: b.dataset.provider as "google" | "apple" | "twitter",
-          options: { redirectTo: window.location.origin },
-        });
-        if (error) {
-          notice = t(modal === "signup" ? "signupError" : "authError");
-          render();
+        if (busy) return;
+        busy = true;
+        const flow = modal === "signup" ? "signup" : "auth";
+        rememberOAuthFlow(sessionStorage, flow);
+        const controls = document.querySelectorAll<HTMLButtonElement>("#auth-form button,[data-provider]");
+        controls.forEach(button => button.disabled = true);
+        try {
+          const { error } = await supabase!.auth.signInWithOAuth({
+            provider: b.dataset.provider as "google" | "apple" | "twitter",
+            options: {
+              redirectTo: window.location.origin,
+              ...(b.dataset.provider === "google" ? {
+                scopes: "openid email profile",
+                queryParams: { prompt: "select_account" },
+              } : {}),
+            },
+          });
+          if (error) throw error;
+        } catch {
+          sessionStorage.removeItem("tidykinly.oauth-flow");
+          const error = document.querySelector<HTMLElement>("#password-error");
+          if (error) error.textContent = t("oauthError");
+        } finally {
+          busy = false;
+          controls.forEach(button => button.disabled = false);
         }
       }),
   );
@@ -696,6 +715,13 @@ supabase?.auth.onAuthStateChange((event) => {
 });
 if (environment === "preprod" && new URLSearchParams(location.search).has("auth-trace")) enableSignupTrace();
 window.addEventListener("hashchange", () => { modal = ""; page = "home"; render(); });
+const callbackUrl = new URL(location.href);
+const failedOAuthFlow = consumeOAuthReturn(callbackUrl, sessionStorage);
+if (failedOAuthFlow) {
+  window.history.replaceState(null, "", callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+  modal = failedOAuthFlow;
+  notice = t("oauthError");
+}
 render();
 void restore();
 setInterval(() => { if (authenticated && !modal) void restore(); }, 60000);

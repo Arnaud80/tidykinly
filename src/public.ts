@@ -51,7 +51,7 @@ export function publicHome(lang: Lang) {
 }
 export function legalFooter(lang: Lang, environment: string) {
   const t = copy[lang];
-  return `<footer class="legal-footer"><div><a href="#home">Tidykinly</a> <span>v0.7.2</span> ${environment === 'preprod' ? '<b class="preprod">Préprod</b>' : ''}</div><nav aria-label="${lang === 'fr' ? 'Informations légales' : 'Legal information'}">${(['legal','privacy','cookies','terms'] as const).map(page => `<a href="#${page}">${t[page]}</a>`).join('')}</nav></footer>`;
+  return `<footer class="legal-footer"><div><a href="#home">Tidykinly</a> <span>v0.8.0</span> ${environment === 'preprod' ? '<b class="preprod">Préprod</b>' : ''}</div><nav aria-label="${lang === 'fr' ? 'Informations légales' : 'Legal information'}">${(['legal','privacy','cookies','terms'] as const).map(page => `<a href="#${page}">${t[page]}</a>`).join('')}</nav></footer>`;
 }
 export function legalPage(page: 'legal'|'privacy'|'cookies'|'terms', lang: Lang, environment: string) {
   const t = copy[lang];

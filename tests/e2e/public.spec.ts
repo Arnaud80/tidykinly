@@ -7,7 +7,7 @@ test('public screens expose no household data and legal pages are public and loc
  await expect(page.locator('.household,.house-panel,.task-card,.leaderboard,.demo-banner,[data-open=declare]')).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('tidykinly.demo.v1'))).toBeNull();
  await expect(page.locator('footer .preprod')).toBeVisible();
- await expect(page.locator('footer span', {hasText:'v0.7.2'})).toBeVisible();
+ await expect(page.locator('footer span', {hasText:'v0.8.0'})).toBeVisible();
  await page.getByRole('button',{name:'J’ai une invitation',exact:true}).first().click();
  await expect(page.getByRole('dialog')).toContainText('Vous avez reçu une invitation');
  const opened=page.waitForEvent('popup');
