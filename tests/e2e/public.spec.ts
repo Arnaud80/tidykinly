@@ -12,6 +12,9 @@ test('public screens expose no household data and legal pages are public and loc
  await expect(page.locator('footer span', {hasText:`v${version}`})).toBeVisible();
  await page.getByRole('button',{name:'J’ai une invitation',exact:true}).first().click();
  await expect(page.getByRole('dialog')).toContainText('Vous avez reçu une invitation');
+ await expect(page.getByRole('dialog')).not.toContainText('Utilisez l’adresse e-mail invitée.');
+ await expect(page.getByRole('dialog').getByRole('link')).toHaveCount(0);
+ await page.getByRole('dialog').getByRole('button',{name:'Créer un compte',exact:true}).click();
  const opened=page.waitForEvent('popup');
  await page.getByRole('dialog').getByRole('link',{name:'Confidentialité et données personnelles'}).click();
  const privacy=await opened;

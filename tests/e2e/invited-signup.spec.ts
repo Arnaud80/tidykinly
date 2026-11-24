@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.ts';
 import { createClient } from '@supabase/supabase-js';
 import { requireLocalSupabase } from '../../scripts/local-target.mjs';
 import { randomBytes } from 'node:crypto';
-for (const language of ['fr','en']) test(`invitation signup confirms unchanged email only and protects existing accounts (${language})`,async({page,browser,request,connectedHousehold})=>{
+for (const language of ['fr','en']) test(`invitation signup confirms unchanged email only and protects existing accounts (${language})`,async({page,browser,request,connectedHousehold},info)=>{
  const url=requireLocalSupabase(process.env.VITE_SUPABASE_URL);
  const options={auth:{persistSession:false,autoRefreshToken:false}};
  const admin=createClient(url,process.env.SUPABASE_SECRET_KEY!,options);
@@ -17,13 +17,21 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
  try {
   await guest.addInitScript(l=>localStorage.setItem('tidykinly.lang',l),language);
   await guest.goto(`http://127.0.0.1:4173/#invite=${invite.data.token}`);
+  await expect(guest.getByRole('dialog').getByRole('link')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
+  await guest.screenshot({path:`test-results/invitation-choice-${language}-${info.project.name}.png`,fullPage:true});
   await guest.getByRole('dialog').getByRole('button',{name:language==='fr'?'Créer un compte':'Create an account',exact:true}).click();
   await expect(guest.locator('#auth-email')).toHaveValue(email);
+  await guest.screenshot({path:`test-results/invited-signup-${language}-${info.project.name}.png`,fullPage:true});
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   // Opening the link again starts its own flow instead of retaining another address.
   await guest.locator('#auth-email').fill(changed);
   await guest.goto(`http://127.0.0.1:4173/#invite=${invite.data.token}`);
+  await expect(guest.getByRole('dialog').getByRole('link')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   await guest.getByRole('dialog').getByRole('button',{name:language==='fr'?'Créer un compte':'Create an account',exact:true}).click();
   await expect(guest.locator('#auth-email')).toHaveValue(email);
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   // Editing the address must always use ordinary, unconfirmed signup.
   await guest.locator('#auth-email').fill(changed);
   await guest.locator('#auth-password').fill(password);
@@ -35,8 +43,11 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
   expect(user.email_confirmed_at).toBeFalsy();
   // Reload the original email link; its recipient is prefilled again.
   await guest.goto(`http://127.0.0.1:4173/#invite=${invite.data.token}`);
+  await expect(guest.getByRole('dialog').getByRole('link')).toHaveCount(0);
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   await guest.getByRole('dialog').getByRole('button',{name:language==='fr'?'Créer un compte':'Create an account',exact:true}).click();
   await expect(guest.locator('#auth-email')).toHaveValue(email);
+  await expect(guest.getByRole('dialog')).not.toContainText(language==='fr'?'Utilisez l’adresse e-mail invitée.':'Use the invited email address.');
   await guest.locator('#auth-password').fill(password);
   await guest.locator('#auth-password-confirmation').fill(password);
   await guest.locator('#auth-form button[type=submit]').click();
