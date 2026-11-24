@@ -174,3 +174,11 @@ entry, in both languages and at every breakpoint. Apple is deferred and must not
 appear as an available action. Keep the existing flexible provider row, flat
 buttons and shared green focus. The unused Apple brand asset is historical;
 Apple touch icons and system-font names are unrelated and remain supported.
+
+## Approved illustrated themes — November 24, 2026
+
+`maquettes/settings-invitations/` contains the single proposed FR/EN settings prototype and generated modern/contemporary illustrations, approved by the owner. Use illustrated theme cards with textual names, pressed selection, flat controls and shared green focus. The implementation applies the same assets to dashboard and settings; preserve custom-image precedence. The custom-home panel immediately follows built-in theme choices. Invitation changes also affect onboarding, landing/legal copy and server enforcement; email recipient lists remain. Historical mockups remain archives.
+
+Illustration revision: the owner requires distinct interior layouts, furniture silhouettes and materials for each theme, beyond exterior/palette differences. The approved archived prototype uses `house-modern-v2.png` (minimalist furnishings) and `house-contemporary-v2.png` (compact practical home). Original files are archived proposals. Keep room-action positions consistent with each illustrated layout when integrating the dashboard. Warm-home art remains unchanged.
+
+Version 0.10.0 uses illustrated theme cards with stable localized accessible names and `aria-pressed`. The visual checkmark is separate from the accessible name. Contemporary room controls follow its swapped layout. Signup prefills a valid invitation recipient without detaching existing password nodes; new server-issued links confirm the unchanged address at creation, while edited addresses and legacy links retain ordinary confirmation. Invitation email copy explains the same behavior in FR/EN. No other Auth template layout is changed.

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createInvitationHandler, invitationEmail } from '../server/invitations.mjs';
-const env = { VITE_SUPABASE_URL:'https://test.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY:'public', APP_ORIGIN:'https://tidykinly.example', RESEND_API_KEY:'server-only',INVITATION_FROM:'Tidykinly <hello@example.test>' };
+const env = { VITE_SUPABASE_URL:'https://test.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY:'public', APP_ORIGIN:'https://tidykinly.example', RESEND_API_KEY:'server-only',SUPABASE_SECRET_KEY:'server',INVITATION_FROM:'Tidykinly <hello@example.test>' };
 const invite={id:'123',token:'abcdef',email:'guest@example.test',householdName:'House'};
 test('transactional email is localized, explicit and uses fragment links',()=>{
  assert.match(invitationEmail(invite,env.APP_ORIGIN,'fr').text,/7 jours/);

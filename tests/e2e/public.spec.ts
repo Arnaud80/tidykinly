@@ -1,4 +1,6 @@
 import { test, expect } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+const version=JSON.parse(readFileSync(new URL('../../package.json',import.meta.url),'utf8')).version;
 test('public screens expose no household data and legal pages are public and localized', async ({page}, info)=>{
  await page.addInitScript(()=>localStorage.setItem('tidykinly.demo.v1',JSON.stringify({name:'PRIVATE SENTINEL',members:[{name:'SECRET MEMBER'}]})));
  await page.goto('/#tasks');
@@ -7,7 +9,7 @@ test('public screens expose no household data and legal pages are public and loc
  await expect(page.locator('.household,.house-panel,.task-card,.leaderboard,.demo-banner,[data-open=declare]')).toHaveCount(0);
  expect(await page.evaluate(()=>localStorage.getItem('tidykinly.demo.v1'))).toBeNull();
  await expect(page.locator('footer .preprod')).toBeVisible();
- await expect(page.locator('footer span', {hasText:'v0.9.1'})).toBeVisible();
+ await expect(page.locator('footer span', {hasText:`v${version}`})).toBeVisible();
  await page.getByRole('button',{name:'J’ai une invitation',exact:true}).first().click();
  await expect(page.getByRole('dialog')).toContainText('Vous avez reçu une invitation');
  const opened=page.waitForEvent('popup');
