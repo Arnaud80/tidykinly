@@ -407,3 +407,41 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
 - Information de confidentialité et stockage FR/EN mise à jour pour la connexion
   Google volontaire (identité, e-mail, profil de base uniquement) et la mémorisation
   temporaire du parcours dans l’onglet ; aucun accès Gmail, Drive ou contacts.
+
+### Authentification X — 24 novembre 2026
+
+- Le porteur demande la même intégration qu’avec Google et indique qu’une
+  application X existe déjà. Cette nouvelle tranche suit sa propre recette
+  locale et PR vers develop ; l’accord de production Google ne couvre pas X.
+- Le bouton X existant, dans inscription et connexion, passe de `twitter`
+  (OAuth 1.0a historique) à `x` (OAuth 2.0 avec PKCE), recommandé par Supabase.
+  Présentation, logos et parcours approuvés conservés ; aucune nouvelle maquette.
+- Identité, profil et e-mail confirmé sont nécessaires. L’adresse reste obligatoire
+  côté fournisseur ; pas de repli vers un compte sans e-mail. L’invitation reste
+  conservée, avec acceptation explicite et contrôles serveur habituels.
+- Le fournisseur Supabase demande par défaut `users.email`, `users.read`,
+  `tweet.read` et `offline.access`. L’application n’ajoute aucune autorisation
+  et ne lit ni ne publie de publications ; Supabase appelle le profil du compte
+  pour l’authentification. Information de confidentialité mise à jour en FR/EN.
+- La configuration versionnée X reste désactivée sans identifiants ; secrets
+  exclusivement dans le fichier local ignoré. Callback de recette dédié sur
+  `http://127.0.0.1:55321/auth/v1/callback`, sans modification de Google.
+- La lecture du profil X peut être facturée : tarif public consulté de
+  0,010 USD par utilisateur lu, sous réserve des droits et du tarif réel du compte.
+  Aucun achat ni appel réel au profil avant accord de budget et plafond X.
+  Identifiants OAuth 2.0 et choix de budget sont demandés au porteur ; la préparation
+  technique et les tests simulés continuent indépendamment.
+- Recette attendue : inscription/connexion FR/EN ordinateur/mobile ; refus et
+  reprise sans perte des champs ; e-mail manquant ; nouveau compte sans foyer ;
+  compte existant et invitation explicite ; contrôle de l’isolation des foyers.
+  Le consentement et le retour X réels restent à vérifier manuellement.
+- Le porteur fournit les identifiants OAuth 2.0 via un fichier local et autorise
+  explicitement jusqu’à 0,10 USD pour la recette. Installation uniquement dans
+  le fichier `.env` ignoré, mode 0600 ; aucun achat de crédits ou changement de
+  facturation. Un seul essai manuel est prévu après contrôle de la redirection.
+  Le plafond fournisseur reste à vérifier dans la console X ; l’application ne
+  prétend pas imposer elle-même un budget aux endpoints Auth gérés par Supabase.
+- Préparation 0.9.0 : 32 tests navigateur ciblés passent en FR/EN ordinateur/mobile,
+  avec build et tests techniques réussis. Aucun paquet npm à mettre à jour et
+  audit sans vulnérabilité. Google demeure configuré séparément en local ;
+  aucune configuration X hébergée n’est appliquée.
