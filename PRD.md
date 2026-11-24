@@ -515,3 +515,9 @@ Scénarios : lien reçu → e-mail prérempli → inscription avec adresse incha
 L’authentification GitHub CLI existante a permis de récupérer develop sans changer la configuration Git. Branche `codex/invitations-illustrated-themes` issue du develop GitHub courant. La modification locale préexistante de `supabase/config.toml` (fournisseurs OAuth) reste exclue de cette livraison.
 
 Validation locale 0.10.0 : tests techniques et build réussis ; suite navigateur complète exécutée (80 parcours réussis, deux assertions de version obsolètes corrigées), puis 14 parcours ciblés réussis incluant les pages publiques, la version, les invitations, les thèmes et les styles partagés. Les contrôles réels Auth/isolation et les advisors SQL locaux passent ; audit npm sans vulnérabilité, aucune mise à jour des dépendances existantes disponible. Ajout de métriques serveur bornées d’issue/durée sans données personnelles. Captures FR/EN ordinateur/mobile inspectées ; serveur de recette maintenu sur le port 5173. Aucun consentement OAuth réel supplémentaire ni test du gestionnaire natif de mots de passe n’est réalisé dans cette tranche.
+
+### Recette — 24 novembre 2026, texte des invitations
+
+Le porteur demande de retirer des e-mails d’invitation FR/EN le paragraphe expliquant la confirmation de l’adresse, la connexion d’un compte existant, l’acceptation du foyer et la consigne d’ignorer un message inattendu. Le modèle partagé HTML/texte et l’aperçu sont alignés ; seules la validité de sept jours et l’utilisation unique restent dans ce bloc. Le comportement serveur et les indications contextuelles de l’inscription sont conservés.
+
+La CI Quality de la PR #15 a validé le commit d’intégration 584c438, avec les 82 parcours navigateur. La retouche ultérieure du texte d’invitation est vérifiée par les tests des modèles et du serveur e-mail, le build et les rendus FR/EN à 390/1280 pixels. Elle est ajoutée à la même PR, sans action hébergée.
