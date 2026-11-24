@@ -403,3 +403,7 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   fournisseur Google dans Supabase Production. Un client Web de production
   distinct conserve les callbacks locaux hors du périmètre hébergé. La promotion
   passe par develop puis une PR vers main, avec vérification du commit déployé.
+
+- Information de confidentialité et stockage FR/EN mise à jour pour la connexion
+  Google volontaire (identité, e-mail, profil de base uniquement) et la mémorisation
+  temporaire du parcours dans l’onglet ; aucun accès Gmail, Drive ou contacts.
