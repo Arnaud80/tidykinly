@@ -424,3 +424,20 @@ limit separately from the USD 0.10 local test budget. Review `prod:auth:diff`,
 promote through develop → main after Quality, apply only the declared X changes,
 and verify the deployed commit, domain and hosted authorization redirect.
 New releases still require their own explicit production approval.
+
+### X production release verification — November 24, 2026
+
+Version 0.9.0 was deployed from main commit
+`7893bb9fc8549baf09dab9f59d04cf25a3e2742e`. Vercel Ready state, the production
+alias, served version and hosted X OAuth redirect with HTTPS callback/PKCE S256
+were verified. Google and SMTP settings were preserved. The owner approved
+USD 5/month as the X production budget and confirmed the production callback.
+The X console's spending limit still needs owner confirmation; Tidykinly cannot
+enforce that limit inside Supabase-managed Auth. No payments or auto-recharge
+settings were changed. Interactive Production X session return remains manual QA.
+
+The public USD 0.010 “User: Read” price is a generic API price, not evidence of a
+charge for every `/2/users/me` sign-in on this account. Actual endpoint entitlement
+and charges must be verified in the X console. Openranking's local source uses
+the same Supabase `x` OAuth 2.0 provider, so the protocol alone does not explain a
+billing difference. No Openranking service or billing configuration was changed.
