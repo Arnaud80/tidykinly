@@ -1,4 +1,4 @@
-# Tidykinly — 0.9.0
+# Tidykinly — 0.9.1
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -106,7 +106,7 @@ npm run prod:auth:diff
 npm run prod:auth:push
 ```
 
-The declared production Auth settings were applied and verified on November 22, 2026, with no remaining declared configuration differences. These commands explicitly target only the production project and only the configuration fields declared in that file. The site URL and allowed redirects must point to `https://tidykinly.vercel.app`. Configure Google, Apple and X separately in the production dashboard when their provider credentials are available.
+The declared production Auth settings were applied and verified on November 22, 2026, with no remaining declared configuration differences. These commands explicitly target only the production project and only the configuration fields declared in that file. The site URL and allowed redirects must point to `https://tidykinly.vercel.app`. Google and X have separate provider configuration. Apple sign-in is deferred and has no account-form button; the local Apple provider remains disabled.
 
 Tables live in the private schema with RLS enabled and no direct table grants to clients. Public invoker RPC wrappers call private functions that check identity and household membership; the server determines points, authorship and statuses. Informational advisor notices about RLS without policies are intentional for these private tables: direct client access is denied and reads/writes go through controlled RPCs. The worker RPCs are callable only with server-side service-role credentials.
 
@@ -271,7 +271,7 @@ Public account creation and sign-in use independent dialogs. Signup requires
 matching password confirmation before contacting Supabase, uses `new-password`
 autocomplete and sends the current language as presentation metadata. Sign-in
 uses `current-password` and never submits a signup request. Invitations preserve
-their token while the user explicitly chooses either flow. Google, Apple and X
+their token while the user explicitly chooses either flow. Google and X
 buttons include locally hosted brand assets; provider availability still depends
 on the existing Supabase configuration. No OAuth provider was enabled by this UI
 change. Run `npx playwright test tests/e2e/auth-forms.spec.ts tests/e2e/invitations.spec.ts`
@@ -424,3 +424,12 @@ limit separately from the USD 0.10 local test budget. Review `prod:auth:diff`,
 promote through develop → main after Quality, apply only the declared X changes,
 and verify the deployed commit, domain and hosted authorization redirect.
 New releases still require their own explicit production approval.
+
+## Deferred Apple sign-in
+
+Apple sign-in is deferred by the owner because the required Apple Developer
+Program membership is not currently available. Both signup and sign-in, including
+invitation entry, offer Google and X alongside email/password in French and
+English. The shared renderer has no Apple button or Apple OAuth action. Existing
+brand archives and the disabled local Apple configuration are retained; no hosted
+Auth settings or email templates are changed by removing the button.
