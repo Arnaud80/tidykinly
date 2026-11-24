@@ -11,3 +11,12 @@ secure_password_change = true
 [auth.email.template.confirmation]
 subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Confirm your email address{{ else }}Tidykinly — Confirmez votre adresse e-mail{{ end }}"
 content_path = "./supabase/templates/confirmation.html"
+
+# Dedicated Production Web OAuth client; credentials live in the ignored
+# infrastructure/production/.env file, never in frontend environment variables.
+[auth.external.google]
+enabled = true
+client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
+secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET)"
+skip_nonce_check = false
+email_optional = false

@@ -1,0 +1,58 @@
+import { test, expect } from '@playwright/test';
+for (const lang of ['fr', 'en']) {
+  test(`Google cancellation returns to signup and keeps invitation (${lang})`, async ({ page }) => {
+    await page.addInitScript(language => {
+      localStorage.setItem('tidykinly.lang', language);
+      localStorage.setItem('tidykinly.invitation', 'a'.repeat(32));
+      sessionStorage.setItem('tidykinly.oauth-flow', 'signup');
+    }, lang);
+    await page.goto('/#error=access_denied&error_description=DO_NOT_DISPLAY');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { name: lang === 'fr' ? 'Créer un compte' : 'Create an account', exact: true })).toBeVisible();
+    await expect(page.getByText(lang === 'fr' ? 'Connexion interrompue.' : 'Sign-in interrupted.', { exact: false })).toBeVisible();
+    expect(page.url()).not.toContain('error');
+    await expect(page.locator('body')).not.toContainText('DO_NOT_DISPLAY');
+    expect(await page.evaluate(() => localStorage.getItem('tidykinly.invitation'))).toBe('a'.repeat(32));
+  });
+  test(`Google requests minimal scopes (${lang})`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('tidykinly.lang', language), lang);
+    await page.goto('/');
+    await page.getByRole('button', { name: lang === 'fr' ? 'Se connecter' : 'Sign in', exact: true }).click();
+    await page.locator('#auth-email').fill('test@example.test');
+    await page.locator('#auth-password').fill('Retained.Password1');
+    // Reject navigation to emulate an unavailable provider without contacting Google.
+    let authorization: URL | undefined;
+    await page.route('**/auth/v1/authorize?**', async route => {
+      authorization = new URL(route.request().url());
+      await route.abort();
+    });
+    const origin = new URL(page.url()).origin;
+    await page.getByRole('button', { name: 'Google', exact: true }).click();
+    await expect.poll(() => authorization?.searchParams.get('provider')).toBe('google');
+    expect(authorization!.searchParams.get('scopes')).toBe('openid email profile');
+    expect(authorization!.searchParams.get('prompt')).toBe('select_account');
+    expect(authorization!.searchParams.get('redirect_to')).toBe(origin);
+  });
+  test(`OAuth failure allows retry without replacing password fields (${lang})`, async ({ page }) => {
+    await page.addInitScript(language => localStorage.setItem('tidykinly.lang', language), lang);
+    await page.goto('/');
+    await page.getByRole('button', { name: lang === 'fr' ? 'Se connecter' : 'Sign in', exact: true }).click();
+    await page.locator('#auth-password').fill('Retained.Password1');
+    const input = await page.locator('#auth-password').elementHandle();
+    await page.evaluate(async () => {
+      const modulePath = '/src/api.ts';
+      const { supabase } = await import(modulePath);
+      supabase.auth.signInWithOAuth = async () => {
+        await new Promise(resolve => setTimeout(resolve, 200));
+        throw new Error('DO_NOT_DISPLAY');
+      };
+    });
+    await page.getByRole('button', { name: 'Google', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeDisabled();
+    await expect(page.locator('#password-error')).toContainText(lang === 'fr' ? 'Réessayez' : 'Try again');
+    await expect(page.getByRole('button', { name: 'Google', exact: true })).toBeEnabled();
+    expect(await input!.evaluate(node => node === document.querySelector('#auth-password') && node.isConnected)).toBe(true);
+    await expect(page.locator('#auth-password')).toHaveValue('Retained.Password1');
+    await expect(page.locator('body')).not.toContainText('DO_NOT_DISPLAY');
+  });
+}
