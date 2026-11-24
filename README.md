@@ -1,4 +1,4 @@
-# Tidykinly — 0.7.1
+# Tidykinly — 0.7.2
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -19,7 +19,10 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
    revision with local Docker/Supabase and wait for the GitHub `Quality`
    check to pass before merging. Keep the working branch until production
    verification.
-3. Open a promotion PR from the repository's `develop` branch to `main`.
+3. Stop after local validation and the PR into `develop`; provide the running
+   preproduction URL and wait for explicit owner approval of this release. Earlier
+   approvals do not authorize later releases or hosted production changes.
+   After approval, open a promotion PR from the repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
    an ancestor of `main`. Coordinate promotions so `develop` has no
    unreleased changes when it is time to synchronize it.
@@ -309,3 +312,15 @@ The production confirmation template is declared in
 before reviewing `npm run prod:auth:diff` and applying `npm run prod:auth:push`.
 The exporter keeps the production confirmation HTML synchronized with the shared
 layout. Only confirmation is declared for hosted installation in this iteration.
+
+Account password fields share an accessible Show/Hide control in French and
+English, represented by a discreet eye icon with localized accessible labels. Each input starts masked; visibility changes in place without removing
+the node or changing its autocomplete semantics. Browser tests cover keyboard
+use, autofill-style DOM values, retention and absence of submission.
+
+`npm run email:export` generates localized Auth subjects alongside their bodies.
+Local confirmation, recovery and email-change templates use the same language
+branch; the hosted configuration currently declares confirmation only. Subject
+copy comes from `server/email-templates.mjs`. Run the local email localization
+browser suite against Mailpit to check actual delivered subjects and HTML.
+Do not run `prod:auth:push` until the owner explicitly approves this release.
