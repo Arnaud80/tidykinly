@@ -135,3 +135,17 @@ all screens. Preserve the shared private-account and invitation behavior.
 Privacy links stay in a new context with no visible “new tab” annotation, as
 requested; screen readers retain the short description. Email/legal content is
 not abbreviated merely because ordinary screen copy was shortened.
+
+## Password visibility and email language
+
+Signup, password confirmation and sign-in use the shared password-field renderer.
+Each field starts masked and has a shadow-free Show/Hide button with a 44 px
+minimum target, a discreet eye icon (slashed while visible), `aria-controls`, a localized field-specific accessible
+name and `aria-pressed`. Toggle only the existing input's type; never reconstruct
+it, submit the form or persist its value. Keep autocomplete unchanged and focus
+on the toggle for repeated keyboard use. Cover FR/EN and narrow screens.
+
+Auth email subjects and bodies select the same account language (French fallback).
+The exporter maintains local subjects for confirmation/recovery/email change and
+the hosted confirmation candidate from the shared email copy. Invitations already
+select one language through their sender. Hosted rollout requires release approval.
