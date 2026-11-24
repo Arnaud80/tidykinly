@@ -9,7 +9,7 @@ A warm, welcoming home, shared effort and recognition without blame. Use the
 lowercase **tidykinly** wordmark, forest-green lettering and an ochre roof chevron.
 The site logo is styled text, not a screenshot. Email reproduces it with inline
 text styles. Favicons simplify it to the chevron and lowercase initial.
-Preserve visible provider names beside the locally hosted Google, Apple and X
+Preserve visible provider names beside the locally hosted Google and X
 logos; do not recolor provider marks or replace them with generic icons.
 
 ## Palette and typography
@@ -165,4 +165,12 @@ Keep the existing X mark and visible name in both account dialogs. The provider
 identifier is `x`, not the legacy `twitter`. Reuse shared OAuth pending, error and
 return behavior without adding a separate visual flow. FR/EN privacy information
 must distinguish the provider's requested permissions from Tidykinly's account-only
-use. Google and Apple presentation stay unchanged.
+use. Google presentation stays unchanged.
+
+## Available account providers
+
+Current signup and sign-in dialogs show Google and X only, including invitation
+entry, in both languages and at every breakpoint. Apple is deferred and must not
+appear as an available action. Keep the existing flexible provider row, flat
+buttons and shared green focus. The unused Apple brand asset is historical;
+Apple touch icons and system-font names are unrelated and remain supported.
