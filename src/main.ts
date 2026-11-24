@@ -161,6 +161,12 @@ function accountPrivacyLink() {
   const hint = lang === "fr" ? "s’ouvre dans un nouvel onglet" : "opens in a new tab";
   return `<a href="#privacy" target="_blank" rel="noopener">${label}<span class="sr-only"> — ${hint}</span></a>`;
 }
+function passwordVisibilityIcon(visible: boolean) {
+  return `<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>${visible ? '<path d="m3 3 18 18"/>' : ""}</svg>`;
+}
+function passwordField(id: string, name: string, labelKey: "password" | "confirmPassword", signup: boolean) {
+  return `<div class="password-field"><label for="${id}">${t(labelKey)}</label><div class="password-control"><input id="${id}" type="password" name="${name}" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"${labelKey === "confirmPassword" ? ' aria-describedby="password-error"' : ""}><button type="button" class="password-toggle" data-password-toggle aria-controls="${id}" aria-pressed="false" aria-label="${t("show")}: ${t(labelKey)}">${passwordVisibilityIcon(false)}</button></div></div>`;
+}
 function dialog() {
   if (!modal || (!live && !["auth", "signup", "invitation-auth", "setup"].includes(modal))) return "";
   let body = "";
@@ -193,7 +199,7 @@ function dialog() {
     body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><p>${t("invitationReceived")}</p><p>${accountPrivacyLink()}</p><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "auth" || modal === "signup") {
     const signup = modal === "signup";
-    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t("signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><label for="auth-password">${t("password")}<input id="auth-password" type="password" name="password" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"></label>${signup ? `<label for="auth-password-confirmation">${t("confirmPassword")}<input id="auth-password-confirmation" type="password" name="confirmPassword" minlength="8" required autocomplete="new-password" aria-describedby="password-error"></label>` : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(signup ? "signup" : "connect")}</button></div></form><p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "Apple", "X"].map((p) => `<button type="button" data-provider="${p === "X" ? "twitter" : p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
+    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t("signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(signup ? "signup" : "connect")}</button></div></form><p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "Apple", "X"].map((p) => `<button type="button" data-provider="${p === "X" ? "twitter" : p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
     body = setupBody();
   } else if (modal.startsWith("room:")) {
@@ -237,7 +243,7 @@ function render() {
   if (!live || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t("onboarding")}</h1><p>${t("onboardingHelp")}</p><button class="primary" data-open="setup">${t("setup")} / ${t("joinHousehold")}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.7.1</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.7.2</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (modal) {
@@ -490,6 +496,18 @@ function bind() {
       }
     };
   }
+  document.querySelectorAll<HTMLButtonElement>("[data-password-toggle]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = document.getElementById(button.getAttribute("aria-controls")!) as HTMLInputElement;
+      const visible = input.type === "password";
+      // Change the existing input in place: browser-managed fields stay attached.
+      input.type = visible ? "text" : "password";
+      button.setAttribute("aria-pressed", String(visible));
+      const labelKey = input.name === "confirmPassword" ? "confirmPassword" : "password";
+      button.setAttribute("aria-label", `${t(visible ? "hide" : "show")}: ${t(labelKey)}`);
+      button.innerHTML = passwordVisibilityIcon(visible);
+    });
+  });
   document
     .querySelector<HTMLFormElement>("#auth-form")
     ?.addEventListener("submit", async (e) => {

@@ -427,3 +427,15 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+[auth.email.template.confirmation]
+subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Confirm your email address{{ else }}Tidykinly — Confirmez votre adresse e-mail{{ end }}"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Reset your password{{ else }}Tidykinly — Réinitialisez votre mot de passe{{ end }}"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.template.email_change]
+subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Confirm your new email address{{ else }}Tidykinly — Confirmez votre nouvelle adresse{{ end }}"
+content_path = "./supabase/templates/email_change.html"

@@ -9,5 +9,5 @@ enable_confirmations = true
 secure_password_change = true
 
 [auth.email.template.confirmation]
-subject = "Tidykinly — Confirmez votre adresse / Confirm your email"
+subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Confirm your email address{{ else }}Tidykinly — Confirmez votre adresse e-mail{{ end }}"
 content_path = "./supabase/templates/confirmation.html"

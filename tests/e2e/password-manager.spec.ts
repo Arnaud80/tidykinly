@@ -54,3 +54,45 @@ for(const language of ['fr','en'])for(const signup of [true,false])test(`passwor
  } else expect(trace).toEqual([]);
  await original?.dispose();
 });
+
+for (const language of ['fr', 'en']) for (const signup of [true, false]) test(`password visibility preserves autofill fields (${language}, ${signup ? 'signup' : 'login'})`, async ({page}, info) => {
+ await page.addInitScript(l => localStorage.setItem('tidykinly.lang', l), language);
+ await page.goto('/');
+ await page.locator(signup ? '[data-open="signup"]' : '[data-open="auth"]:not([data-auth-invitation])').first().click();
+ const form = page.locator('#auth-form');
+ await form.locator('[name=email]').fill('visibility@example.test');
+ const fields = signup ? ['auth-password', 'auth-password-confirmation'] : ['auth-password'];
+ await form.evaluate(form => {
+  (window as any).__authFormRemovals = 0;
+  new MutationObserver(records => {
+   for (const record of records) for (const removed of record.removedNodes)
+    if (removed === form || removed.contains(form)) (window as any).__authFormRemovals++;
+  }).observe(document.querySelector('#app')!, {childList:true, subtree:true});
+ });
+ for (const id of fields) {
+  const input = form.locator(`#${id}`);
+  const original = await input.elementHandle();
+  // Assign browser-owned values without framework input events.
+  await input.evaluate((field: HTMLInputElement) => { field.value = 'Autofilled.QA!42'; });
+  const toggle = form.locator(`[aria-controls="${id}"]`);
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(input).toHaveAttribute('type', 'text');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(toggle).toHaveAccessibleName(new RegExp(language === 'fr' ? '^Masquer:' : '^Hide:'));
+  await expect(toggle.locator('svg[aria-hidden="true"]')).toHaveCount(1);
+  await expect(toggle).toHaveText('');
+  expect(await input.evaluate((current, previous) => current === previous, original)).toBe(true);
+  await expect(input).toHaveValue('Autofilled.QA!42');
+  await page.screenshot({path:`test-results/password-visible-${language}-${signup}-${info.project.name}-${id}.png`,fullPage:true});
+  await page.keyboard.press('Space');
+  await expect(input).toHaveAttribute('type', 'password');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(input).toHaveAttribute('autocomplete', signup ? 'new-password' : 'current-password');
+  await expect(input).toHaveValue('Autofilled.QA!42');
+  await original?.dispose();
+ }
+ expect(await page.evaluate(() => (window as any).__authFormRemovals)).toBe(0);
+ await expect(form.locator('[name=email]')).toHaveValue('visibility@example.test');
+ expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
