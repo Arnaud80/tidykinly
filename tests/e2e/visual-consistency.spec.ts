@@ -2,11 +2,16 @@ import { test as publicTest, expect, type Page } from '@playwright/test';
 import { test as connectedTest } from './fixtures.ts';
 
 async function expectFlatButtons(page: Page) {
- const violations=await page.locator('button, [role="button"]').evaluateAll(elements=>elements.flatMap(element=>{
-  const style=getComputedStyle(element);
-  return style.boxShadow!=='none'||style.textShadow!=='none'||style.filter.includes('drop-shadow') ? [{text:element.textContent,shadow:style.boxShadow,textShadow:style.textShadow,filter:style.filter}]:[];
- }));
- expect(violations).toEqual([]);
+ // Settings refresh can replace controls asynchronously. Query and inspect one
+ // DOM snapshot, then retry transient empty styles without accepting real shadows.
+ await expect.poll(() => page.evaluate(() => {
+  const elements=[...document.querySelectorAll('button, [role="button"]')];
+  if(!elements.length) return [{text:'No controls rendered'}];
+  return elements.flatMap(element=>{
+   const style=getComputedStyle(element);
+   return style.boxShadow!=='none'||style.textShadow!=='none'||style.filter.includes('drop-shadow') ? [{text:element.textContent,shadow:style.boxShadow,textShadow:style.textShadow,filter:style.filter}]:[];
+  });
+ })).toEqual([]);
 }
 publicTest('public controls and account dialogs share flat buttons and green focus',async({page})=>{
  await page.goto('/');
