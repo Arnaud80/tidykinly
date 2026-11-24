@@ -306,7 +306,7 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 - **Notifications e-mail.** Le prototype commun `maquettes/emails/index.html` est validé ; le rendu partagé est intégré aux invitations. Expéditeur confirmé : `Tidykinly <noreply@tidykinly.duhamel.biz>`. Prévoir la migration future vers `tidykinly.com` en configurant séparément origine du site et domaine d’envoi, après vérification DNS/Resend et mise à jour Auth. Catalogue administratif et cadence des rappels restent à confirmer. Le template de confirmation et le SMTP Resend sont installés et vérifiés sur Supabase hébergé depuis le 23 novembre 2026. La correction de localisation du sujet reste en préproduction, en attente d’accord pour sa livraison.
 
 
-- **Séparation inscription/connexion — corrections de recette autorisées.** Deux formulaires indépendants sont intégrés. La confirmation du mot de passe est demandée uniquement à l’inscription. Les fournisseurs affichent leurs logos et un libellé adapté au parcours. Les invitations conservent un choix préalable. Les fournisseurs OAuth restent soumis à leur configuration Supabase et peuvent créer un compte lors de la première utilisation ; leur activation ne fait pas partie de cette correction.
+- **Séparation inscription/connexion — corrections de recette autorisées.** Deux formulaires indépendants sont intégrés. La confirmation du mot de passe est demandée uniquement à l’inscription. Les fournisseurs affichent leurs logos et un libellé adapté au parcours. Les invitations conservent un choix préalable. Les fournisseurs OAuth restent soumis à leur configuration Supabase et peuvent créer un compte lors de la première utilisation ; leur activation ne fait pas partie de cette correction. La connexion Google est désormais autorisée dans la tranche du 24 novembre ci-dessous ; Apple et X restent en attente.
 - **Canal des alertes CI/CD.** Les adaptations numérotées 1 à 7 de [la proposition CI/CD](docs/cicd-proposal.md) sont validées le 22 novembre 2026. L’administrateur responsable est `arnaud+tidykinly@duhamel.biz`. Le canal effectif, la configuration d’expédition et la politique de notification de rétablissement restent à définir ; la réception des notifications GitHub reste à vérifier. La proposition sur les branches retirée du tableau ne fait pas partie de cette validation numérotée ; le circuit de livraison en vigueur est défini dans la section Lancement et exploitation.
 - **Accueil d’acquisition.** « Maison ensemble » sélectionnée et approuvée ; les deux autres propositions restent des archives de conception.
 - **Conservation des images.** Les objets privés sont conservés dans cette tranche ; définir la purge des anciens aperçus et la suppression du stockage lors de l’effacement du foyer avant exploitation publique complète.
@@ -357,3 +357,53 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   sélecteurs de tests utilisent maintenant le libellé exact du champ pour le
   distinguer de son action accessible. Mises à jour mineures PGlite 0.6.0 et CLI
   Supabase 3.3.0 intégrées ; audit npm sans vulnérabilité.
+
+### Authentification Google — 24 novembre 2026
+
+- Le porteur demande l’implémentation de la connexion Google et confirme qu’aucun
+  client OAuth n’existe encore : sa création est accompagnée pour la préproduction.
+  Les boutons et logos déjà approuvés restent communs à l’inscription/connexion,
+  sans nouvelle direction graphique. Apple et X ne sont pas activés dans cette tranche.
+- Google demande uniquement identité OpenID, adresse e-mail et profil, avec choix
+  explicite du compte. Une première utilisation peut créer un compte ; aucune
+  adhésion au foyer n’est automatique. Une invitation conservée exige toujours une
+  acceptation explicite et les vérifications serveur habituelles.
+- Un refus de consentement rouvre le parcours initial avec une erreur FR/EN et une
+  possibilité de réessayer ; les descriptions techniques du fournisseur ne sont
+  ni affichées ni conservées dans l’URL. Un échec de lancement conserve les champs
+  du formulaire attachés. Les soumissions simultanées sont empêchées.
+- La configuration locale utilise un client Web dédié, un secret côté Supabase
+  dans un fichier ignoré et le callback `http://127.0.0.1:55321/auth/v1/callback`.
+  Le fournisseur reste désactivé dans la configuration versionnée sans identifiants.
+  La configuration hébergée et la promotion vers main attendent l’accord explicite
+  du porteur sur cette livraison.
+- Recette : inscription et connexion Google FR/EN sur ordinateur/mobile, refus puis
+  reprise, nouveau compte sans foyer, compte existant et invitation toujours
+  explicite. Les scénarios Google réels restent en attente du client et de son
+  utilisateur test ; les tests automatisés simulent navigation et erreurs OAuth.
+
+- Validation locale de la tranche 0.8.0 : tests techniques et build réussis,
+  18 parcours navigateur ciblés réussis en FR/EN ordinateur/mobile, contrôle réel
+  Auth et isolation des foyers réussi, aucune mise à jour npm disponible et audit
+  sans vulnérabilité. Le serveur de recette répond sur le port 5173. La validation
+  complète Google reste conditionnée aux identifiants, sans activation hébergée.
+- Configuration locale effectuée avec le client Web Préprod fourni par le porteur.
+  Les identifiants sont installés dans le fichier `.env` ignoré, mode 0600, sans
+  exposition du secret. Google est activé uniquement dans la configuration locale
+  non publiée ; la version Git conserve le fournisseur désactivé par défaut.
+  Redémarrage sans suppression des volumes et nouveau contrôle d’isolation.
+  La redirection HTTP réelle de Supabase vers Google utilise le client et le
+  callback attendus. Le consentement et le retour avec le compte du porteur sont
+  soumis à sa recette manuelle. La CI du code livré passe : 46 tests techniques
+  et 64 tests navigateur. Aucun service hébergé n’est modifié.
+
+- Le porteur confirme le bon fonctionnement de la connexion Google en
+  préproduction et demande explicitement « la même chose en prod ». Cette
+  approbation autorise la promotion de la livraison 0.8.0 et l’activation du
+  fournisseur Google dans Supabase Production. Un client Web de production
+  distinct conserve les callbacks locaux hors du périmètre hébergé. La promotion
+  passe par develop puis une PR vers main, avec vérification du commit déployé.
+
+- Information de confidentialité et stockage FR/EN mise à jour pour la connexion
+  Google volontaire (identité, e-mail, profil de base uniquement) et la mémorisation
+  temporaire du parcours dans l’onglet ; aucun accès Gmail, Drive ou contacts.

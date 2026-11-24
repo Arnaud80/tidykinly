@@ -149,3 +149,12 @@ Auth email subjects and bodies select the same account language (French fallback
 The exporter maintains local subjects for confirmation/recovery/email change and
 the hosted confirmation candidate from the shared email copy. Invitations already
 select one language through their sender. Hosted rollout requires release approval.
+
+## Google OAuth return and retry
+
+Reuse the existing provider buttons in both account dialogs. During OAuth startup,
+disable competing account actions; report startup failures in the existing inline
+alert without removing password inputs. On provider refusal, reopen the original
+flow and show the localized retry notice. Never display raw provider descriptions.
+The account chooser and Google consent are external surfaces; verify them manually
+with a designated adult test account. No email or visual template change is needed.
