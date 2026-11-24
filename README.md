@@ -1,4 +1,4 @@
-# Tidykinly — 0.7.2
+# Tidykinly — 0.8.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -324,3 +324,46 @@ branch; the hosted configuration currently declares confirmation only. Subject
 copy comes from `server/email-templates.mjs`. Run the local email localization
 browser suite against Mailpit to check actual delivered subjects and HTML.
 Do not run `prod:auth:push` until the owner explicitly approves this release.
+
+## Google sign-in (local acceptance)
+
+The existing Google button in both account dialogs uses Supabase OAuth with only
+`openid email profile` and an explicit account chooser. First use may create an
+account. Returning users load their existing household; new accounts choose to
+create or join one. Invitations stay pending and always require explicit acceptance.
+OAuth cancellation reopens the original account flow with a localized retry message;
+provider descriptions are removed from the URL and never displayed. Startup/request
+failures preserve the existing password form. OAuth does not send invitation emails.
+
+1. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), select
+   the Tidykinly project, configure branding, an External audience in Testing mode
+   and designated adult test users. Request only OpenID, email and profile scopes.
+2. Create a **Web application** client named **Tidykinly Preprod**. Set JavaScript
+   origin `http://127.0.0.1:5173` and redirect URI
+   `http://127.0.0.1:55321/auth/v1/callback`. The redirect is the local Supabase
+   endpoint, not the frontend. Do not use the default Supabase port 54321.
+3. Put `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID` and
+   `SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET` in the ignored root `.env`,
+   readable by the owner only (`chmod 600 .env`). The Supabase CLI loads this file;
+   `.env.local` is for Vite. Never prefix the secret with `VITE_`, commit it, or
+   paste it into chat. Keep a downloaded client JSON outside the repository.
+4. For local Google acceptance only, change `enabled = false` to `true` under
+   `[auth.external.google]` in `supabase/config.toml`. Keep nonce verification on
+   and email mandatory. Restart with `npm run preprod:stop` followed by
+   `npm run preprod:start`; these preserve local database volumes. Do not commit
+   the enabled setting. Without credentials the checked-in stack remains usable.
+5. Start `npm run dev`, then test signup/login, cancellation/retry, an existing
+   account and a pending invitation in both languages. Verify no household is
+   joined automatically and a Google identity cannot see another household.
+
+Automated checks: `npx playwright test tests/e2e/oauth.spec.ts tests/e2e/auth-forms.spec.ts tests/e2e/invitations.spec.ts`.
+These validate application behavior with simulated OAuth failures/navigation;
+real Google consent and identity linking require the designated test account.
+The isolated test server on port 4173 is not a registered Google acceptance origin.
+
+A separate production Web client and hosted Supabase provider configuration remain
+pending explicit release approval. Its callback will be
+`https://xcyaojjayzyomqnpreel.supabase.co/auth/v1/callback` and its application
+origin `https://tidykinly.vercel.app`. Never install local client credentials on
+the hosted project or widen production redirects to localhost.
+Reference: [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
