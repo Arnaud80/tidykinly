@@ -35,7 +35,7 @@ test("signed-out users see no household and new household data survives reload",
       .getByRole("button", { name: "Se connecter", exact: true })
       .click();
     await page.getByRole("dialog").getByLabel("Adresse e-mail").fill(email);
-    await page.getByRole("dialog").getByLabel("Mot de passe").fill(password);
+    await page.getByRole("dialog").getByLabel("Mot de passe", {exact:true}).fill(password);
     await page
       .getByRole("dialog")
       .getByRole("button", { name: "Se connecter", exact: true })

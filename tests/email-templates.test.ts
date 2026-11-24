@@ -54,3 +54,14 @@ test('production confirmation template matches the shared export', async () => {
  const production = await readFile('infrastructure/production/supabase/templates/confirmation.html', 'utf8');
  assert.equal(production, source);
 });
+
+test('Auth subjects use the same language selection and copy as their bodies', async () => {
+ const local = await readFile('supabase/config.toml', 'utf8');
+ const production = await readFile('infrastructure/production/supabase/config.toml', 'utf8');
+ for (const kind of ['confirmation','recovery','email_change']) {
+  const subject = `{{ if eq .Data.language "en" }}Tidykinly — ${notificationEmail({kind,language:'en',origin}).subject}{{ else }}Tidykinly — ${notificationEmail({kind,language:'fr',origin}).subject}{{ end }}`;
+  const block = `[auth.email.template.${kind}]\nsubject = ${JSON.stringify(subject)}`;
+  assert.ok(local.includes(block));
+  if (kind === 'confirmation') assert.ok(production.includes(block));
+ }
+});
