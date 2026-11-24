@@ -445,3 +445,9 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   avec build et tests techniques réussis. Aucun paquet npm à mettre à jour et
   audit sans vulnérabilité. Google demeure configuré séparément en local ;
   aucune configuration X hébergée n’est appliquée.
+- Le porteur confirme que la connexion X fonctionne en préproduction et autorise
+  explicitement la publication de cette livraison en production. La promotion
+  passe par la PR vers develop puis une PR develop → main, après Quality.
+  Le callback de production et les identifiants correspondants sont demandés,
+  avec un plafond de budget X distinct des 0,10 USD de recette. L’activation
+  hébergée attend ces paramètres ; aucun paiement n’est configuré par l’agent.

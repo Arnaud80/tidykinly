@@ -412,8 +412,15 @@ Tidykinly cannot enforce an X budget inside Supabase-managed Auth callbacks. See
 
 Test signup/sign-in, refusal/retry, required email, existing/new account and
 explicit invitation acceptance at `http://127.0.0.1:5173`. The automated browser
-suite covers FR/EN desktop/mobile navigation and shared recovery. X consent,
-account return, API entitlement and billing remain manual checks until credentials
-and a test budget are supplied. No hosted X provider configuration or production
-promotion is authorized by the initial implementation request; stop at the PR
-into `develop` and request release approval after local acceptance.
+suite covers FR/EN desktop/mobile navigation and shared recovery. The owner confirmed successful local X sign-in and approved the production release
+on November 24, 2026. Production configuration is declared separately in
+`infrastructure/production/supabase/config.toml`; its ignored `.env` must contain
+Production X credentials alongside the existing Google credentials. Configure
+callback `https://xcyaojjayzyomqnpreel.supabase.co/auth/v1/callback` and website
+`https://tidykinly.vercel.app` in the production X app. A separate production app
+is preferable; reusing a client requires the owner's choice and both callbacks.
+Before hosted activation, confirm the production budget and provider spending
+limit separately from the USD 0.10 local test budget. Review `prod:auth:diff`,
+promote through develop → main after Quality, apply only the declared X changes,
+and verify the deployed commit, domain and hosted authorization redirect.
+New releases still require their own explicit production approval.
