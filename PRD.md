@@ -396,3 +396,10 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   callback attendus. Le consentement et le retour avec le compte du porteur sont
   soumis à sa recette manuelle. La CI du code livré passe : 46 tests techniques
   et 64 tests navigateur. Aucun service hébergé n’est modifié.
+
+- Le porteur confirme le bon fonctionnement de la connexion Google en
+  préproduction et demande explicitement « la même chose en prod ». Cette
+  approbation autorise la promotion de la livraison 0.8.0 et l’activation du
+  fournisseur Google dans Supabase Production. Un client Web de production
+  distinct conserve les callbacks locaux hors du périmètre hébergé. La promotion
+  passe par develop puis une PR vers main, avec vérification du commit déployé.

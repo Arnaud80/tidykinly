@@ -361,8 +361,11 @@ These validate application behavior with simulated OAuth failures/navigation;
 real Google consent and identity linking require the designated test account.
 The isolated test server on port 4173 is not a registered Google acceptance origin.
 
-A separate production Web client and hosted Supabase provider configuration remain
-pending explicit release approval. Its callback will be
+Production release approval was given on November 24, 2026 after successful local
+Google acceptance. The hosted provider is declared separately in
+`infrastructure/production/supabase/config.toml`. Install the dedicated Production
+Web client credentials in the ignored `infrastructure/production/.env` (0600);
+review `npm run prod:auth:diff` before `npm run prod:auth:push`. Its callback is
 `https://xcyaojjayzyomqnpreel.supabase.co/auth/v1/callback` and its application
 origin `https://tidykinly.vercel.app`. Never install local client credentials on
 the hosted project or widen production redirects to localhost.
