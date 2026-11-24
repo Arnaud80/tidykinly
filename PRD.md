@@ -303,7 +303,7 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 
 ## Décisions ouvertes
 
-- **Notifications e-mail.** Le prototype commun `maquettes/emails/index.html` est validé ; le rendu partagé est intégré aux invitations. Expéditeur confirmé : `Tidykinly <noreply@tidykinly.duhamel.biz>`. Prévoir la migration future vers `tidykinly.com` en configurant séparément origine du site et domaine d’envoi, après vérification DNS/Resend et mise à jour Auth. Catalogue administratif et cadence des rappels restent à confirmer. L’activation complète attend la configuration SMTP Supabase et la livraison sur main.
+- **Notifications e-mail.** Le prototype commun `maquettes/emails/index.html` est validé ; le rendu partagé est intégré aux invitations. Expéditeur confirmé : `Tidykinly <noreply@tidykinly.duhamel.biz>`. Prévoir la migration future vers `tidykinly.com` en configurant séparément origine du site et domaine d’envoi, après vérification DNS/Resend et mise à jour Auth. Catalogue administratif et cadence des rappels restent à confirmer. Le template de confirmation et le SMTP Resend sont installés et vérifiés sur Supabase hébergé depuis le 23 novembre 2026. La correction de localisation du sujet reste en préproduction, en attente d’accord pour sa livraison.
 
 
 - **Séparation inscription/connexion — corrections de recette autorisées.** Deux formulaires indépendants sont intégrés. La confirmation du mot de passe est demandée uniquement à l’inscription. Les fournisseurs affichent leurs logos et un libellé adapté au parcours. Les invitations conservent un choix préalable. Les fournisseurs OAuth restent soumis à leur configuration Supabase et peuvent créer un compte lors de la première utilisation ; leur activation ne fait pas partie de cette correction.
@@ -328,3 +328,32 @@ Le porteur autorise explicitement la publication sur `main`. Les migrations `hou
 ### Vérification de l’intégration e-mail — 22 novembre 2026
 
 Les tests techniques et le build passent. Le parcours réel inscription → confirmation locale → création du foyer → invitation HTML/texte → adhésion est vérifié sur ordinateur et mobile avec la stack Supabase locale. Le rendu HTML est contrôlé à 390 et 1 280 pixels sans débordement horizontal. La consultation du registre npm ne signale aucune mise à jour disponible pour les dépendances installées. Aucun envoi externe de recette ni déploiement de cette tranche. Les modèles Auth exportés ne sont pas encore installés sur Supabase ; le SMTP hébergé attend sa clé dédiée.
+
+### Recette des comptes et e-mails — 24 novembre 2026
+
+- Les sujets et corps des e-mails utilisent une seule langue : celle du compte,
+  transmise lors de l’inscription. Français par défaut si la langue est absente
+  ou non prise en charge. Le sujet bilingue est supprimé. Les configurations
+  locale et candidate de production sont générées depuis le même catalogue.
+- Inscription, confirmation du mot de passe et connexion proposent une action
+  indépendante par champ via un pictogramme œil discret, barré lorsque le mot de passe est visible. Les libellés Afficher/Masquer restent accessibles aux lecteurs d’écran en FR/EN. Les mots de passe sont
+  masqués à l’ouverture ; le changement de visibilité conserve le champ,
+  sa valeur et son attribut autocomplete, sans soumission ni stockage du secret.
+- Les formulaires FR/EN partagent déjà le même rendu et les mêmes corrections de
+  conservation du DOM. Le porteur demande de suspendre l’investigation du
+  gestionnaire natif Chrome ; sa génération et sa sauvegarde ne sont pas validées
+  par les tests automatisés.
+- Scénarios de recette : utiliser le clavier pour afficher puis masquer chacun
+  des champs en inscription/connexion sur ordinateur et mobile ; vérifier les
+  erreurs, la conservation des valeurs et l’absence de soumission au basculement.
+  Créer un compte FR puis EN et vérifier sujet et corps dans la boîte locale.
+- Le template de confirmation et le SMTP Resend de la tranche précédente ont été
+  installés et vérifiés sur Supabase hébergé le 23 novembre. Cette nouvelle
+  correction reste en préproduction, sans modification des services hébergés,
+  jusqu’à l’accord explicite du porteur sur cette livraison.
+- Validation locale : 44 tests techniques, build, contrôle de la stack et parcours
+  navigateur FR/EN sur ordinateur/mobile. Réception réelle vérifiée dans Mailpit
+  pour les deux langues ; rendu du pictogramme contrôlé visuellement. Les anciens
+  sélecteurs de tests utilisent maintenant le libellé exact du champ pour le
+  distinguer de son action accessible. Mises à jour mineures PGlite 0.6.0 et CLI
+  Supabase 3.3.0 intégrées ; audit npm sans vulnérabilité.
