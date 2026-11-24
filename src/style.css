@@ -1205,3 +1205,22 @@ body:has(dialog) {
 .password-control input { flex: 1; min-width: 0; margin-top: 0; }
 .password-toggle { display: grid; place-items: center; flex: none; width: 44px; min-height: 44px; padding: 8px; border-color: transparent; background: transparent; color: var(--color-ink); }
 .password-toggle:hover { background: #edf0df; }
+/* Illustrated built-in themes share the same assets in settings and dashboard. */
+.theme-choice { padding: 8px; text-align: left; }
+.theme-choice img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; }
+.theme-choice > span { display: block; font-size: 1rem; color: var(--color-ink); padding: 10px; }
+.theme-choice.selected > span::after { content: ' ✓'; float: right; }
+.theme-choice.selected { outline: 2px solid var(--color-focus); }
+.builtin-house .room-chip.living { grid-area: 1 / 1; }
+.builtin-house .room-chip.bedroom { grid-area: 1 / 2; }
+.builtin-house .room-chip.kitchen { grid-area: 2 / 1; }
+.builtin-house .room-chip.bathroom { grid-area: 2 / 2; }
+.builtin-house .room-chip.garden { grid-area: 3 / 1 / auto / 3; }
+.builtin-house.theme-modest .room-chip.bedroom { grid-area: 1 / 1; }
+.builtin-house.theme-modest .room-chip.living { grid-area: 1 / 2; }
+.builtin-house.theme-modest .room-chip.bathroom { grid-area: 2 / 1; }
+.builtin-house.theme-modest .room-chip.kitchen { grid-area: 2 / 2; }
+@media (max-width: 600px) {
+  .theme-choice img { width: 42%; }
+  .theme-choice > span { flex: 1; }
+}
