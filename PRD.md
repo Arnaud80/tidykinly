@@ -477,3 +477,9 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   le format TOML existant reste pris en charge, aucune conversion ni nouveau
   backend local n’est utilisé. Commandes de statut et Auth/isolation locales
   vérifiées avec ce CLI ; audit npm sans vulnérabilité.
+
+- Le contrôle de styles connecté peut croiser le rafraîchissement asynchrone
+  des paramètres : un précédent passage CI documentaire a relevé des styles
+  vides, sans ombre effective signalée. Le test lit désormais les boutons et leurs
+  styles dans une même évaluation DOM et réessaie les états transitoires ; une
+  ombre persistante ou l’absence de contrôles continue de faire échouer le test.
