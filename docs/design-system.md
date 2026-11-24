@@ -186,3 +186,7 @@ Version 0.10.0 uses illustrated theme cards with stable localized accessible nam
 Invitation account-choice dialog: after owner feedback, show only the title and signup/sign-in actions. Omit the recipient reminder and privacy link from this chooser in both languages. Account forms retain the existing contextual privacy link and its accessible new-tab behavior.
 
 The invited-email reminder is also omitted from signup itself after additional owner feedback. The sign-in and household-joining contexts retain their existing guidance.
+
+Pending-invitation onboarding omits household creation and the repeated invitation link. Email signup/sign-in asks for a first name and uses an explicit combined authenticate-and-join action. Session/OAuth/confirmation returns use the concise first-name acceptance form, with a local dismiss action and retryable errors. Keep ordinary onboarding available when no invitation is pending.
+
+Shared dialog action buttons wrap longer localized labels within the dialog content width. Combined authentication/join labels must not introduce horizontal scrolling at narrow breakpoints. The shared flat-button and green-focus treatment is preserved.

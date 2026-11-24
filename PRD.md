@@ -107,7 +107,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ## Scénarios d'acceptation
 
-- Depuis « Créer mon compte », en français comme en anglais et sur mobile comme sur ordinateur, une personne voit uniquement le formulaire d’inscription, sans titre, bouton, onglet ni texte de connexion. Le mot de passe utilise l’autocomplétion de nouveau mot de passe. L’envoi crée le compte et annonce la confirmation e-mail dans le parcours ordinaire ; depuis une nouvelle invitation valide, l’adresse conservée est déjà confirmée et le parcours passe au choix du foyer.
+- Depuis « Créer mon compte », en français comme en anglais et sur mobile comme sur ordinateur, une personne voit uniquement le formulaire d’inscription, sans titre, bouton, onglet ni texte de connexion. Le mot de passe utilise l’autocomplétion de nouveau mot de passe. L’envoi crée le compte et annonce la confirmation e-mail dans le parcours ordinaire ; depuis une nouvelle invitation valide, l’adresse conservée est déjà confirmée et l’action explicite d’inscription/adhésion mène directement au foyer.
 - Depuis l’entrée de connexion de l’accueil, une personne voit uniquement le formulaire de connexion, avec autocomplétion de mot de passe existant. L’envoi appelle uniquement la connexion ; aucun compte n’est créé implicitement par ce formulaire e-mail/mot de passe.
 - Une invitation reste disponible après inscription et confirmation e-mail ; rejoindre le foyer exige une acceptation explicite. Les erreurs et les changements de langue ne basculent pas d’un formulaire à l’autre et ne copient pas le mot de passe entre les parcours. Le clavier permet d’ouvrir et fermer chaque formulaire et le focus revient à son déclencheur.
 - Un parent déclare une tâche pour un enfant dont le compte est encore inaccessible. La tâche est immédiatement validée, les points reviennent à l'enfant et l'historique identifie le parent.
@@ -527,3 +527,13 @@ La CI Quality de la PR #15 a validé le commit d’intégration 584c438, avec le
 Le porteur demande de supprimer « Utilisez l’adresse e-mail invitée » et le lien de confidentialité de la fenêtre de choix d’accès depuis une invitation. Retrait en FR/EN ; le titre et les deux actions inscription/connexion restent. La confidentialité demeure accessible dans les formulaires de compte et dans le pied de page ; le préremplissage et les vérifications serveur sont inchangés.
 
 Le porteur demande ensuite le retrait du rappel d’adresse invitée dans la création de compte elle-même. Retrait FR/EN limité au formulaire d’inscription ; les champs préremplis et la validation de l’adresse restent en place.
+
+### Recette — 24 novembre 2026, adhésion directe depuis une invitation
+
+Le porteur juge inutile l’écran générique de création/adhésion après inscription invitée. Le prénom est demandé dans le formulaire de compte d’une invitation valide. L’action est explicite : « Créer mon compte et rejoindre le foyer » ou « Se connecter et rejoindre le foyer ». Après authentification e-mail réussie avec l’adresse destinataire, l’acceptation est effectuée immédiatement sous les contrôles serveur habituels, sans second choix ni lien à recopier. Le clic sur l’e-mail seul ne rejoint toujours rien.
+
+Pour une session déjà ouverte, un retour OAuth, une confirmation e-mail classique ou une acceptation échouée, une confirmation courte demande uniquement le prénom et l’action rejoindre ; aucun formulaire de création de foyer ni champ de lien n’est affiché. Une personne peut ignorer l’invitation conservée pour revenir au parcours ordinaire. Une adresse modifiée reste soumise à confirmation et ne peut accepter une invitation destinée à une autre adresse.
+
+Les actions combinées ont des libellés plus longs : les boutons d’action des fenêtres partagent désormais le retour à la ligne, sans débordement horizontal en FR/EN sur mobile.
+
+Validation du parcours direct : build et tests techniques réussis ; 56 tests ciblés Auth/invitation/OAuth/champs de mot de passe réussis, puis 16 contrôles de parcours, pages publiques et styles réussis après adaptation des libellés longs. Les cas nouveau compte, compte existant et session déjà ouverte sont vérifiés en FR/EN sur ordinateur/mobile, avec captures inspectées et absence de défilement horizontal dans les fenêtres.

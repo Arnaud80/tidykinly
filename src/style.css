@@ -639,6 +639,12 @@ dialog h2 {
   gap: 12px;
   margin-top: 20px;
 }
+.dialog-actions > button {
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+
 label {
   display: block;
   font-size: 0.875rem;
