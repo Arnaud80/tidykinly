@@ -521,3 +521,9 @@ Validation locale 0.10.0 : tests techniques et build réussis ; suite navigateur
 Le porteur demande de retirer des e-mails d’invitation FR/EN le paragraphe expliquant la confirmation de l’adresse, la connexion d’un compte existant, l’acceptation du foyer et la consigne d’ignorer un message inattendu. Le modèle partagé HTML/texte et l’aperçu sont alignés ; seules la validité de sept jours et l’utilisation unique restent dans ce bloc. Le comportement serveur et les indications contextuelles de l’inscription sont conservés.
 
 La CI Quality de la PR #15 a validé le commit d’intégration 584c438, avec les 82 parcours navigateur. La retouche ultérieure du texte d’invitation est vérifiée par les tests des modèles et du serveur e-mail, le build et les rendus FR/EN à 390/1280 pixels. Elle est ajoutée à la même PR, sans action hébergée.
+
+### Recette — 24 novembre 2026, popup d’invitation
+
+Le porteur demande de supprimer « Utilisez l’adresse e-mail invitée » et le lien de confidentialité de la fenêtre de choix d’accès depuis une invitation. Retrait en FR/EN ; le titre et les deux actions inscription/connexion restent. La confidentialité demeure accessible dans les formulaires de compte et dans le pied de page ; le préremplissage et les vérifications serveur sont inchangés.
+
+Le porteur demande ensuite le retrait du rappel d’adresse invitée dans la création de compte elle-même. Retrait FR/EN limité au formulaire d’inscription ; les champs préremplis et la validation de l’adresse restent en place.
