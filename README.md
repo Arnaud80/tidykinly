@@ -1,4 +1,4 @@
-# Tidykinly — 0.8.0
+# Tidykinly — 0.9.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -370,3 +370,57 @@ review `npm run prod:auth:diff` before `npm run prod:auth:push`. Its callback is
 origin `https://tidykinly.vercel.app`. Never install local client credentials on
 the hosted project or widen production redirects to localhost.
 Reference: [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-in/auth-google).
+
+## X sign-in (OAuth 2.0, local acceptance)
+
+The X button in signup and sign-in uses Supabase's `x` provider (OAuth 2.0 with
+PKCE). It no longer selects the legacy OAuth 1.0a `twitter` provider. Account-flow
+recovery, invitation retention and retry behavior are shared with Google. A new
+identity may create an account, but never joins a household without acceptance.
+A confirmed email is mandatory; keep `email_optional = false` and enable
+**Request email from users** in the X application settings.
+
+Use a dedicated Preprod **Web App / Automated App or Bot** confidential client in
+[the X developer console](https://console.x.com). Register callback
+`http://127.0.0.1:55321/auth/v1/callback` and website `http://127.0.0.1:5173`.
+Set the terms/privacy URLs to the appropriate public Tidykinly legal pages. Keep
+existing projects' callbacks intact. Obtain the **OAuth 2.0 Client ID and Client
+Secret**, not the API Key/Secret or a bearer token.
+
+Install `SUPABASE_AUTH_EXTERNAL_X_CLIENT_ID` and
+`SUPABASE_AUTH_EXTERNAL_X_SECRET` in the ignored root `.env` (0600), used by the
+Supabase CLI. Never put them in `VITE_` variables. Enable `[auth.external.x]`
+locally only for acceptance; restart with `npm run preprod:stop` and
+`npm run preprod:start` to preserve volumes. The versioned provider stays off
+without credentials. Do not overwrite the Google credentials or enabled setting.
+
+The Supabase X provider currently requests `users.email`, `users.read`,
+`tweet.read` and `offline.access` by default. The frontend adds no extra scopes.
+Tidykinly does not call X APIs to read/write posts or refresh X tokens; Supabase
+retrieves account information through `GET /2/users/me` during authentication.
+FR/EN privacy copy explains the permissions and actual account-only use. See
+[Supabase's provider implementation](https://github.com/supabase/auth/blob/master/internal/api/provider/x.go)
+and [X permissions](https://docs.x.com/fundamentals/authentication/oauth-2-0/authorization-code).
+
+X API reads may consume paid credits. Its public pricing lists USD 0.010 per user
+resource; verify the account's actual endpoint pricing and configure a provider
+spending limit before any real acceptance run. No credits, subscriptions or
+payment settings are purchased/changed by this feature. Mocked browser tests
+never contact X. The owner approved a USD 0.10 local acceptance budget on November 24, 2026.
+Run only one manual sign-in initially and verify the provider-side spending limit;
+Tidykinly cannot enforce an X budget inside Supabase-managed Auth callbacks. See [X pricing](https://docs.x.com/x-api/getting-started/pricing).
+
+Test signup/sign-in, refusal/retry, required email, existing/new account and
+explicit invitation acceptance at `http://127.0.0.1:5173`. The automated browser
+suite covers FR/EN desktop/mobile navigation and shared recovery. The owner confirmed successful local X sign-in and approved the production release
+on November 24, 2026. Production configuration is declared separately in
+`infrastructure/production/supabase/config.toml`; its ignored `.env` must contain
+Production X credentials alongside the existing Google credentials. Configure
+callback `https://xcyaojjayzyomqnpreel.supabase.co/auth/v1/callback` and website
+`https://tidykinly.vercel.app` in the production X app. A separate production app
+is preferable; reusing a client requires the owner's choice and both callbacks.
+Before hosted activation, confirm the production budget and provider spending
+limit separately from the USD 0.10 local test budget. Review `prod:auth:diff`,
+promote through develop → main after Quality, apply only the declared X changes,
+and verify the deployed commit, domain and hosted authorization redirect.
+New releases still require their own explicit production approval.

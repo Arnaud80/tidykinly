@@ -158,3 +158,11 @@ alert without removing password inputs. On provider refusal, reopen the original
 flow and show the localized retry notice. Never display raw provider descriptions.
 The account chooser and Google consent are external surfaces; verify them manually
 with a designated adult test account. No email or visual template change is needed.
+
+## X OAuth 2.0
+
+Keep the existing X mark and visible name in both account dialogs. The provider
+identifier is `x`, not the legacy `twitter`. Reuse shared OAuth pending, error and
+return behavior without adding a separate visual flow. FR/EN privacy information
+must distinguish the provider's requested permissions from Tidykinly's account-only
+use. Google and Apple presentation stay unchanged.
