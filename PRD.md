@@ -387,3 +387,12 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   Auth et isolation des foyers réussi, aucune mise à jour npm disponible et audit
   sans vulnérabilité. Le serveur de recette répond sur le port 5173. La validation
   complète Google reste conditionnée aux identifiants, sans activation hébergée.
+- Configuration locale effectuée avec le client Web Préprod fourni par le porteur.
+  Les identifiants sont installés dans le fichier `.env` ignoré, mode 0600, sans
+  exposition du secret. Google est activé uniquement dans la configuration locale
+  non publiée ; la version Git conserve le fournisseur désactivé par défaut.
+  Redémarrage sans suppression des volumes et nouveau contrôle d’isolation.
+  La redirection HTTP réelle de Supabase vers Google utilise le client et le
+  callback attendus. Le consentement et le retour avec le compte du porteur sont
+  soumis à sa recette manuelle. La CI du code livré passe : 46 tests techniques
+  et 64 tests navigateur. Aucun service hébergé n’est modifié.
