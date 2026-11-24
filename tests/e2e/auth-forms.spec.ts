@@ -8,7 +8,9 @@ for(const language of ['fr','en']) test(`signup and login stay separate with con
  await expect(dialog.getByRole('heading',{name:fr?'Créer un compte':'Create an account',exact:true})).toBeVisible();
  await expect(dialog.getByRole('button',{name:fr?'Se connecter':'Sign in',exact:true})).toHaveCount(0);
  await expect(dialog.locator('input[name=password]')).toHaveAttribute('autocomplete','new-password');
- await expect(dialog.locator('[data-provider] img')).toHaveCount(3);
+ await expect(dialog.locator('[data-provider] img')).toHaveCount(2);
+ await expect(dialog.locator('[data-provider]')).toHaveText(['Google', 'X']);
+ await expect(dialog.getByRole('button', {name:'Apple',exact:true})).toHaveCount(0);
  for(const image of await dialog.locator('[data-provider] img').all()) expect(await image.evaluate((img:HTMLImageElement)=>img.complete&&img.naturalWidth>0)).toBeTruthy();
  await page.screenshot({path:`test-results/signup-clean-${language}-${info.project.name}.png`,fullPage:true});
  let signupCalls=0;
@@ -33,5 +35,8 @@ for(const language of ['fr','en']) test(`signup and login stay separate with con
  await expect(dialog.locator('input[name=password]')).toHaveAttribute('autocomplete','current-password');
  await expect(dialog.getByRole('button',{name:fr?'Créer un compte':'Create an account',exact:true})).toHaveCount(0);
  await expect(dialog.locator('input[name=password]')).toHaveValue('');
+ await expect(dialog.locator('[data-provider]')).toHaveText(['Google', 'X']);
+ await expect(dialog.getByRole('button', {name:'Apple',exact:true})).toHaveCount(0);
+ await page.screenshot({path:`test-results/login-no-apple-${language}-${info.project.name}.png`,fullPage:true});
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });

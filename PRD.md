@@ -97,7 +97,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ## V1 — Lancement et exploitation
 
-- Supabase gère la base de données et l'authentification. Connexion par e-mail et mot de passe, Google, X et Apple.
+- Supabase gère la base de données et l'authentification. Connexion par e-mail et mot de passe, Google et X. Apple est reporté en l’absence d’adhésion Apple Developer Program ; son bouton n’est pas affiché.
 - La sécurité est intégrée dès la conception. Les données sont isolées par foyer et les droits sont contrôlés côté serveur.
 - Le code est hébergé sur GitHub et l'application sur Vercel. La CI/CD couvre chaque fonctionnalité par des tests techniques et fonctionnels. La branche `develop` sert à la préproduction locale Docker/Supabase. Depuis `develop`, créer une branche de travail par session ou fonctionnalité, puis ouvrir une PR vers `develop` avec CI et validation locale. La promotion passe par une seconde PR, `develop` → `main`, fusionnée avec un commit de fusion après la CI. Vercel déploie uniquement `main`. Vérifier le déploiement et le domaine de production, synchroniser `develop` sur `main` par avance rapide, puis supprimer les seules branches livrées. La CI reconstruit une stack locale éphémère.
 - **Pratiques CI/CD approuvées le 22 novembre 2026.** Conserver Supabase Docker éphémère, le rejeu des migrations et les tests Auth/RLS/navigateur ; formaliser la livraison coordonnée schéma/code, aligner la majeure Node entre local/CI/production et vérifier ses correctifs de sécurité ; conserver les rapports d’audit et distinguer vulnérabilités et erreurs techniques sans réduire les seuils actuels ; prévoir des alertes dédupliquées pour l’administrateur `arnaud+tidykinly@duhamel.biz` ; synchroniser les versions npm et vérifier le déploiement avant nettoyage ; vérifier les travaux locaux et PR en cours pour isoler les changements étrangers à la livraison. La validation ne signifie pas que les workflows et notifications sont déjà configurés.
@@ -303,6 +303,8 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 
 ## Décisions ouvertes
 
+- **Apple ID — report confirmé le 24 novembre 2026.** Aucun bouton Apple tant que l’adhésion Apple Developer Program et la reprise de cette intégration ne sont pas confirmées. Aucune souscription ni activation n’est autorisée dans cette tranche.
+
 - **Notifications e-mail.** Le prototype commun `maquettes/emails/index.html` est validé ; le rendu partagé est intégré aux invitations. Expéditeur confirmé : `Tidykinly <noreply@tidykinly.duhamel.biz>`. Prévoir la migration future vers `tidykinly.com` en configurant séparément origine du site et domaine d’envoi, après vérification DNS/Resend et mise à jour Auth. Catalogue administratif et cadence des rappels restent à confirmer. Le template de confirmation et le SMTP Resend sont installés et vérifiés sur Supabase hébergé depuis le 23 novembre 2026. La correction de localisation du sujet reste en préproduction, en attente d’accord pour sa livraison.
 
 
@@ -451,3 +453,27 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   Le callback de production et les identifiants correspondants sont demandés,
   avec un plafond de budget X distinct des 0,10 USD de recette. L’activation
   hébergée attend ces paramètres ; aucun paiement n’est configuré par l’agent.
+
+### Retrait du bouton Apple — 24 novembre 2026
+
+- Après information sur l’adhésion Apple Developer Program nécessaire et en
+  l’absence de celle-ci, le porteur demande explicitement de supprimer le bouton
+  de connexion Apple. Retrait commun à l’inscription, à la connexion et aux
+  formulaires ouverts depuis une invitation, en FR/EN, ordinateur et mobile.
+- Google, X et e-mail/mot de passe restent proposés. Le groupe de deux boutons
+  utilise le style flexible existant, sans nouvelle direction graphique. Aucun
+  changement des pages connectées, des droits, invitations ou modèles d’e-mail.
+- Les scénarios de recette vérifient les deux seuls fournisseurs disponibles,
+  les logos, la navigation clavier, le focus, les champs et les erreurs de chaque
+  parcours. Les maquettes historiques, l’icône Apple touch du site et le fournisseur
+  Apple local déjà désactivé sont conservés ; aucune configuration hébergée modifiée.
+- Livraison candidate 0.9.1 limitée à la préproduction et à une PR vers develop ;
+  la validation de production X ne vaut pas accord de publication pour ce retrait.
+
+- Validation locale 0.9.1 : tests techniques et build réussis, 34 tests navigateur
+  ciblés réussis en FR/EN ordinateur/mobile, contrôles de styles et de focus
+  publics/connectés réussis, rendu du formulaire contrôlé visuellement. Mise à
+  jour mineure du CLI Supabase 3.4.0 intégrée après lecture de sa note de version :
+  le format TOML existant reste pris en charge, aucune conversion ni nouveau
+  backend local n’est utilisé. Commandes de statut et Auth/isolation locales
+  vérifiées avec ce CLI ; audit npm sans vulnérabilité.
