@@ -67,7 +67,7 @@ test('signup, confirmation, create, email invitation and shared code join work e
     await guest.getByRole('dialog').getByRole('button',{name:'Créer un compte',exact:true}).click();
     await guest.locator('#auth-form').getByLabel('Adresse e-mail').fill(emails[i]);
     await guest.locator('#auth-form').getByLabel('Mot de passe',{exact:true}).fill(password);
-    await guest.locator('#auth-form').getByLabel('Confirmer le mot de passe').fill(password);
+    await guest.locator('#auth-form').getByLabel('Confirmer le mot de passe',{exact:true}).fill(password);
     await guest.locator('#auth-form').getByRole('button',{name:'Créer un compte',exact:true}).click();
     await expect(guest.getByRole('status')).toContainText('confirmer votre compte');
     const users=await admin.auth.admin.listUsers(); const user=users.data.users.find(u=>u.email===emails[i]);ids.push(user!.id);

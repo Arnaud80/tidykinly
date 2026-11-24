@@ -11,7 +11,7 @@ export async function signIn(page: Page, email: string, password: string) {
   await page.goto('/');
   await page.getByRole('button', { name: 'Se connecter', exact: true }).click();
   await page.locator('#auth-form').getByLabel('Adresse e-mail').fill(email);
-  await page.locator('#auth-form').getByLabel('Mot de passe').fill(password);
+  await page.locator('#auth-form').getByLabel('Mot de passe', {exact:true}).fill(password);
   await page.locator('#auth-form').getByRole('button', { name: 'Se connecter', exact: true }).click();
   await expect(page.locator('.household')).toBeVisible();
 }
