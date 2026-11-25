@@ -53,6 +53,9 @@ export async function seedPreproduction() {
     const result = spawnSync('docker', ['exec','-i','supabase_db_tidykinly-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8' });
     if (result.status !== 0) throw new Error('Could not seed the dedicated local database: '+result.stderr);
   }
+  const adminId = accounts.get('camille@tidykinly.invalid')!;
+  const grantAdmin = spawnSync('docker', ['exec','-i','supabase_db_tidykinly-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'], { input: `insert into private.site_administrators(user_id) values(${literal(adminId)}) on conflict do nothing;`, encoding: 'utf8' });
+  if (grantAdmin.status !== 0) throw new Error('Could not configure the local fixture administrator.');
   console.log('Local fixtures ready: two isolated households, three sign-in accounts, child profiles, spaces, tasks and varied history. Existing data preserved.');
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) seedPreproduction().catch(error => { console.error(error.message); process.exitCode = 1; });

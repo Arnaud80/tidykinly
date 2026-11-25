@@ -1,241 +1,71 @@
-import { test, expect, signIn } from "./fixtures.ts";
-test("declare for a child, inspect history and cancel with recalculation", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(
-    page.getByRole("heading", { name: "Une maison qui vit bien." }),
-  ).toBeVisible();
-  await page
-    .getByRole("button", { name: "＋ Déclarer une tâche", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Qui l’a réalisée ?").selectOption({ label: "Léa" });
-  await dialog.getByLabel("Chambre", { exact: true }).uncheck();
-  await expect(dialog.locator("output")).toHaveText("60 points");
-  await dialog
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Historique", exact: true }).click();
-  await expect(page.locator(".history-entry")).toContainText("Léa");
-  await expect(page.locator(".history-entry")).toContainText("Camille");
-  await expect(page.locator(".history-entry")).toContainText("Validée");
-  await page.reload();
-  await page.getByRole("button", { name: "Historique", exact: true }).click();
-  await expect(page.locator(".history-entry")).toHaveCount(1);
-  await page
-    .getByRole("button", { name: "Annuler la réalisation", exact: true })
-    .click();
-  await expect(page.locator(".history-entry")).toContainText("Annulée");
+import { test, expect, signIn } from './fixtures.ts';
+import { createClient } from '@supabase/supabase-js';
+import { spawnSync } from 'node:child_process';
+const sql=(input:string)=>{const result=spawnSync('docker',['exec','-i','supabase_db_tidykinly-local','psql','-U','postgres','-d','postgres','-v','ON_ERROR_STOP=1'],{input,encoding:'utf8'});expect(result.status,result.stderr).toBe(0);};
+for(const lang of ['fr','en'] as const){
+ const en=lang==='en';
+ test(`${lang}: room-first selection, automatic totals, correction and cancellation`,async({page})=>{
+  if(en)await page.locator('#language').click();
+  await page.locator('[data-room=living]').click();await page.getByRole('dialog').locator('[data-task=vacuum]').click();
+  const d=page.getByRole('dialog');
+  await expect(d.locator('[name=rooms]:checked')).toHaveCount(1);await expect(d.locator('#point-preview')).toHaveText(en?'30 points':'30 points');
+  await d.locator('[data-select-all]').click();await expect(d.locator('[name=rooms]:checked')).toHaveCount(2);await expect(d.locator('#duration-preview')).toHaveText('20 min');await expect(d.locator('#point-preview')).toHaveText('60 points');
+  await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();
+  await page.getByRole('button',{name:en?'History':'Historique',exact:true}).click();
+  await page.locator('[data-correct-completion]').click();await d.locator('[name=rooms][value=bedroom]').uncheck();await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();
+  await expect(page.locator('.history-entry .points')).toHaveText('30 pts');
+ });
+ test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`,async({page})=>{
+  if(en)await page.locator('#language').click();await page.getByRole('button',{name:en?'Settings':'Paramètres',exact:true}).click();
+  await page.locator('[data-edit-task=vacuum]').click();const d=page.getByRole('dialog');
+  await expect(d.locator('details[open]')).toHaveCount(0);
+  const slider=d.locator('[name=bulk-difficulty]');await slider.focus();await page.keyboard.press('End');await page.keyboard.press('ArrowRight');await expect(slider).toHaveValue('5');
+  await d.locator('[name=bulk-minutes]').fill('12');await d.locator('[data-apply-group]').click();
+  await d.locator('[data-room-config=living] summary').click();await d.locator('[name=room-living-minutes]').fill('7');
+  await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();await page.reload();
+  await page.getByRole('button',{name:en?'Settings':'Paramètres',exact:true}).click();await page.locator('[data-edit-task=vacuum]').click();
+  await d.locator('[data-room-config=living] summary').click();await expect(d.locator('[name=room-living-minutes]')).toHaveValue('7');await expect(d.locator('[name=room-living-difficulty]')).toHaveValue('5');await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:en?'Tasks':'Tâches',exact:true}).click();await page.locator('[data-task=vacuum]').click();await d.locator('[data-select-all]').click();await expect(d.locator('#point-preview')).toHaveText('95 points');
+  await expect(page.locator('body')).not.toHaveJSProperty('scrollWidth',0);
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  await page.screenshot({path:`/tmp/tidykinly-completion-${lang}-${page.viewportSize()!.width}.png`});
+ });
+ test(`${lang}: catalog copy, private task, repeated/custom rooms and archival`,async({page})=>{
+  if(en)await page.locator('#language').click();await page.getByRole('button',{name:en?'Settings':'Paramètres',exact:true}).click();
+  await page.locator('[data-import-template=windows]').click();const d=page.getByRole('dialog');
+  await d.getByRole('button',{name:en?'Confirm assignments':'Confirmer les associations',exact:true}).click();await expect(page.locator('[data-import-template=windows]')).toBeDisabled();
+  await page.locator('[data-edit-task=""]').click();await d.locator('[name=taskName]').fill(en?'Private task':'Tâche privée');await d.locator('[name=taskRooms][value=living]').check();await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();
+  await page.locator('[data-edit-room=""]').click();await d.locator('[name=type]').selectOption('bedroom');await d.locator('[name=customName]').fill(en?'Bedroom 2':'Chambre 2');await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();
+  await expect(d.getByRole('heading')).toContainText(en?'Suggested tasks':'Tâches suggérées');await d.getByRole('button',{name:en?'Confirm assignments':'Confirmer les associations',exact:true}).click();
+  await page.locator('[data-edit-room=""]').click();await d.locator('[name=type]').selectOption('custom');await d.locator('[name=customName]').fill(en?'Workshop':'Atelier');await d.getByRole('button',{name:en?'Save':'Enregistrer',exact:true}).click();await expect(d).toContainText(en?'No suggestions':'Aucune suggestion');await d.getByRole('button',{name:en?'Confirm assignments':'Confirmer les associations',exact:true}).click();
+  await expect(page.locator('.room-setting-row')).toHaveCount(7);
+  const last=page.locator('[data-archive-room]').last();page.once('dialog',d=>d.accept());await last.click();await expect(page.locator('.room-setting-row')).toHaveCount(6);
+ });
+}
+test('declaration for a child is immediately validated and cancellation removes points',async({page})=>{
+ await page.locator('[data-task=vacuum]').first().click();const d=page.getByRole('dialog');await d.locator('[data-select-all]').click();await d.locator('[name=performer]').selectOption({label:'Léa'});await d.getByRole('button',{name:'Enregistrer',exact:true}).click();await page.getByRole('button',{name:'Historique',exact:true}).click();await expect(page.locator('.history-entry')).toContainText('Validée');await page.locator('[data-status=cancelled]').click();await expect(page.locator('.history-entry')).toContainText('Annulée');
 });
-test("English navigation and theme persist; no horizontal overflow", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Switch to English" }).click();
-  await expect(
-    page.getByRole("heading", { name: "A home that feels good." }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.getByRole("button", { name: "Modern home", exact: true }).click();
-  await page.reload();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Modern home", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBeTruthy();
+test('administrator publishes a template and defaults, household copies remain independent',async({page,connectedHousehold})=>{
+ const client=createClient(process.env.VITE_SUPABASE_URL!,process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,{auth:{persistSession:false,autoRefreshToken:false}});
+ const login=await client.auth.signInWithPassword({email:connectedHousehold.ownerEmail,password:connectedHousehold.password});expect(login.error).toBeNull();const userId=login.data.user!.id;
+ sql(`insert into private.site_administrators values('${userId}');`);await page.reload();await page.getByRole('button',{name:'Paramètres',exact:true}).click();await page.locator('[data-edit-template=""]').click();const d=page.getByRole('dialog');await d.locator('[name=fr]').fill('Modèle de recette');await d.locator('[name=en]').fill('Acceptance template');await d.locator('[name=templateTypes][value=bedroom]').check();await d.locator('[name=published]').check();await d.locator('[name=isDefault]').check();await d.getByRole('button',{name:'Enregistrer',exact:true}).click();
+ const model=(await client.rpc('task_catalog',{action:'list',payload:{}})).data.templates.find((x:any)=>x.name.en==='Acceptance template');
+ try{
+  await page.locator(`[data-import-template="${model.id}"]`).click();await d.getByRole('button',{name:'Confirmer les associations',exact:true}).click();
+  await page.locator(`[data-edit-template="${model.id}"]`).click();await d.locator('[name=fr]').fill('Modèle renommé');await d.getByRole('button',{name:'Enregistrer',exact:true}).click();
+  const household=(await client.rpc('household_snapshot')).data;expect(household.tasks.find((x:any)=>x.originTemplateId===model.id).name.fr).toBe('Modèle de recette');
+ }finally{sql(`delete from private.task_templates where id='${model.id}';`);await client.auth.signOut();}
 });
-test("long duration needs explicit confirmation and points update", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: "＋ Déclarer une tâche", exact: true })
-    .click();
-  const d = page.getByRole("dialog");
-  await d.getByLabel("Durée (minutes)", { exact: true }).fill("50");
-  await expect(d.locator("output")).toHaveText("150 points");
-  await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Veuillez confirmer");
-  await d.getByLabel("Je confirme cette durée").check();
-  await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
-  await expect(d).toHaveCount(0);
+test('unauthorized adults can read catalogs but cannot configure rooms or tasks',async({page,connectedHousehold})=>{
+ await page.getByRole('button',{name:'Se déconnecter',exact:true}).click();await signIn(page,connectedHousehold.adultEmail,connectedHousehold.password);await page.getByRole('button',{name:'Paramètres',exact:true}).click();await expect(page.locator('[data-edit-task],[data-edit-room],[data-import-template],[data-edit-template]')).toHaveCount(0);await expect(page.getByRole('heading',{name:'Catalogue commun',exact:true})).toBeVisible();
 });
-
-test("home visual and asset are available", async ({ page }, info) => {
-  await page.goto("/");
-  await expect(page.locator(".house-art img")).toBeVisible();
-  await expect
-    .poll(() =>
-      page
-        .locator(".house-art img")
-        .evaluate((img: HTMLImageElement) => img.naturalWidth),
-    )
-    .toBeGreaterThan(0);
-  await page.screenshot({
-    path: `test-results/home-${info.project.name}.png`,
-    fullPage: true,
-  });
-});
-
-test("configure a task, retain historical points and use the new defaults", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page
-    .getByRole("button", { name: "＋ Déclarer une tâche", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Qui l’a réalisée ?")
-    .selectOption({ label: "Léa" });
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-  const catalog = page.getByRole("region", { name: "Catalogue des tâches" });
-  await expect(catalog.locator(".catalog-task")).toHaveCount(4);
-  await catalog
-    .getByRole("button", {
-      name: "Modifier la tâche : Passer l’aspirateur",
-      exact: true,
-    })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nom de la tâche").fill("Aspirer les sols");
-  await dialog.getByLabel("Difficulté (1 à 5)", { exact: true }).focus();
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowRight");
-  await expect(dialog.getByRole("slider", { name: "Difficulté (1 à 5)", exact: true })).toHaveValue("5");
-  await dialog.getByLabel("Durée de référence (minutes)").fill("30");
-  await dialog.getByLabel("Fréquence (jours)").fill("14");
-  await dialog
-    .getByLabel("Impact sur la propreté (1 — Faible, 5 — Fort)", { exact: true })
-    .focus();
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowLeft");
-  await dialog.getByLabel("Chambre", { exact: true }).uncheck();
-  await expect(dialog.locator("output")).toHaveText("150 points");
-  await dialog
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await expect(catalog).toContainText("Aspirer les sols");
-  await expect(catalog).toContainText("Tous les 14 jours");
-  await page.reload();
-  await page.getByRole("button", { name: "Historique", exact: true }).click();
-  await expect(page.locator(".history-entry .points")).toHaveText("60 pts");
-  await page.getByRole("button", { name: "Tâches", exact: true }).click();
-  await page.getByRole("button", { name: /Aspirer les sols/ }).click();
-  await expect(
-    page.getByRole("dialog").getByLabel("Durée (minutes)", { exact: true }),
-  ).toHaveValue("30");
-  await expect(page.getByRole("dialog").locator("output")).toHaveText(
-    "150 points",
-  );
-  await expect(
-    page
-      .getByRole("dialog")
-      .getByRole("checkbox", { name: "Chambre", exact: true }),
-  ).toHaveCount(0);
-});
-
-test("create a task in the current language and hide it until translation is available", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-  await page
-    .getByRole("button", { name: "＋ Ajouter une tâche", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Nom de la tâche").fill("Laver les vitres");
-  await dialog
-    .getByLabel("Récurrence", { exact: true })
-    .selectOption("one-off");
-  await expect(dialog.getByLabel("Fréquence (jours)")).toBeDisabled();
-  await dialog.getByLabel("Salon", { exact: true }).uncheck();
-  await dialog
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await expect(dialog.getByRole("alert")).toContainText(
-    "Choisissez au moins un espace",
-  );
-  await dialog.getByLabel("Cuisine", { exact: true }).check();
-  await dialog
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await expect(
-    page
-      .getByRole("region", { name: "Catalogue des tâches" })
-      .locator(".catalog-task"),
-  ).toHaveCount(5);
-  await page.getByRole("button", { name: "Switch to English" }).click();
-  const catalog = page.getByRole("region", { name: "Task catalog" });
-  await expect(catalog).not.toContainText("Laver les vitres");
-  await expect(catalog.locator(".catalog-task")).toHaveCount(4);
-  await page.getByRole("button", { name: "Tasks", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: /Laver les vitres/ }),
-  ).toHaveCount(0);
-  await page.getByRole("button", { name: "Home", exact: true }).click();
-  await page
-    .getByRole("button", { name: "＋ Log a task", exact: true })
-    .click();
-  await expect(
-    page.getByRole("dialog").getByRole("option", { name: "Laver les vitres" }),
-  ).toHaveCount(0);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page
-    .getByRole("button", { name: "＋ Add a task", exact: true })
-    .click();
-  await page
-    .getByRole("dialog")
-    .getByLabel("Task name", { exact: true })
-    .fill("Wash the windows");
-  await expect(
-    page.getByRole("dialog").locator("input[type=text],input:not([type])"),
-  ).toHaveCount(1);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Save", exact: true })
-    .click();
-  await expect(catalog).toContainText("Wash the windows");
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= window.innerWidth,
-    ),
-  ).toBeTruthy();
-});
-
-test("unauthorized members can read the catalog but cannot edit it", async ({
-  page, connectedHousehold,
-}) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-  await page
-    .getByRole("button", { name: "＋ Ajouter une tâche", exact: true })
-    .click();
-  await page.getByRole("dialog").getByLabel("Nom de la tâche").fill("Test");
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Enregistrer", exact: true })
-    .click();
-  await expect(page.getByRole("dialog")).toBeHidden();
-  await page.getByRole("button", { name: "Se déconnecter", exact: true }).click();
-  await expect(page.locator(".landing")).toBeVisible();
-  await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-  const catalog = page.getByRole("region", { name: "Catalogue des tâches" });
-  await expect(catalog.locator(".catalog-task")).toHaveCount(5);
-  await expect(catalog.getByRole("button")).toHaveCount(0);
-  await expect(catalog).toContainText("Modification réservée aux adultes habilités.");
+test('concurrent room additions enforce a household-wide ten-room limit',async({connectedHousehold})=>{
+ const options={auth:{persistSession:false,autoRefreshToken:false}};
+ const clients=[createClient(process.env.VITE_SUPABASE_URL!,process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,options),createClient(process.env.VITE_SUPABASE_URL!,process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,options)];
+ for(const [i,c] of clients.entries()){const result=await c.auth.signInWithPassword({email:i?connectedHousehold.adultEmail:connectedHousehold.ownerEmail,password:connectedHousehold.password});expect(result.error).toBeNull();if(i)sql(`update private.memberships set can_configure=true where user_id='${result.data.user!.id}';`);}
+ try{
+  for(let i=0;i<4;i++)expect((await clients[0].rpc('household_action',{action:'room-save',payload:{type:'bedroom',customName:'Extra '+i}})).error).toBeNull();
+  const results=await Promise.all(clients.map(c=>c.rpc('household_action',{action:'room-save',payload:{type:'garage',customName:''}})));expect(results.filter(r=>!r.error)).toHaveLength(1);expect(results.find(r=>r.error)?.error?.message).toContain('room_limit');
+  const snapshot=(await clients[0].rpc('household_snapshot')).data;expect(snapshot.rooms.filter((r:any)=>!r.archived)).toHaveLength(10);
+ }finally{for(const c of clients)await c.auth.signOut();}
 });

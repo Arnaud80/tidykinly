@@ -24,6 +24,8 @@ export const test = base.extend<{ connectedHousehold: { adultEmail: string; owne
     const password = `Local.${randomBytes(20).toString('base64url')}!9a`;
     const ownerEmail = `qa.owner.${suffix}@tidykinly.invalid`, adultEmail = `qa.adult.${suffix}@tidykinly.invalid`;
     const users: string[] = [];
+    const errors: string[] = [];
+    page.on("pageerror", error => errors.push(error.message));
     const state = demoState();
     state.householdId = randomUUID();
     const memberIds = new Map(state.members.map(member => [member.id, randomUUID()]));
@@ -43,6 +45,7 @@ export const test = base.extend<{ connectedHousehold: { adultEmail: string; owne
         insert into private.memberships(id,household_id,user_id,role,can_validate) values ${state.members.map((m,i)=>`('${m.id}','${state.householdId}',${users[i] ? `'${users[i]}'`:'null'},'${m.role}',${i===0})`).join(',')}; commit;`);
       await signIn(page, ownerEmail, password);
       await use({ adultEmail, ownerEmail, password });
+      expect(errors, "No browser runtime errors").toEqual([]);
     } finally {
       sql(`delete from private.households where id='${state.householdId}';`);
       for (const id of users) expect((await admin.auth.admin.deleteUser(id)).error).toBeNull();

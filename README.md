@@ -1,4 +1,4 @@
-# Tidykinly — 0.9.1
+# Tidykinly — 0.11.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
