@@ -1205,3 +1205,6 @@ body:has(dialog) {
 .password-control input { flex: 1; min-width: 0; margin-top: 0; }
 .password-toggle { display: grid; place-items: center; flex: none; width: 44px; min-height: 44px; padding: 8px; border-color: transparent; background: transparent; color: var(--color-ink); }
 .password-toggle:hover { background: #edf0df; }
+
+/* Shared native 1–5 ratings: pointer/touch and keyboard interaction. */
+.rating-control{min-width:0;display:block}.rating-control>span:first-child{display:flex;justify-content:space-between;gap:8px}.rating-control [data-range-value]{font-weight:750;color:#1d572f}.rating-control input[type=range]{display:block;width:100%;min-height:44px;margin:0;padding:0;border:0;background:transparent;accent-color:#1d572f;cursor:pointer}.rating-scale{display:flex;justify-content:space-between;font-size:12px;color:#52654f;padding:0 5px}.rating-control input[type=range]:focus-visible{outline:3px solid #1d572f;outline-offset:3px;border-radius:12px}

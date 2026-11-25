@@ -308,6 +308,9 @@ function bind() {
   const taskForm = document.querySelector<HTMLFormElement>("#task-editor-form");
   if (taskForm) {
     taskForm.addEventListener("input", () => {
+      taskForm.querySelectorAll<HTMLInputElement>('input[type="range"]').forEach(slider => {
+        slider.closest("label")!.querySelector("[data-range-value]")!.textContent = slider.value;
+      });
       const input = readTaskInput(taskForm, editingTaskId, lang);
       taskForm.querySelector("output")!.textContent =
         `${input.difficulty * input.minutes} ${t("points")}`;
