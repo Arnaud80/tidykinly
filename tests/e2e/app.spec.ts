@@ -108,12 +108,17 @@ test("configure a task, retain historical points and use the new defaults", asyn
     .click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Nom de la tâche").fill("Aspirer les sols");
-  await dialog.getByLabel("Difficulté (1 à 5)", { exact: true }).fill("5");
+  await dialog.getByLabel("Difficulté (1 à 5)", { exact: true }).focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("slider", { name: "Difficulté (1 à 5)", exact: true })).toHaveValue("5");
   await dialog.getByLabel("Durée de référence (minutes)").fill("30");
   await dialog.getByLabel("Fréquence (jours)").fill("14");
   await dialog
     .getByLabel("Impact sur la propreté (1 — Faible, 5 — Fort)", { exact: true })
-    .fill("4");
+    .focus();
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowLeft");
   await dialog.getByLabel("Chambre", { exact: true }).uncheck();
   await expect(dialog.locator("output")).toHaveText("150 points");
   await dialog
