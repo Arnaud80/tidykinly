@@ -68,3 +68,10 @@ export async function houseImageAction(action: string, payload: unknown): Promis
   if (error) throw error;
   return data as State;
 }
+
+export async function taskCatalogAction(action = 'list', payload: unknown = {}): Promise<import('./domain.ts').Catalog> {
+  if (!supabase) throw new Error('not_configured');
+  const { data, error } = await supabase.rpc('task_catalog', { action, payload });
+  if (error) throw error;
+  return data;
+}
