@@ -548,3 +548,14 @@ Application au catalogue et à son éditeur ainsi qu’aux réglages du prototyp
 (tâches privées, importées, édition groupée et modèles administrateur).
 Le poids mathématique, les points et les fréquences restent inchangés.
 Cette approbation de libellé ne vaut pas approbation globale du prototype.
+
+### Journal — 25 novembre 2026, simplification de la configuration
+
+Le porteur juge la configuration des tâches trop encombrante. Proposition dans
+le prototype : réglages groupés affichés une seule fois, aide sur l’impact unique,
+liste compacte des pièces avec durée/points/récurrence en résumé et réglages
+individuels repliés derrière « Personnaliser ». L’application groupée reste une
+action explicite et annonce le remplacement des réglages sélectionnés ; les
+ajustements individuels sont conservés à l’enregistrement. Même principe de
+repli pour les variantes de modèle par type de pièce côté administration.
+Cette présentation révisée attend la validation visuelle du porteur.

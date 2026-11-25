@@ -192,3 +192,10 @@ Use “Impact sur la propreté” / “Impact on cleanliness”, with 1 — Faib
 and 5 — Fort / High. Editors explain how overdue tasks affect the room indicator;
 connect that help to the input with `aria-describedby`. Apply to the current
 catalog and all prototype settings. Internal `factor` fields remain unchanged.
+
+Task configuration revision: the pending prototype shows group settings once,
+followed by compact room rows with duration/points/recurrence summaries. Native
+keyboard-accessible disclosures reveal per-room overrides. Keep impact help in
+the shared group and link override fields to it. Group application is explicit
+and warns that selected settings will be replaced. Template-type overrides use
+the same disclosure pattern. This revision remains pending visual approval.
