@@ -81,7 +81,7 @@ Signed-out visitors see only public account access and legal information. No hou
 
 | Local test account | Role | Household |
 | --- | --- | --- |
-| `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
+| `camille@tidykinly.invalid` | Owner and local site administrator | Foyer des Tilleuls |
 | `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
 | `sam@tidykinly.invalid` | Owner | Appartement des Érables |
 
@@ -97,7 +97,7 @@ npm run preprod:seed   # Add missing local fixtures without resetting existing r
 
 Production Supabase project: `xcyaojjayzyomqnpreel`, region `eu-west-3`, organization DUHAMEL. The initial household schema and task-translation worker have been applied as hosted migrations. Vercel Production receives only the API URL and publishable key; no service-role key is exposed through Vite.
 
-The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql` as an initial snapshot. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
+The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, the house-image snapshots and `supabase/task-rooms.sql` as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
 
 Production Auth URL settings are declared separately in `infrastructure/production/supabase/config.toml`. With an authenticated Supabase CLI session:
 
@@ -124,11 +124,55 @@ npm audit --audit-level=low
 
 The tests cover domain rules, embedded PostgreSQL permissions, translation jobs, real local Auth/RPC flows, and desktop/mobile Chromium. Safari and Firefox remain to be verified.
 
-GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. GitHub is configured to delete merged branches; remove feature branches after their changes reach production.
+GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
 
-## Task configuration and translations
+## Task catalog, rooms and per-room settings
 
-**Settings → Task catalog** lists tasks available in the current language. Owners and authorized adults can create or edit the name in their own interface language, spaces, difficulty (1–5), duration (1–1,440 minutes), cleanliness factor (1–5), and one-off or recurring frequency (1–3,650 days). Reference points update before saving. Existing completion points and history remain intact. Added spaces without known completion dates remain uninitialized. Permission delegation UI remains future V1 work.
+**Settings → Rooms** supports 1–10 active rooms, repeated types and custom names.
+New households start with Bedroom, Kitchen, Bathroom and Toilet. Existing homes
+retain their rooms. Archive rooms and tasks to preserve historical references.
+
+**Settings → Household tasks** lets owners and authorized adults create private
+tasks, import independent copies from the shared catalog and adapt each room’s
+duration, difficulty, recurrence and cleanliness impact. Compact group settings
+apply explicitly to checked rooms; expand **Customize** for individual overrides.
+Difficulty and impact use native 1–5 sliders. Durations range from 1 to 1,440
+minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
+Tasks without an active room remain configurable but cannot be declared.
+
+Declarations from a room preselect it. Other task entries start with no selected
+rooms and provide **Select all**. Duration and points are computed from the
+selected room settings, then recalculated by the database; clients cannot submit
+trusted totals. Each new completion stores its per-room settings and points.
+Authors can correct their provisional completions. Existing validation, rejection,
+cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
+
+The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
+splitting old durations into whole minutes with stable remainders and a one-minute
+minimum per room. It preserves all completions and marks migrated settings for
+review. The matching incremental migration is supplied for a separately approved
+production release. **Do not apply it to hosted production before release approval.**
+Local startup/reset loads this snapshot after the other SQL files. Startup also
+reapplies this idempotent upgrade to existing Docker volumes before seeding, so
+updating the branch does not require deleting local data.
+
+### Site administration
+
+`public.task_catalog` lists published templates for signed-in users. Only users
+present in the private `site_administrators` table can create, edit, publish,
+archive templates or select defaults for new households. Admins edit French and
+English names and presets per room type; both names are required for publication.
+Template changes never update imported tasks or their copied room suggestions.
+
+A database operator bootstraps an administrator by inserting the intended Auth
+user UUID into `private.site_administrators` through a trusted SQL connection.
+There is no client API to grant this role; user-editable Auth metadata is ignored.
+For local testing only, `npm run preprod:seed` grants the verified fixture account
+`camille@tidykinly.invalid` this role. Sign in with the fixture password listed in
+the local preproduction section to access **Settings → Administration**.
+The production administrator must be assigned separately after release approval.
+
+## Task name translations
 
 Names missing in the current language are hidden from task suggestions, room actions, catalog entries and declaration choices. Renaming invalidates the other translations; editing numeric settings preserves them. Historical entries remain visible with a pending-translation label if necessary.
 
@@ -140,7 +184,7 @@ The worker reserves at most 200,000 characters per UTC month before calls, count
 
 ## Remaining V1 work
 
-Delegated permissions and child access activation; complete space configuration; author correction of provisional completions; email reminders and weekly summaries; dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
+Delegated permission management and child access activation; email reminders and weekly summaries; dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
 
 The public theme is **Contemporary home** / **Maison contemporaine**. The internal `modest` identifier and compact, simple-house art direction remain implementation details.
 

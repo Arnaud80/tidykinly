@@ -87,7 +87,7 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
  }
 });
 
-test('illustrated themes match settings, dashboard room positions and permissions',async({page,connectedHousehold},info)=>{
+test('illustrated themes match settings, dynamic room access and permissions',async({page,connectedHousehold},info)=>{
  for(const language of ['fr','en']) {
   if(language==='en') await page.getByRole('button',{name:'Switch to English'}).click();
   for(const theme of ['warm','modern','modest']) {
@@ -104,8 +104,11 @@ test('illustrated themes match settings, dashboard room positions and permission
    await expect(page.locator('.house-art img')).toHaveAttribute('src',theme==='warm'?'/house.png':`/houses/${theme}.png`);
    await expect.poll(()=>page.locator('.house-art img').evaluate((e:HTMLImageElement)=>e.naturalWidth)).toBeGreaterThan(0);
    if(theme==='modest') {
-    const positions=await page.locator('.room-chip').evaluateAll(es=>Object.fromEntries(es.map(e=>[(e as HTMLElement).dataset.room,getComputedStyle(e).gridArea])));
-    expect(positions.bedroom).toBe('1 / 1');expect(positions.kitchen).toBe('2 / 2');
+    const rooms=await page.locator('.room-chip').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};}));
+    const art=await page.locator('.house-art').boundingBox();
+    expect(rooms).toHaveLength(5);
+    for(const room of rooms) expect(room.top).toBeGreaterThanOrEqual(art!.y+art!.height);
+    for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++) expect(rooms[i].right<=rooms[j].left || rooms[j].right<=rooms[i].left || rooms[i].bottom<=rooms[j].top || rooms[j].bottom<=rooms[i].top).toBe(true);
     await page.screenshot({path:`test-results/home-contemporary-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
    }
    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);

@@ -220,3 +220,20 @@ Difficulty and cleanliness impact use native integer range inputs (1–5, step 1
 with visible ticks and a live numeric value. Keep native accessible labels/value,
 a 44 px control height and shared green focus/accent. Apply to current task editing
 and every prototype configuration variant; duration and recurrence stay numeric.
+
+## Implemented task and room flows — November 25, 2026
+
+The owner approved `maquettes/task-rooms/` for implementation. It is now an
+archived design reference. Shared controls live in `src/catalog.ts`, `src/rooms.ts`
+and `src/style.css`; localized copy uses `src/task-copy.ts` and `src/i18n.ts`.
+The household and site-template editors use the same compact group settings,
+collapsed per-room/type overrides and native 1–5 sliders. Declarations from tasks
+and rooms share one totals preview and one submission flow.
+
+All active rooms use a dynamic list below the approved illustration; fixed
+positions from the earlier theme layouts are superseded to support custom and
+repeated rooms. Theme images and custom-image precedence remain shared with
+settings. Dialogs use native modality, a heading-only accessible name, green
+keyboard focus and return focus to the initiating control when available.
+Archived rooms/tasks remain resolvable by history but disappear from active
+actions. No email design change is introduced by this task/room refactor.

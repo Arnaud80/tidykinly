@@ -57,7 +57,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent le catalogue. Les modifications conservent les points déjà enregistrés et les historiques.
 
-- Une tâche comporte un nom, des pièces associées, une difficulté, une durée de référence et un impact sur la propreté. Elle est ponctuelle ou récurrente.
+- Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une difficulté, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
 - Les tâches sont en libre-service. Tout membre connecté du foyer peut déclarer une réalisation pour soi ou pour un autre membre, y compris un enfant dont le compte est encore inaccessible.
 
@@ -70,8 +70,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Déclaration des tâches
 
-- La saisie permet de choisir la tâche et la personne qui l'a réalisée, de décocher les pièces exclues et de renseigner la date et l'heure. La durée reprend par défaut la durée configurée et reste modifiable.
-- L'application affiche les points avant l'envoi. La formule est **difficulté × durée renseignée**. Décocher une pièce change le périmètre et les échéances, tandis que la durée saisie détermine les points avec la difficulté.
+- La saisie permet de choisir la tâche, la personne qui l’a réalisée, la date et l’heure, puis une ou plusieurs pièces configurées. « Tout sélectionner » sélectionne toutes les pièces disponibles ; depuis une pièce, celle-ci est présélectionnée. La durée est calculée automatiquement et ne se saisit plus.
+- L’application affiche la durée totale et les points avant l’envoi. Durée totale = somme des durées par pièce ; points = somme des produits durée × difficulté de chaque pièce sélectionnée. Le serveur utilise les réglages enregistrés et conserve leur détail dans la réalisation ; les durées et points envoyés par un client ne font pas autorité.
 
 ### Validation, corrections et trophées
 
@@ -171,8 +171,8 @@ Le score de la maison est la moyenne des scores des pièces renseignées. L’ac
 
 ### Points et durée
 
-- Préremplir la durée de référence et calculer les points selon **difficulté × durée renseignée en minutes**. Proposer une difficulté entière de 1 à 5 et des durées entières de 1 à 1 440 minutes, pour la référence comme pour la saisie. Le plafond de 24 heures sert de borne de saisie et entraîne un maximum de 7 200 points, sans plafond de points supplémentaire.
-- Au-delà du double de la durée de référence, afficher un avertissement non bloquant avant l’envoi. Le membre peut corriger la durée ou confirmer sa saisie. Modifier une tâche du catalogue affecte les prochaines saisies. Les réalisations déjà validées conservent leurs points.
+- Difficulté et impact sont des curseurs entiers de 1 à 5. Chaque durée configurée par pièce est entière, de 1 à 1 440 minutes. Le total additionne les pièces sélectionnées, jusqu’à dix pièces ; aucun plafond global de 1 440 minutes ne s’applique à cette somme.
+- Les points sont calculés par le serveur, avec une somme durée × difficulté par pièce. Aucun ajustement de durée ni avertissement de dépassement n’est nécessaire à la déclaration. Les modifications de configuration concernent les prochaines réalisations ; les réalisations déjà enregistrées gardent leurs points et réglages historiques, sauf correction explicite d’une réalisation provisoire par son auteur.
 
 ### Doublons
 
@@ -623,3 +623,26 @@ curseurs natifs, de 1 à 5 par pas de 1, avec graduation et valeur choisie visib
 Application à l’éditeur actuel et à tous les réglages du prototype : groupés,
 par pièce et modèles administrateur. Interaction souris, tactile et clavier ;
 les durées et récurrences restent numériques. Aucune modification des calculs.
+
+### Journal — 25 novembre 2026, implémentation approuvée de la refonte
+
+Le porteur valide le prototype compact et ses curseurs par « Go pour implém ».
+L’implémentation 0.11.0 reprend le catalogue commun, les copies privées, les
+réglages par pièce, les propositions d’association, les pièces répétées et
+personnalisées, l’archivage et les déclarations calculées côté serveur.
+Les réglages conseillés du modèle sont copiés à l’import : même l’ajout futur
+d’une pièce ne récupère pas silencieusement une modification du catalogue.
+La correction par l’auteur d’une déclaration provisoire utilise le même calcul.
+Les droits viennent de la base ; aucun rôle administrateur n’est auto-attribuable.
+Le compte fictif Camille est administrateur uniquement en préproduction locale.
+
+La branche part du develop GitHub courant. Les changements déjà approuvés
+d’invitations et d’illustrations de la PR #15 sont intégrés localement pour
+conserver les parcours en place, sans réactiver les anciens codes. Les pièces
+sont accessibles dans une liste sous l’illustration, indépendante de sa géométrie.
+Les anciens foyers ne reçoivent pas les quatre pièces initiales à leur place :
+leurs pièces, noms et réalisations sont conservés. Les durées migrées sont
+réparties en minutes entières ; un indicateur invite à vérifier ces réglages.
+
+Livraison limitée à Docker/Supabase local et à une PR vers develop. Aucune
+configuration hébergée ni promotion main autorisée par cette validation de design.
