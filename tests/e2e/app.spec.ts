@@ -112,7 +112,7 @@ test("configure a task, retain historical points and use the new defaults", asyn
   await dialog.getByLabel("Durée de référence (minutes)").fill("30");
   await dialog.getByLabel("Fréquence (jours)").fill("14");
   await dialog
-    .getByLabel("Facteur de propreté (1 à 5)", { exact: true })
+    .getByLabel("Impact sur la propreté (1 — Faible, 5 — Fort)", { exact: true })
     .fill("4");
   await dialog.getByLabel("Chambre", { exact: true }).uncheck();
   await expect(dialog.locator("output")).toHaveText("150 points");
