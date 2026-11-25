@@ -2,31 +2,44 @@ import {
   activeRooms,
   canConfigureTasks,
   type State,
-  type Label,
+  type RoomType,
+  type Catalog,
 } from "./domain.ts";
 import { escapeHtml as esc } from "./html.ts";
 import { roomCopy, type Lang } from "./task-copy.ts";
-export const roomTypes: { type: string; name: Label; icon: string }[] = [
-  ["bedroom", "Chambre", "Bedroom", "🛏️"],
-  ["kitchen", "Cuisine", "Kitchen", "🍲"],
-  ["bathroom", "Salle de bain", "Bathroom", "🛁"],
-  ["toilet", "Toilettes", "Toilet", "🚽"],
-  ["living", "Salon", "Living room", "🛋️"],
-  ["garage", "Garage", "Garage", "🚗"],
-  ["garden", "Jardin", "Garden", "🌱"],
-  ["cellar", "Cave", "Cellar", "📦"],
-  ["pantry", "Cellier", "Pantry", "🥫"],
-  ["laundry", "Laverie", "Laundry room", "🧺"],
-  ["custom", "Pièce personnalisée", "Custom room", "🏠"],
-].map(([type, fr, en, icon]) => ({ type, name: { fr, en }, icon }));
 export function roomSettings(state: State, lang: Lang) {
   const t = roomCopy[lang],
     editable = canConfigureTasks(state),
     rooms = activeRooms(state);
-  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/10</h2>${editable ? `<button data-edit-room="">${t.addRoom}</button>` : ""}</div>${rooms.map((r) => `<div class="compact-room room-setting-row"><span>${r.icon} ${esc(r.name[lang])}</span>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/10</h2>${editable ? `<button data-edit-room="">${t.addRoom}</button>` : ""}</div>${rooms.map((r) => `<div class="compact-room room-setting-row"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</section>`;
 }
-export function roomEditor(state: State, lang: Lang, id: string) {
+export function roomEditor(
+  state: State,
+  lang: Lang,
+  id: string,
+  types: RoomType[] = [],
+) {
   const t = roomCopy[lang],
     r = state.rooms.find((r) => r.id === id);
-  return `<h2>${t[id ? "edit" : "addRoom"]}</h2><form id="room-editor-form"><label>${t.type}<select name="type">${roomTypes.map((x) => `<option value="${x.type}" ${x.type === (r?.type || "bedroom") ? "selected" : ""}>${esc(x.name[lang])}</option>`).join("")}</select></label><label>${t.roomName}<input name="customName" maxlength="80" value="${esc(r?.customName || (r?.type === "custom" ? r.name[lang] : "") || "")}"></label><p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div></form>`;
+  if (!types.length)
+    return `<h2>${t.type}</h2><p role="alert">${t.loadError}</p><button data-refresh-catalog>${t.retry}</button>`;
+  return `<h2>${t[id ? "edit" : "addRoom"]}</h2><form id="room-editor-form"><label>${t.type}<select name="type">${types
+    .filter((x) => x.active || x.type === r?.type)
+    .map(
+      (x) =>
+        `<option value="${x.type}" ${x.type === (r?.type || "bedroom") ? "selected" : ""}>${esc(x.name[lang])}${x.active ? "" : " · " + t.hiddenType}</option>`,
+    )
+    .join(
+      "",
+    )}</select></label><label>${t.roomName}<input name="customName" maxlength="80" value="${esc(r?.customName || (r?.type === "custom" ? r.name[lang] : "") || "")}"></label><p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div></form>`;
+}
+
+export function roomTypeAdministration(catalog: Catalog, lang: Lang) {
+  if (!catalog.isAdmin) return "";
+  const t = roomCopy[lang];
+  return `<section class="card settings-card" aria-labelledby="room-types-heading"><div class="catalog-heading"><h2 id="room-types-heading">${t.roomTypes}</h2><button data-edit-room-type="">${t.addRoomType}</button></div><p>${t.roomTypeHelp}</p>${(catalog.roomTypes || []).map((type) => `<article class="catalog-task"><div><h3>${esc(type.icon)} ${esc(type.name[lang])}</h3>${!type.active ? `<span class="tag">${t.hiddenType}</span>` : ""}${type.type === "custom" ? `<small>${t.customRequired}</small>` : ""}</div><div class="catalog-actions"><button data-edit-room-type="${esc(type.type)}" aria-label="${t.edit} : ${esc(type.name[lang])}">${t.edit}</button><button data-toggle-room-type="${esc(type.type)}" ${type.type === "custom" ? "disabled" : ""}>${type.active ? t.hideRoomType : t.restoreRoomType}</button></div></article>`).join("")}</section>`;
+}
+export function roomTypeEditor(lang: Lang, type?: RoomType) {
+  const t = roomCopy[lang];
+  return `<h2>${type ? t.edit : t.addRoomType}</h2><form id="room-type-editor-form"><label>${t.frName}<input name="fr" maxlength="80" value="${esc(type?.name.fr || "")}" required></label><label>${t.enName}<input name="en" maxlength="80" value="${esc(type?.name.en || "")}" required></label><label>${t.icon}<input name="icon" maxlength="16" value="${esc(type?.icon || "🏠")}" required></label><p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div></form>`;
 }

@@ -646,3 +646,33 @@ réparties en minutes entières ; un indicateur invite à vérifier ces réglage
 
 Livraison limitée à Docker/Supabase local et à une PR vers develop. Aucune
 configuration hébergée ni promotion main autorisée par cette validation de design.
+
+### Journal — 25 novembre 2026, catalogue administrable des types de pièces
+
+Le porteur demande de modifier dans l’administration la liste des pièces
+proposées. Extension de la même livraison 0.11.0 : ajout et modification de types
+avec noms français/anglais obligatoires, icône et identifiant stable ; masquage
+et réactivation. Les noms sont uniques dans chaque langue, de 1 à 80 caractères.
+L’icône est un texte court de 1 à 16 caractères, échappé à l’affichage.
+
+Le catalogue est commun à tous les foyers et modifiable uniquement par les
+administrateurs du site. Il alimente l’ajout de pièces et les types conseillés
+des modèles de tâches. Un type masqué ne se propose plus lors d’un nouvel ajout ;
+les pièces existantes restent utilisables et modifiables, de même que les réglages
+de modèles déjà associés à ce type. Les noms/icônes existants dans les foyers
+restent des copies indépendantes. Les quatre pièces initiales restent créées,
+même si l’un de leurs types est masqué des choix facultatifs. Le type « Pièce
+personnalisée » reste toujours disponible, avec nom et icône modifiables.
+
+L’interface reprend les listes et formulaires de l’administration approuvée,
+sans nouvelle direction visuelle. Contrôles attendus : droits serveur, noms
+invalides ou doublons, ajout/renommage/masquage/réactivation, conservation des
+foyers et historiques, choix des types dans les modèles, FR/EN mobile/ordinateur,
+clavier et absence de débordement. Aucun changement hébergé ni promotion main.
+
+Validation locale de cette extension : 96 parcours navigateur réussis, tests
+techniques et build réussis, contrôle de démarrage/isolation et advisors SQL
+locaux réussis. Mise à jour corrective Vercel Functions 3.11.4 intégrée après
+lecture des notes du paquet publié ; son retrait transitif de la vérification
+OIDC n’affecte aucune API utilisée par l’application. Audit npm sans vulnérabilité.
+Les captures FR/EN mobile/ordinateur du formulaire ont été inspectées.

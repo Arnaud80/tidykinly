@@ -237,3 +237,17 @@ settings. Dialogs use native modality, a heading-only accessible name, green
 keyboard focus and return focus to the initiating control when available.
 Archived rooms/tasks remain resolvable by history but disappear from active
 actions. No email design change is introduced by this task/room refactor.
+
+## Site-managed room suggestions — November 25, 2026
+
+Extend the approved administration list/form pattern with **Pièces proposées** /
+**Suggested room types**. Administrators edit French/English names and an icon,
+and hide/restore types. Reuse shared flat buttons, native labelled forms and
+green focus; preserve values on validation errors. Show a textual hidden badge.
+The custom-room fallback stays available and its Hide action is disabled.
+
+`src/rooms.ts` renders both the administrator catalog and household room choices;
+`src/catalog.ts` uses the same server-supplied types for template presets and their
+labels. `src/task-copy.ts` contains both locales. Store all room names/icons as
+independent household copies; escape icons as text everywhere they are rendered.
+No email presentation change is required. Earlier static prototypes stay archived.

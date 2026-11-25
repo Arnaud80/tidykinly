@@ -10,11 +10,12 @@ import {
   type TaskConfig,
   type TaskInput,
   type Catalog,
+  type RoomType,
   type TaskTemplate,
 } from "./domain.ts";
 import { messages, type Lang } from "./i18n.ts";
 import { roomCopy } from "./task-copy.ts";
-import { roomTypes } from "./rooms.ts";
+import { roomTypeAdministration } from "./rooms.ts";
 import { escapeHtml as esc } from "./html.ts";
 export const defaultTaskConfig = (): TaskConfig => ({
   minutes: 15,
@@ -76,7 +77,10 @@ export function taskCatalog(
              return `<article class="template-card"><h3>${esc(model.name[lang])}</h3><p>${
                Object.keys(model.presets)
                  .map((type) =>
-                   esc(roomTypes.find((x) => x.type === type)?.name[lang]),
+                   esc(
+                     (catalog.roomTypes || []).find((x) => x.type === type)
+                       ?.name[lang] || type,
+                   ),
                  )
                  .join(" · ") || c.noRooms
              }</p>${editable ? `<button data-import-template="${esc(model.id)}" ${added ? "disabled" : ""}>${added ? c.added : c.import}</button>` : ""}</article>`;
@@ -84,7 +88,7 @@ export function taskCatalog(
            .join("") || `<p>${c.empty}</p>`
        }</div>`
      : `<p role="alert">${c.loadError}</p>`
- }</section>${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}`;
+ }</section>${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${catalog?.isAdmin ? roomTypeAdministration(catalog, lang) : ""}`;
 }
 export function taskEditor(
   state: State,
@@ -250,10 +254,22 @@ function roomConfigWithPrefix(
 ) {
   return `<details><summary><span data-config-summary>${summary(c, lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c, prefix + id, lang)}</details>`;
 }
-export function templateEditor(lang: Lang, model?: TaskTemplate) {
+export function templateEditor(
+  lang: Lang,
+  model?: TaskTemplate,
+  types: RoomType[] = [],
+) {
   const c = roomCopy[lang],
     base = Object.values(model?.presets || {})[0] || defaultTaskConfig();
-  return `<h2>${model ? c.edit : c.newTemplate}</h2><form id="template-editor-form"><label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr || "")}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en || "")}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend>${roomTypes.map((r) => `<div class="compact-room"><label class="check"><input type="checkbox" name="templateTypes" value="${r.type}" ${model?.presets[r.type] ? "checked" : ""}>${esc(r.name[lang])}</label><div data-type-config="${r.type}">${model?.presets[r.type] ? roomConfigWithPrefix(model.presets[r.type], r.type, lang, "type-") : ""}</div></div>`).join("")}</fieldset><label class="check"><input type="checkbox" name="published" ${model?.published ? "checked" : ""}>${c.published}</label><label class="check"><input type="checkbox" name="isDefault" ${model?.isDefault ? "checked" : ""}>${c.isDefault}</label>${footer(lang)}</form>`;
+  return `<h2>${model ? c.edit : c.newTemplate}</h2><form id="template-editor-form"><label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr || "")}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en || "")}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend>${types
+    .filter((type) => type.active || !!model?.presets[type.type])
+    .map(
+      (r) =>
+        `<div class="compact-room"><label class="check"><input type="checkbox" name="templateTypes" value="${r.type}" ${model?.presets[r.type] ? "checked" : ""}>${esc(r.name[lang])}</label><div data-type-config="${r.type}">${model?.presets[r.type] ? roomConfigWithPrefix(model.presets[r.type], r.type, lang, "type-") : ""}</div></div>`,
+    )
+    .join(
+      "",
+    )}</fieldset><label class="check"><input type="checkbox" name="published" ${model?.published ? "checked" : ""}>${c.published}</label><label class="check"><input type="checkbox" name="isDefault" ${model?.isDefault ? "checked" : ""}>${c.isDefault}</label>${footer(lang)}</form>`;
 }
 export function roomSuggestions(
   state: State,

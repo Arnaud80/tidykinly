@@ -239,7 +239,7 @@ test("unauthorized adults can read catalogs but cannot configure rooms or tasks"
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
   await expect(
     page.locator(
-      "[data-edit-task],[data-edit-room],[data-import-template],[data-edit-template]",
+      "[data-edit-task],[data-edit-room],[data-import-template],[data-edit-template],[data-edit-room-type],[data-toggle-room-type]",
     ),
   ).toHaveCount(0);
   await expect(
