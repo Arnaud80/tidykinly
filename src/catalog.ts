@@ -1,58 +1,271 @@
-import { activeRooms, canConfigureTasks, availableTasks, configFor, configuredRooms, taskTotals, type State, type Task, type TaskConfig, type TaskInput, type Catalog, type TaskTemplate } from './domain.ts';
-import { messages, type Lang } from './i18n.ts';
-import { roomCopy } from './task-copy.ts';
-import { roomTypes } from './rooms.ts';
-import { escapeHtml as esc } from './html.ts';
-export const defaultTaskConfig = (): TaskConfig => ({minutes:15,difficulty:2,frequencyDays:7,factor:3});
-export function configFields(config: TaskConfig, prefix: string, lang: Lang, helpId='task-impact-help') {
- const t=roomCopy[lang];
- return `<div class="config-fields"><label>${t.duration}<input name="${prefix}-minutes" type="number" min="1" max="1440" step="1" value="${config.minutes}" required></label><label class="rating-control"><span>${t.difficulty}<span data-range-value aria-hidden="true">${config.difficulty}</span></span><input aria-label="${t.difficulty}" type="range" name="${prefix}-difficulty" min="1" max="5" step="1" value="${config.difficulty}">${ratingScale()}</label><label>${t.frequency}<small>${t.zero}</small><input name="${prefix}-frequencyDays" type="number" min="0" max="3650" step="1" value="${config.frequencyDays??0}" required></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="1" max="5" step="1" value="${config.factor}">${ratingScale()}</label></div>`;
+import {
+  activeRooms,
+  canConfigureTasks,
+  availableTasks,
+  configFor,
+  configuredRooms,
+  taskTotals,
+  type State,
+  type Task,
+  type TaskConfig,
+  type TaskInput,
+  type Catalog,
+  type TaskTemplate,
+} from "./domain.ts";
+import { messages, type Lang } from "./i18n.ts";
+import { roomCopy } from "./task-copy.ts";
+import { roomTypes } from "./rooms.ts";
+import { escapeHtml as esc } from "./html.ts";
+export const defaultTaskConfig = (): TaskConfig => ({
+  minutes: 15,
+  difficulty: 2,
+  frequencyDays: 7,
+  factor: 3,
+});
+export function configFields(
+  config: TaskConfig,
+  prefix: string,
+  lang: Lang,
+  helpId = "task-impact-help",
+) {
+  const t = roomCopy[lang];
+  return `<div class="config-fields"><label>${t.duration}<input name="${prefix}-minutes" type="number" min="1" max="1440" step="1" value="${config.minutes}" required></label><label class="rating-control"><span>${t.difficulty}<span data-range-value aria-hidden="true">${config.difficulty}</span></span><input aria-label="${t.difficulty}" type="range" name="${prefix}-difficulty" min="1" max="5" step="1" value="${config.difficulty}">${ratingScale()}</label><label>${t.frequency}<small>${t.zero}</small><input name="${prefix}-frequencyDays" type="number" min="0" max="3650" step="1" value="${config.frequencyDays ?? 0}" required></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="1" max="5" step="1" value="${config.factor}">${ratingScale()}</label></div>`;
 }
-function ratingScale(){return '<span class="rating-scale" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span>';}
-function summary(c: TaskConfig, lang: Lang){const t=roomCopy[lang];return `${c.minutes} min · ${c.minutes*c.difficulty} pts · ${c.frequencyDays?messages[lang].everyDays.replace('{days}',String(c.frequencyDays)):t.oneOff}`;}
-function help(lang: Lang){return `<p class="muted impact-help" id="task-impact-help">${roomCopy[lang].scale} · ${messages[lang].cleanlinessImpactHelp}</p>`;}
-function footer(lang: Lang, text:string=messages[lang].save){return `<p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${messages[lang].cancel}</button><button class="primary" type="submit">${text}</button></div>`;}
-export function taskCatalog(state: State, lang: Lang, catalog: Catalog | null): string {
- const t=messages[lang],c=roomCopy[lang], editable=canConfigureTasks(state);
- return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable?`<button data-edit-task="">＋ ${c.private}</button>`:''}</div>${!editable?`<p class="muted">${c.permission}</p>`:''}<div class="catalog-list">${availableTasks(state,lang).map(task=>{const total=taskTotals(state,task);return `<article class="catalog-task"><div><h3>${esc(task.name[lang])}</h3><p>${configuredRooms(state,task).map(r=>esc(r.name[lang])).join(' · ')||c.noRooms}</p>${task.needsReview?`<small>${c.needsReview}</small>`:''}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable?`<div class="catalog-actions"><button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${t.editTask}</button><button data-archive-task="${esc(task.id)}">${c.archive}</button></div>`:''}</article>`;}).join('')||`<p>${t.emptyCatalog}</p>`}</div></section>
- <section class="card settings-card"><div class="catalog-heading"><h2>${c.catalog}</h2><button data-refresh-catalog>${c.refresh}</button></div><p>${c.copy}</p>${catalog?`<div class="template-grid">${catalog.templates.filter(x=>x.published).map(model=>{const added=state.tasks.some(task=>!task.archived&&task.originTemplateId===model.id);return `<article class="template-card"><h3>${esc(model.name[lang])}</h3><p>${Object.keys(model.presets).map(type=>esc(roomTypes.find(x=>x.type===type)?.name[lang])).join(' · ')||c.noRooms}</p>${editable?`<button data-import-template="${esc(model.id)}" ${added?'disabled':''}>${added?c.added:c.import}</button>`:''}</article>`;}).join('')||`<p>${c.empty}</p>`}</div>`:`<p role="alert">${c.loadError}</p>`}</section>${catalog?.isAdmin?`<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map(model=>`<article class="catalog-task"><div><h3>${esc(model.name[lang]||model.name.fr||model.name.en||c.draft)}</h3><small>${model.published?c.published:c.draft}${model.isDefault?' · '+c.isDefault:''}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join('')}</section>`:''}`;
+function ratingScale() {
+  return '<span class="rating-scale" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span>';
 }
-export function taskEditor(state: State, lang: Lang, id: string, model?: TaskTemplate): string {
- const t=messages[lang],c=roomCopy[lang],task=state.tasks.find(x=>x.id===id);
- const configs=Object.fromEntries(activeRooms(state).flatMap(r=>{const cfg=task?configFor(task,r.id):model?.presets[r.type||'custom'];return cfg?[[r.id,cfg]]:[];}));
- const base=Object.values(configs)[0]||defaultTaskConfig();
- return `<h2>${model?c.import:id?t.editTask:c.private}</h2><form id="task-editor-form"><label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang]??model?.name[lang]??'')}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base,'bulk',lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend>${activeRooms(state).map(r=>`<div class="compact-room"><label class="check"><input type="checkbox" name="taskRooms" value="${esc(r.id)}" ${configs[r.id]?'checked':''}>${esc(r.name[lang])}</label><div data-room-config="${esc(r.id)}">${configs[r.id]?roomConfig(configs[r.id],r.id,lang):''}</div></div>`).join('')}</fieldset><output id="catalog-points" class="preview-points"></output>${footer(lang,model?c.confirm:t.save)}</form>`;
+function summary(c: TaskConfig, lang: Lang) {
+  const t = roomCopy[lang];
+  return `${c.minutes} min · ${c.minutes * c.difficulty} pts · ${c.frequencyDays ? messages[lang].everyDays.replace("{days}", String(c.frequencyDays)) : t.oneOff}`;
 }
-function roomConfig(c: TaskConfig,id: string,lang: Lang){return `<details><summary><span data-config-summary>${summary(c,lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c,`room-${id}`,lang)}</details>`;}
-export function readConfig(form: HTMLFormElement,prefix: string): TaskConfig {
- const data=new FormData(form), frequency=Number(data.get(`${prefix}-frequencyDays`));
- return {minutes:Number(data.get(`${prefix}-minutes`)),difficulty:Number(data.get(`${prefix}-difficulty`)),factor:Number(data.get(`${prefix}-factor`)),frequencyDays:frequency===0?null:frequency};
+function help(lang: Lang) {
+  return `<p class="muted impact-help" id="task-impact-help">${roomCopy[lang].scale} · ${messages[lang].cleanlinessImpactHelp}</p>`;
 }
-export function readTaskInput(form: HTMLFormElement,id: string,language: Lang): TaskInput {
- const data=new FormData(form),roomIds=data.getAll('taskRooms').map(String),configs=Object.fromEntries(roomIds.map(rid=>[rid,readConfig(form,`room-${rid}`)]));
- return {...(id?{id}:{}),language,name:String(data.get('taskName')??''),roomIds,configs,...(Object.values(configs)[0]||readConfig(form,'bulk'))};
+function footer(lang: Lang, text: string = messages[lang].save) {
+  return `<p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${messages[lang].cancel}</button><button class="primary" type="submit">${text}</button></div>`;
 }
-export function bindConfigForm(form: HTMLFormElement,lang: Lang,types=false) {
- const cache:Record<string,TaskConfig>={};
- const selection=types?'templateTypes':'taskRooms', container=types?'data-type-config':'data-room-config',prefix=types?'type-':'room-';
- const remember=()=>form.querySelectorAll<HTMLElement>(`[${container}]`).forEach(box=>{if(box.querySelector('input'))cache[box.getAttribute(container)!]=readConfig(form,prefix+box.getAttribute(container));});
- const update=()=>{
-  form.querySelectorAll<HTMLInputElement>('input[type=range]').forEach(slider=>{slider.closest('label')!.querySelector('[data-range-value]')!.textContent=slider.value;});
-  let mins=0,points=0;
-  form.querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`).forEach(input=>{const box=form.querySelector(`[${container}="${CSS.escape(input.value)}"]`)!;if(!box.querySelector('input'))return;const cfg=readConfig(form,prefix+input.value);mins+=cfg.minutes;points+=cfg.minutes*cfg.difficulty;box.querySelector('[data-config-summary]')!.textContent=summary(cfg,lang);});
-  const output=form.querySelector('output');if(output)output.textContent=`${mins} min · ${points} ${messages[lang].points}`;
- };
- form.addEventListener('input',update);
- form.addEventListener('invalid',event=>{const input=event.target as HTMLElement;const detail=input.closest('details');if(detail)detail.open=true;},true);
- form.querySelectorAll<HTMLInputElement>(`[name=${selection}]`).forEach(input=>input.addEventListener('change',()=>{
-  remember();const box=form.querySelector(`[${container}="${CSS.escape(input.value)}"]`)!;
-  box.innerHTML=input.checked?roomConfigWithPrefix(cache[input.value]||readConfig(form,'bulk'),input.value,lang,prefix):'';update();
- }));
- form.querySelector('[data-apply-group]')?.addEventListener('click',()=>{
-  if(![...form.querySelectorAll<HTMLInputElement>('[name^=bulk-]')].every(input=>input.reportValidity()))return;
-  const cfg=readConfig(form,'bulk');form.querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`).forEach(input=>{cache[input.value]={...cfg};form.querySelector(`[${container}="${CSS.escape(input.value)}"]`)!.innerHTML=roomConfigWithPrefix(cfg,input.value,lang,prefix);});update();
- });update();
+export function taskCatalog(
+  state: State,
+  lang: Lang,
+  catalog: Catalog | null,
+): string {
+  const t = messages[lang],
+    c = roomCopy[lang],
+    editable = canConfigureTasks(state);
+  return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? `<button data-edit-task="">＋ ${c.private}</button>` : ""}</div>${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
+    availableTasks(state, lang)
+      .map((task) => {
+        const total = taskTotals(state, task);
+        return `<article class="catalog-task"><div><h3>${esc(task.name[lang])}</h3><p>${
+          configuredRooms(state, task)
+            .map((r) => esc(r.name[lang]))
+            .join(" · ") || c.noRooms
+        }</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable ? `<div class="catalog-actions"><button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${t.editTask}</button><button data-archive-task="${esc(task.id)}">${c.archive}</button></div>` : ""}</article>`;
+      })
+      .join("") || `<p>${t.emptyCatalog}</p>`
+  }</div></section>
+ <section class="card settings-card"><div class="catalog-heading"><h2>${c.catalog}</h2><button data-refresh-catalog>${c.refresh}</button></div><p>${c.copy}</p>${
+   catalog
+     ? `<div class="template-grid">${
+         catalog.templates
+           .filter((x) => x.published)
+           .map((model) => {
+             const added = state.tasks.some(
+               (task) => !task.archived && task.originTemplateId === model.id,
+             );
+             return `<article class="template-card"><h3>${esc(model.name[lang])}</h3><p>${
+               Object.keys(model.presets)
+                 .map((type) =>
+                   esc(roomTypes.find((x) => x.type === type)?.name[lang]),
+                 )
+                 .join(" · ") || c.noRooms
+             }</p>${editable ? `<button data-import-template="${esc(model.id)}" ${added ? "disabled" : ""}>${added ? c.added : c.import}</button>` : ""}</article>`;
+           })
+           .join("") || `<p>${c.empty}</p>`
+       }</div>`
+     : `<p role="alert">${c.loadError}</p>`
+ }</section>${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}`;
 }
-function roomConfigWithPrefix(c:TaskConfig,id:string,lang:Lang,prefix:string){return `<details><summary><span data-config-summary>${summary(c,lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c,prefix+id,lang)}</details>`;}
-export function templateEditor(lang: Lang,model?:TaskTemplate){const c=roomCopy[lang],base=Object.values(model?.presets||{})[0]||defaultTaskConfig();return `<h2>${model?c.edit:c.newTemplate}</h2><form id="template-editor-form"><label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr||'')}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en||'')}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base,'bulk',lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend>${roomTypes.map(r=>`<div class="compact-room"><label class="check"><input type="checkbox" name="templateTypes" value="${r.type}" ${model?.presets[r.type]?'checked':''}>${esc(r.name[lang])}</label><div data-type-config="${r.type}">${model?.presets[r.type]?roomConfigWithPrefix(model.presets[r.type],r.type,lang,'type-'):''}</div></div>`).join('')}</fieldset><label class="check"><input type="checkbox" name="published" ${model?.published?'checked':''}>${c.published}</label><label class="check"><input type="checkbox" name="isDefault" ${model?.isDefault?'checked':''}>${c.isDefault}</label>${footer(lang)}</form>`;}
-export function roomSuggestions(state:State,catalog:Catalog|null,roomId:string,lang:Lang){const c=roomCopy[lang],r=state.rooms.find(x=>x.id===roomId)!;const suggestions=availableTasks(state,lang).filter(task=>!configFor(task,roomId)&&task.suggestedPresets?.[r.type||'custom']);return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map(task=>`<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join('')||`<p>${c.noSuggestions}</p>`}${footer(lang,c.confirm)}</form>`;}
+export function taskEditor(
+  state: State,
+  lang: Lang,
+  id: string,
+  model?: TaskTemplate,
+): string {
+  const t = messages[lang],
+    c = roomCopy[lang],
+    task = state.tasks.find((x) => x.id === id);
+  const configs = Object.fromEntries(
+    activeRooms(state).flatMap((r) => {
+      const cfg = task
+        ? configFor(task, r.id)
+        : model?.presets[r.type || "custom"];
+      return cfg ? [[r.id, cfg]] : [];
+    }),
+  );
+  const base = Object.values(configs)[0] || defaultTaskConfig();
+  return `<h2>${model ? c.import : id ? t.editTask : c.private}</h2><form id="task-editor-form"><label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang] ?? model?.name[lang] ?? "")}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend>${activeRooms(
+    state,
+  )
+    .map(
+      (r) =>
+        `<div class="compact-room"><label class="check"><input type="checkbox" name="taskRooms" value="${esc(r.id)}" ${configs[r.id] ? "checked" : ""}>${esc(r.name[lang])}</label><div data-room-config="${esc(r.id)}">${configs[r.id] ? roomConfig(configs[r.id], r.id, lang) : ""}</div></div>`,
+    )
+    .join(
+      "",
+    )}</fieldset><output id="catalog-points" class="preview-points"></output>${footer(lang, model ? c.confirm : t.save)}</form>`;
+}
+function roomConfig(c: TaskConfig, id: string, lang: Lang) {
+  return `<details><summary><span data-config-summary>${summary(c, lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c, `room-${id}`, lang)}</details>`;
+}
+export function readConfig(form: HTMLFormElement, prefix: string): TaskConfig {
+  const data = new FormData(form),
+    frequency = Number(data.get(`${prefix}-frequencyDays`));
+  return {
+    minutes: Number(data.get(`${prefix}-minutes`)),
+    difficulty: Number(data.get(`${prefix}-difficulty`)),
+    factor: Number(data.get(`${prefix}-factor`)),
+    frequencyDays: frequency === 0 ? null : frequency,
+  };
+}
+export function readTaskInput(
+  form: HTMLFormElement,
+  id: string,
+  language: Lang,
+): TaskInput {
+  const data = new FormData(form),
+    roomIds = data.getAll("taskRooms").map(String),
+    configs = Object.fromEntries(
+      roomIds.map((rid) => [rid, readConfig(form, `room-${rid}`)]),
+    );
+  return {
+    ...(id ? { id } : {}),
+    language,
+    name: String(data.get("taskName") ?? ""),
+    roomIds,
+    configs,
+    ...(Object.values(configs)[0] || readConfig(form, "bulk")),
+  };
+}
+export function bindConfigForm(
+  form: HTMLFormElement,
+  lang: Lang,
+  types = false,
+) {
+  const cache: Record<string, TaskConfig> = {};
+  const selection = types ? "templateTypes" : "taskRooms",
+    container = types ? "data-type-config" : "data-room-config",
+    prefix = types ? "type-" : "room-";
+  const remember = () =>
+    form.querySelectorAll<HTMLElement>(`[${container}]`).forEach((box) => {
+      if (box.querySelector("input"))
+        cache[box.getAttribute(container)!] = readConfig(
+          form,
+          prefix + box.getAttribute(container),
+        );
+    });
+  const update = () => {
+    form
+      .querySelectorAll<HTMLInputElement>("input[type=range]")
+      .forEach((slider) => {
+        slider
+          .closest("label")!
+          .querySelector("[data-range-value]")!.textContent = slider.value;
+      });
+    let mins = 0,
+      points = 0;
+    form
+      .querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`)
+      .forEach((input) => {
+        const box = form.querySelector(
+          `[${container}="${CSS.escape(input.value)}"]`,
+        )!;
+        if (!box.querySelector("input")) return;
+        const cfg = readConfig(form, prefix + input.value);
+        mins += cfg.minutes;
+        points += cfg.minutes * cfg.difficulty;
+        box.querySelector("[data-config-summary]")!.textContent = summary(
+          cfg,
+          lang,
+        );
+      });
+    const output = form.querySelector("output");
+    if (output)
+      output.textContent = `${mins} min · ${points} ${messages[lang].points}`;
+  };
+  form.addEventListener("input", update);
+  form.addEventListener(
+    "invalid",
+    (event) => {
+      const input = event.target as HTMLElement;
+      const detail = input.closest("details");
+      if (detail) detail.open = true;
+    },
+    true,
+  );
+  form
+    .querySelectorAll<HTMLInputElement>(`[name=${selection}]`)
+    .forEach((input) =>
+      input.addEventListener("change", () => {
+        remember();
+        const box = form.querySelector(
+          `[${container}="${CSS.escape(input.value)}"]`,
+        )!;
+        box.innerHTML = input.checked
+          ? roomConfigWithPrefix(
+              cache[input.value] || readConfig(form, "bulk"),
+              input.value,
+              lang,
+              prefix,
+            )
+          : "";
+        update();
+      }),
+    );
+  form.querySelector("[data-apply-group]")?.addEventListener("click", () => {
+    if (
+      ![...form.querySelectorAll<HTMLInputElement>("[name^=bulk-]")].every(
+        (input) => input.reportValidity(),
+      )
+    )
+      return;
+    const cfg = readConfig(form, "bulk");
+    form
+      .querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`)
+      .forEach((input) => {
+        cache[input.value] = { ...cfg };
+        form.querySelector(
+          `[${container}="${CSS.escape(input.value)}"]`,
+        )!.innerHTML = roomConfigWithPrefix(cfg, input.value, lang, prefix);
+      });
+    update();
+  });
+  update();
+}
+function roomConfigWithPrefix(
+  c: TaskConfig,
+  id: string,
+  lang: Lang,
+  prefix: string,
+) {
+  return `<details><summary><span data-config-summary>${summary(c, lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c, prefix + id, lang)}</details>`;
+}
+export function templateEditor(lang: Lang, model?: TaskTemplate) {
+  const c = roomCopy[lang],
+    base = Object.values(model?.presets || {})[0] || defaultTaskConfig();
+  return `<h2>${model ? c.edit : c.newTemplate}</h2><form id="template-editor-form"><label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr || "")}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en || "")}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend>${roomTypes.map((r) => `<div class="compact-room"><label class="check"><input type="checkbox" name="templateTypes" value="${r.type}" ${model?.presets[r.type] ? "checked" : ""}>${esc(r.name[lang])}</label><div data-type-config="${r.type}">${model?.presets[r.type] ? roomConfigWithPrefix(model.presets[r.type], r.type, lang, "type-") : ""}</div></div>`).join("")}</fieldset><label class="check"><input type="checkbox" name="published" ${model?.published ? "checked" : ""}>${c.published}</label><label class="check"><input type="checkbox" name="isDefault" ${model?.isDefault ? "checked" : ""}>${c.isDefault}</label>${footer(lang)}</form>`;
+}
+export function roomSuggestions(
+  state: State,
+  catalog: Catalog | null,
+  roomId: string,
+  lang: Lang,
+) {
+  const c = roomCopy[lang],
+    r = state.rooms.find((x) => x.id === roomId)!;
+  const suggestions = availableTasks(state, lang).filter(
+    (task) =>
+      !configFor(task, roomId) && task.suggestedPresets?.[r.type || "custom"],
+  );
+  return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map((task) => `<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join("") || `<p>${c.noSuggestions}</p>`}${footer(lang, c.confirm)}</form>`;
+}

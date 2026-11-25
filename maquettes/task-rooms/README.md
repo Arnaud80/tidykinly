@@ -1,6 +1,7 @@
 # Tasks and rooms design proposal
 
-One interactive FR/EN prototype, pending approval before application UI integration.
+Archived interactive FR/EN design reference, approved for implementation on November 25, 2026.
+The live application now provides these flows; this isolated page retains fictional data.
 Open `/maquettes/task-rooms/` on the Vite development server. Add `?lang=en` to
 start in English. Test at 390 and 1280 pixels. All data is fictional and in memory;
 reload to reset. The administrator screen is a design preview, not an authorization
