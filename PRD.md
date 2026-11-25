@@ -1,4 +1,4 @@
-# Tidykinly — PRD v0.20
+# Tidykinly — PRD v0.21
 
 **Statut** — Validé le 21 novembre 2026 ; maquette illustrée Maison vivante validée ; jardin et choix de trois thèmes ajoutés à la V1. Ce document évolue au fil des itérations.
 
@@ -41,9 +41,10 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - **Corrections explicitement demandées en recette le 22 novembre 2026.** Les formulaires d’inscription et de connexion sont séparés. L’action « Créer mon compte » ouvre exclusivement l’inscription : titre et bouton de création de compte, adresse e-mail, mot de passe et information de confidentialité. Aucune notion de connexion, action « Se connecter », formulaire partagé ou onglet de connexion ne figure dans ce parcours. Le parcours de connexion possède son propre formulaire et son propre point d’entrée depuis l’accueil public.
 - Le parcours d’inscription explique la confirmation e-mail puis le choix créer/rejoindre un foyer. Il n’effectue aucune adhésion automatique. Les textes et erreurs sont spécifiques au parcours et disponibles en FR/EN. Une éventuelle invitation est conservée pendant la création et la confirmation du compte, puis son acceptation reste explicite.
 - Les détails proposés pour cette séparation, notamment le traitement des fournisseurs OAuth et l’accès depuis une invitation pour un compte existant, figurent dans les décisions ouvertes. Les corrections demandées directement sur la fenêtre existante sont autorisées : titre « Créer un compte », suppression de l’action de connexion, confirmation du mot de passe et logos des fournisseurs. L’inscription et la connexion proposent le même libellé « Ou se connecter avec », conformément à la dernière demande de recette. Une invitation offre un choix préalable entre les deux parcours. Aucun nouveau cycle de trois maquettes n’est requis.
-- Après inscription et confirmation de son adresse e-mail, une personne choisit de créer un foyer ou de rejoindre un foyer par code ou invitation e-mail. Un compte appartient à un seul foyer en V1.
-- Le créateur devient responsable. Dans les paramètres, lui seul peut envoyer une invitation e-mail, générer ou renouveler le code partagé et révoquer les invitations. Les nouveaux arrivants sont adultes sans habilitation déléguée ; l’accès aux comptes enfants existants reste un parcours distinct.
-- Les invitations e-mail sont utilisables une seule fois, par le compte dont l’adresse confirmée correspond au destinataire. Le code partagé peut accueillir plusieurs membres. Les deux expirent après sept jours ; renouveler le code invalide le précédent. La saisie et l’acceptation sont explicites, sans adhésion automatique au clic du lien.
+- Une inscription depuis un nouveau lien d’invitation valide confirme automatiquement l’adresse destinataire si elle est conservée. Une adresse modifiée suit la confirmation habituelle. Un compte existant doit se connecter ; aucun lien ne change son mot de passe ni son statut de confirmation. Les anciens liens gardent la confirmation habituelle car leurs secrets pouvaient être obtenus via l’ancienne API responsable.
+- Après inscription et confirmation de son adresse e-mail, une personne choisit de créer un foyer ou de rejoindre un foyer par invitation e-mail. Un compte appartient à un seul foyer en V1.
+- Le créateur devient responsable. Dans les paramètres, lui seul peut envoyer une invitation e-mail et révoquer les invitations. Les nouveaux arrivants sont adultes sans habilitation déléguée ; l’accès aux comptes enfants existants reste un parcours distinct.
+- Les invitations e-mail sont utilisables une seule fois, par le compte dont l’adresse confirmée correspond au destinataire. Elles expirent après sept jours. Les codes partagés sont supprimés, y compris pour les anciens codes encore valides. La saisie et l’acceptation sont explicites, sans adhésion automatique au clic du lien.
 - Les secrets d’invitation ne figurent pas dans l’état partagé du foyer et sont conservés sous forme de condensats côté base. Les tentatives d’adhésion et les créations d’invitations sont limitées côté serveur. La préproduction capture les e-mails localement ; l’envoi externe nécessite une configuration serveur de messagerie.
 
 ### Foyer et habilitations
@@ -85,7 +86,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Le tableau de bord reprend la direction graphique validée « Maison vivante » : une maison illustrée en coupe, en volume, avec des pièces meublées et une ambiance chaleureuse. Référence validée : [maquette illustrée Maison vivante](maquettes/01-maison-vivante-v2.png). Des signes de saleté ou des effluves illustrés peuvent apparaître quand les tâches s’accumulent. Des scintillements peuvent signaler une maison propre. Les états restent explicités par des libellés, sur ordinateur comme sur mobile.
 - Le jardin est représenté comme un espace du foyer lorsqu’il est configuré, avec ses tâches de jardinage et son état d’entretien. Il suit les mêmes règles d’initialisation, d’échéances et de calcul que les autres espaces et participe au score du foyer lorsqu’il est renseigné. Son illustration évolue avec son état d’entretien. Un foyer sans jardin n’affiche pas de jardin à renseigner.
 - Le responsable du foyer choisit la représentation visuelle commune à son foyer parmi trois thèmes disponibles en V1. Il peut modifier ce choix dans les paramètres du foyer. Le thème change la présentation et conserve les espaces configurés, tâches, échéances, points, trophées et historiques. Le choix est réservé au responsable, avec contrôle côté serveur.
-- Les trois thèmes proposés sont : **Maison chaleureuse**, correspondant à la maquette validée (bois, toiture en tuiles, végétation et matières douces) ; **Maison moderne** (volumes géométriques, toit plat, grandes ouvertures, bois et enduit clair) ; **Maison contemporaine** (maison compacte, architecture simple, mobilier du quotidien et petit jardin lorsqu’il est configuré). Ils conservent la même qualité d’illustration et la même lisibilité. La sobriété/modestie est une consigne de création du visuel, sans figurer dans le nom public du thème. Leurs détails graphiques restent à décliner.
+- Les trois thèmes proposés sont : **Maison chaleureuse**, correspondant à la maquette validée (bois, toiture en tuiles, végétation et matières douces) ; **Maison moderne** (volumes géométriques, toit plat, grandes ouvertures, bois et enduit clair) ; **Maison contemporaine** (maison compacte, architecture simple, mobilier du quotidien et petit jardin lorsqu’il est configuré). Ils conservent la même qualité d’illustration et la même lisibilité. La sobriété/modestie est une consigne de création du visuel, sans figurer dans le nom public du thème. Les illustrations aux intérieurs distincts sont approuvées le 24 novembre 2026 et intégrées en préproduction 0.10.0.
 - Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à la fréquence. À impact configuré égal, une semaine de retard pèse davantage sur une tâche hebdomadaire que sur une tâche trimestrielle. La formule et les seuils figurent dans les précisions V1 validées.
 - Le classement est consultable à la semaine, au mois et à l'année. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer. Le classement consultable reflète les corrections ultérieures.
 
@@ -106,7 +107,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ## Scénarios d'acceptation
 
-- Depuis « Créer mon compte », en français comme en anglais et sur mobile comme sur ordinateur, une personne voit uniquement le formulaire d’inscription, sans titre, bouton, onglet ni texte de connexion. Le mot de passe utilise l’autocomplétion de nouveau mot de passe. L’envoi appelle uniquement la création de compte et annonce la confirmation e-mail.
+- Depuis « Créer mon compte », en français comme en anglais et sur mobile comme sur ordinateur, une personne voit uniquement le formulaire d’inscription, sans titre, bouton, onglet ni texte de connexion. Le mot de passe utilise l’autocomplétion de nouveau mot de passe. L’envoi crée le compte et annonce la confirmation e-mail dans le parcours ordinaire ; depuis une nouvelle invitation valide, l’adresse conservée est déjà confirmée et l’action explicite d’inscription/adhésion mène directement au foyer.
 - Depuis l’entrée de connexion de l’accueil, une personne voit uniquement le formulaire de connexion, avec autocomplétion de mot de passe existant. L’envoi appelle uniquement la connexion ; aucun compte n’est créé implicitement par ce formulaire e-mail/mot de passe.
 - Une invitation reste disponible après inscription et confirmation e-mail ; rejoindre le foyer exige une acceptation explicite. Les erreurs et les changements de langue ne basculent pas d’un formulaire à l’autre et ne copient pas le mot de passe entre les parcours. Le clavier permet d’ouvrir et fermer chaque formulaire et le focus revient à son déclencheur.
 - Un parent déclare une tâche pour un enfant dont le compte est encore inaccessible. La tâche est immédiatement validée, les points reviennent à l'enfant et l'historique identifie le parent.
@@ -120,9 +121,9 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Le responsable ouvre les paramètres, modifie une tâche et retrouve ses réglages après rechargement. La prochaine déclaration utilise la nouvelle durée et difficulté ; une réalisation antérieure garde ses points. La création d’une tâche ponctuelle n’ajoute pas de pénalité de propreté. Un membre sans habilitation ne peut modifier le catalogue, y compris par appel direct au serveur.
 
-- Après inscription, confirmation et connexion, une personne crée son foyer et en devient responsable, ou rejoint le foyer associé à un code valide. Une erreur de code n’affiche aucune donnée du foyer.
-- Le responsable envoie une invitation e-mail ; seul le destinataire confirmé peut l’accepter. Un lien expiré, révoqué ou déjà utilisé est refusé. Un membre ordinaire ne peut ni envoyer une invitation ni renouveler le code, y compris par appel direct.
-- Deux personnes rejoignent avec le même code partagé et apparaissent dans le foyer après rechargement. Le renouvellement invalide l’ancien code et un compte déjà membre ne peut rejoindre un second foyer.
+- Après inscription, confirmation et connexion, une personne crée son foyer et en devient responsable, ou rejoint le foyer associé à une invitation e-mail valide. Un lien invalide n’affiche aucune donnée du foyer.
+- Le responsable envoie une invitation e-mail ; seul le destinataire confirmé peut l’accepter. Un lien expiré, révoqué ou déjà utilisé est refusé. Un membre ordinaire ne peut ni envoyer une invitation ni obtenir son secret, y compris par appel direct. Les codes partagés ne sont plus générés ni acceptés.
+- Deux personnes invitées par e-mail utilisent chacune leur lien personnel et apparaissent dans le foyer après rechargement. Un lien accepté ne peut plus être utilisé ; un compte déjà membre ne peut rejoindre un second foyer.
 
 - Une personne non connectée, y compris après déconnexion ou avec un ancien état local, ne voit aucune donnée de foyer ni action de déclaration. Un lien direct vers un écran privé ne les expose pas.
 - Après connexion à un compte de test, le tableau de bord et l’historique affichent les données de la base de préproduction et conservent les modifications après rechargement. Une erreur serveur ne fait apparaître aucun foyer de remplacement.
@@ -301,7 +302,18 @@ Le mode démonstration est retiré de l’application : hors connexion, un écra
 
 L’accueil public « Maison ensemble » choisi par le porteur est intégré en FR/EN avec accès à l’inscription et aux invitations, sans données de foyer. Le téléphone de l’entreprise est renseigné. La maison personnalisée est raccordée à l’API Google Gemini 3.1 Flash Lite Image, avec un panneau réservé au responsable, aperçu et application explicite, retour aux thèmes, stockage privé et liens temporaires. Les quotas de 30 jours et les réservations de budget mensuel de 5 USD sont contrôlés côté serveur. La migration est appliquée à la préproduction locale sans réinitialisation ; aucune clé Google n’est disponible et les appels facturés restent désactivés. Les tests métier/SQL et fournisseur simulé passent ; les parcours de stockage et d’application sont vérifiés contre la stack Supabase locale. L’activation hébergée reste à effectuer avec les identifiants serveur et migrations correspondantes. Les modalités d’effacement des images et de traitement des objets orphelins restent à définir avant exploitation publique complète.
 
+### Invitations et illustrations — demande du 24 novembre 2026
+
+- Supprimer les codes partagés des paramètres, de l’adhésion et des points d’entrée serveur ; conserver la liste des destinataires invités et leurs statuts/révocations.
+- Depuis un lien d’invitation valide, préremplir l’adresse du destinataire à la création du compte. L’adresse confirmée doit toujours correspondre côté serveur ; l’adhésion reste explicite après confirmation.
+- Renommer « La maison de votre foyer » en « Choisissez le thème d’illustration de votre foyer », afficher l’illustration de chaque thème et placer « Une maison à votre image » immédiatement après.
+- Générer les illustrations moderne et contemporaine dans la direction de la maison chaleureuse approuvée. **Correction confirmée :** chaque thème doit aussi présenter un mobilier, des matériaux et un aménagement intérieur distincts, cohérents avec son architecture ; changer uniquement la façade ou la palette ne suffit pas. Les utiliser ensuite aussi sur le tableau de bord, en préservant la priorité de l’image personnalisée appliquée.
+- Prototype FR/EN : `maquettes/settings-invitations/index.html`. Les deux illustrations révisées sont approuvées et intégrées en préproduction locale 0.10.0. Ce prototype utilise uniquement des données fictives, sans envoi ni écriture métier.
+
 ## Décisions ouvertes
+
+- **Livraison 0.10.0 — 24 novembre 2026.** Le prototype révisé est approuvé pour intégration. La livraison reste limitée à la préproduction locale et à la PR vers develop, en attente d’accord distinct pour la production.
+
 
 - **Apple ID — report confirmé le 24 novembre 2026.** Aucun bouton Apple tant que l’adhésion Apple Developer Program et la reprise de cette intégration ne sont pas confirmées. Aucune souscription ni activation n’est autorisée dans cette tranche.
 
@@ -316,7 +328,7 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 - **Finalisation légale.** Identité, statut, adresse, e-mail, directeur de publication, SIREN/RNE, absence de capital et mention de TVA confirmés par le porteur et intégrés. Restent le téléphone de l’hébergeur, les bases légales, durées de conservation, modalités effectives d’exercice des droits, crédits/droits de contenus et engagements de service. Confirmer les prestataires réellement activés et les transferts éventuels avant publication.
 
 
-- Décliner le jardin et les deux nouveaux thèmes dans la direction graphique validée ; affiner leurs détails visuels.
+- Les thèmes moderne et contemporain sont illustrés et approuvés le 24 novembre 2026. Les variations dynamiques de saleté restent à réaliser.
 - Les maquettes sont des supports visuels statiques avec données fictives, sans connexion aux services. Elles comparent les accueils ordinateur et mobile ; les formulaires détaillés et autres écrans restent à décliner à partir de la maquette validée.
 
 ### Finalisation Auth Production — 22 novembre 2026
@@ -483,6 +495,50 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   vides, sans ombre effective signalée. Le test lit désormais les boutons et leurs
   styles dans une même évaluation DOM et réessaie les états transitoires ; une
   ombre persistante ou l’absence de contrôles continue de faire échouer le test.
+
+### Journal — 24 novembre 2026, invitations et illustrations
+
+Exigences ci-dessus confirmées par le porteur. Un prototype unique présente les paramètres réordonnés, les trois illustrations et un aperçu d’inscription préremplie. Les visuels moderne/contemporain sont des propositions en attente d’approbation. Aucun changement de service hébergé ni promotion autorisé. La récupération GitHub de `develop` échoue faute d’authentification terminal ; aucune branche ni PR créée à ce stade.
+
+### Journal — 24 novembre 2026, différenciation des intérieurs
+
+Le porteur juge les deux propositions trop semblables à la maison chaleureuse. Nouvelle itération du même prototype : intérieur moderne épuré (canapé d’angle, cuisine avec îlot, lit suspendu, douche vitrée) et intérieur contemporain compact du quotidien (chambre/bureau et salon inversés, lit à rangements, cuisine en L, buanderie). La maison chaleureuse reste inchangée. Versions initiales conservées en archives ; fichiers `house-modern-v2.png` et `house-contemporary-v2.png` proposés à validation, sans intégration applicative ni déploiement. Les positions des boutons de pièces du tableau de bord devront correspondre aux nouvelles pièces à l’intégration ; ne pas supposer une disposition identique entre thèmes.
+
+### Journal — 24 novembre 2026, intégration 0.10.0
+
+Le porteur approuve les illustrations révisées et leur intégration, puis demande la confirmation automatique de l’adresse invitée conservée à l’inscription. Les illustrations approuvées sont partagées par les paramètres et le tableau de bord, avec positions de pièces adaptées au thème contemporain et priorité à l’image personnalisée appliquée. Les boutons et leurs libellés accessibles restent distincts de l’indicateur de sélection.
+
+La création des secrets d’invitation passe exclusivement par le serveur de messagerie après vérification du responsable ; aucun appel client ne peut obtenir le secret pour fabriquer une preuve d’adresse. La confirmation directe crée uniquement un nouveau compte, vérifie à nouveau le lien et l’adresse côté serveur et limite à cinq les tentatives par invitation. Un compte existant n’est jamais modifié. Les liens historiques conservent leur parcours de confirmation standard, l’acceptation explicite et leurs statuts. Les codes historiques sont révoqués sans supprimer l’historique ; seuls les destinataires e-mail figurent dans la liste. Aucun service hébergé modifié.
+
+Scénarios : lien reçu → e-mail prérempli → inscription avec adresse inchangée → compte confirmé sans second e-mail → choix et acceptation explicite du foyer ; variante adresse modifiée → e-mail de confirmation normal ; compte existant → refus de recréation sans changement de mot de passe ; lien expiré/révoqué → confirmation directe refusée ; essais directs des anciens codes et appels client de création de secret → refus. Vérifier chaque thème sur accueil/paramètres, ses pièces, les droits membre/responsable, FR/EN et mobile/ordinateur.
+
+L’authentification GitHub CLI existante a permis de récupérer develop sans changer la configuration Git. Branche `codex/invitations-illustrated-themes` issue du develop GitHub courant. La modification locale préexistante de `supabase/config.toml` (fournisseurs OAuth) reste exclue de cette livraison.
+
+Validation locale 0.10.0 : tests techniques et build réussis ; suite navigateur complète exécutée (80 parcours réussis, deux assertions de version obsolètes corrigées), puis 14 parcours ciblés réussis incluant les pages publiques, la version, les invitations, les thèmes et les styles partagés. Les contrôles réels Auth/isolation et les advisors SQL locaux passent ; audit npm sans vulnérabilité, aucune mise à jour des dépendances existantes disponible. Ajout de métriques serveur bornées d’issue/durée sans données personnelles. Captures FR/EN ordinateur/mobile inspectées ; serveur de recette maintenu sur le port 5173. Aucun consentement OAuth réel supplémentaire ni test du gestionnaire natif de mots de passe n’est réalisé dans cette tranche.
+
+### Recette — 24 novembre 2026, texte des invitations
+
+Le porteur demande de retirer des e-mails d’invitation FR/EN le paragraphe expliquant la confirmation de l’adresse, la connexion d’un compte existant, l’acceptation du foyer et la consigne d’ignorer un message inattendu. Le modèle partagé HTML/texte et l’aperçu sont alignés ; seules la validité de sept jours et l’utilisation unique restent dans ce bloc. Le comportement serveur et les indications contextuelles de l’inscription sont conservés.
+
+La CI Quality de la PR #15 a validé le commit d’intégration 584c438, avec les 82 parcours navigateur. La retouche ultérieure du texte d’invitation est vérifiée par les tests des modèles et du serveur e-mail, le build et les rendus FR/EN à 390/1280 pixels. Elle est ajoutée à la même PR, sans action hébergée.
+
+### Recette — 24 novembre 2026, popup d’invitation
+
+Le porteur demande de supprimer « Utilisez l’adresse e-mail invitée » et le lien de confidentialité de la fenêtre de choix d’accès depuis une invitation. Retrait en FR/EN ; le titre et les deux actions inscription/connexion restent. La confidentialité demeure accessible dans les formulaires de compte et dans le pied de page ; le préremplissage et les vérifications serveur sont inchangés.
+
+Le porteur demande ensuite le retrait du rappel d’adresse invitée dans la création de compte elle-même. Retrait FR/EN limité au formulaire d’inscription ; les champs préremplis et la validation de l’adresse restent en place.
+
+### Recette — 24 novembre 2026, adhésion directe depuis une invitation
+
+Le porteur juge inutile l’écran générique de création/adhésion après inscription invitée. Le prénom est demandé dans le formulaire de compte d’une invitation valide. L’action est explicite : « Créer mon compte et rejoindre le foyer » ou « Se connecter et rejoindre le foyer ». Après authentification e-mail réussie avec l’adresse destinataire, l’acceptation est effectuée immédiatement sous les contrôles serveur habituels, sans second choix ni lien à recopier. Le clic sur l’e-mail seul ne rejoint toujours rien.
+
+Pour une session déjà ouverte, un retour OAuth, une confirmation e-mail classique ou une acceptation échouée, une confirmation courte demande uniquement le prénom et l’action rejoindre ; aucun formulaire de création de foyer ni champ de lien n’est affiché. Une personne peut ignorer l’invitation conservée pour revenir au parcours ordinaire. Une adresse modifiée reste soumise à confirmation et ne peut accepter une invitation destinée à une autre adresse.
+
+Les actions combinées ont des libellés plus longs : les boutons d’action des fenêtres partagent désormais le retour à la ligne, sans débordement horizontal en FR/EN sur mobile.
+
+Validation du parcours direct : build et tests techniques réussis ; 56 tests ciblés Auth/invitation/OAuth/champs de mot de passe réussis, puis 16 contrôles de parcours, pages publiques et styles réussis après adaptation des libellés longs. Les cas nouveau compte, compte existant et session déjà ouverte sont vérifiés en FR/EN sur ordinateur/mobile, avec captures inspectées et absence de défilement horizontal dans les fenêtres.
+
+La première CI du parcours direct valide 85 tests sur 86 ; un scénario multi-comptes dépasse les 30 secondes lors de la fermeture du contexte Chromium. Trois répétitions locales du scénario passent. Les captures des fenêtres sont limitées à leur élément pour réduire le travail du navigateur ; le budget des deux scénarios Auth multi-comptes est aligné sur les 90 secondes déjà utilisées pour le parcours complet d’invitation, sans changer les assertions ni leurs délais. Le nettoyage Auth est exécuté avant la fermeture du contexte et garanti même si celle-ci tarde.
 
 ### Refonte tâches et pièces — exigences confirmées le 25 novembre 2026
 

@@ -639,6 +639,12 @@ dialog h2 {
   gap: 12px;
   margin-top: 20px;
 }
+.dialog-actions > button {
+  white-space: normal;
+  max-width: 100%;
+  min-width: 0;
+}
+
 label {
   display: block;
   font-size: 0.875rem;
@@ -1205,6 +1211,17 @@ body:has(dialog) {
 .password-control input { flex: 1; min-width: 0; margin-top: 0; }
 .password-toggle { display: grid; place-items: center; flex: none; width: 44px; min-height: 44px; padding: 8px; border-color: transparent; background: transparent; color: var(--color-ink); }
 .password-toggle:hover { background: #edf0df; }
+/* Illustrated built-in themes share the same assets in settings and dashboard. */
+.theme-choice { padding: 8px; text-align: left; }
+.theme-choice img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 10px; }
+.theme-choice > span { display: block; font-size: 1rem; color: var(--color-ink); padding: 10px; }
+.theme-choice.selected > span::after { content: ' ✓'; float: right; }
+.theme-choice.selected { outline: 2px solid var(--color-focus); }
+@media (max-width: 600px) {
+  .theme-choice img { width: 42%; }
+  .theme-choice > span { flex: 1; }
+}
+
 
 /* Shared native 1–5 ratings: pointer/touch and keyboard interaction. */
 .rating-control{min-width:0;display:block}.rating-control>span:first-child{display:flex;justify-content:space-between;gap:8px}.rating-control [data-range-value]{font-weight:750;color:#1d572f}.rating-control input[type=range]{display:block;width:100%;min-height:44px;margin:0;padding:0;border:0;background:transparent;accent-color:#1d572f;cursor:pointer}.rating-scale{display:flex;justify-content:space-between;font-size:12px;color:#52654f;padding:0 5px}.rating-control input[type=range]:focus-visible{outline:3px solid #1d572f;outline-offset:3px;border-radius:12px}

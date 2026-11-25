@@ -175,6 +175,22 @@ appear as an available action. Keep the existing flexible provider row, flat
 buttons and shared green focus. The unused Apple brand asset is historical;
 Apple touch icons and system-font names are unrelated and remain supported.
 
+## Approved illustrated themes — November 24, 2026
+
+`maquettes/settings-invitations/` contains the single proposed FR/EN settings prototype and generated modern/contemporary illustrations, approved by the owner. Use illustrated theme cards with textual names, pressed selection, flat controls and shared green focus. The implementation applies the same assets to dashboard and settings; preserve custom-image precedence. The custom-home panel immediately follows built-in theme choices. Invitation changes also affect onboarding, landing/legal copy and server enforcement; email recipient lists remain. Historical mockups remain archives.
+
+Illustration revision: the owner requires distinct interior layouts, furniture silhouettes and materials for each theme, beyond exterior/palette differences. The approved archived prototype uses `house-modern-v2.png` (minimalist furnishings) and `house-contemporary-v2.png` (compact practical home). Original files are archived proposals. Keep room-action positions consistent with each illustrated layout when integrating the dashboard. Warm-home art remains unchanged.
+
+Version 0.10.0 uses illustrated theme cards with stable localized accessible names and `aria-pressed`. The visual checkmark is separate from the accessible name. Contemporary room controls follow its swapped layout. Signup prefills a valid invitation recipient without detaching existing password nodes; new server-issued links confirm the unchanged address at creation, while edited addresses and legacy links retain ordinary confirmation. Invitation emails retain expiry and single-use notices in FR/EN; account details remain in signup. No other Auth template layout is changed.
+
+Invitation account-choice dialog: after owner feedback, show only the title and signup/sign-in actions. Omit the recipient reminder and privacy link from this chooser in both languages. Account forms retain the existing contextual privacy link and its accessible new-tab behavior.
+
+The invited-email reminder is also omitted from signup itself after additional owner feedback. The sign-in and household-joining contexts retain their existing guidance.
+
+Pending-invitation onboarding omits household creation and the repeated invitation link. Email signup/sign-in asks for a first name and uses an explicit combined authenticate-and-join action. Session/OAuth/confirmation returns use the concise first-name acceptance form, with a local dismiss action and retryable errors. Keep ordinary onboarding available when no invitation is pending.
+
+Shared dialog action buttons wrap longer localized labels within the dialog content width. Combined authentication/join labels must not introduce horizontal scrolling at narrow breakpoints. The shared flat-button and green-focus treatment is preserved.
+
 ## Proposed tasks and rooms prototype — November 25, 2026
 
 `maquettes/task-rooms/` is the single interactive design proposal, pending owner

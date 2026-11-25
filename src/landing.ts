@@ -10,7 +10,7 @@ const copy = {
     descriptions: ['Voyez les espaces et les tâches à entretenir.', 'Choisissez une tâche, puis déclarez votre contribution.', 'Retrouvez les points et les efforts de chacun.'],
     children: 'Les enfants aussi.', childrenBody: 'Un parent peut déclarer les tâches d’un enfant, même sans téléphone.',
     journey: 'Votre foyer commence ici.', steps: ['Créez votre compte', 'Créez ou rejoignez un foyer', 'Invitez votre famille'],
-    stepDescriptions: ['Une adresse e-mail, puis sa confirmation.', 'Un espace privé pour votre quotidien partagé.', 'Par invitation e-mail ou avec le code du foyer.'],
+    stepDescriptions: ['Une adresse e-mail, puis sa confirmation.', 'Un espace privé pour votre quotidien partagé.', 'Par invitation e-mail.'],
     closing: 'Faites une place à tous les petits gestes.',
   },
   en: {
@@ -23,7 +23,7 @@ const copy = {
     descriptions: ['See which spaces and tasks need care.', 'Choose a task and log your contribution.', 'See everyone’s points and contributions.'],
     children: 'Children too.', childrenBody: 'Parents can log a child’s tasks, even without a phone.',
     journey: 'Your household starts here.', steps: ['Create your account', 'Create or join a household', 'Invite your family'],
-    stepDescriptions: ['An email address, followed by confirmation.', 'A private space for your shared everyday life.', 'By email invitation or with the household code.'],
+    stepDescriptions: ['An email address, followed by confirmation.', 'A private space for your shared everyday life.', 'By email invitation.'],
     closing: 'Make room for every small contribution.',
   },
 };

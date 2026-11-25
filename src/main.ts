@@ -22,7 +22,7 @@ import {
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
 import { houseImageSettings, houseImageCopy } from "./house-images.ts";
 import { messages, type Lang } from "./i18n.ts";
-import { environment, loadHousehold, mutate, supabase, invitationAction, sendInvitation, type Invitation, houseImageRequest, houseImageAction, type HouseImageStatus } from "./api.ts";
+import { environment, loadHousehold, mutate, supabase, invitationAction, invitationRecipient, sendInvitation, type Invitation, houseImageRequest, houseImageAction, type HouseImageStatus } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
 let authenticated = false;
@@ -49,11 +49,19 @@ async function refreshHouseImage() {
   try { houseImage = await houseImageRequest(); }
   catch { houseImage = null; }
 }
-let sharedCode = "";
+let invitedEmail = "";
+let invitationName = "";
+let invitationCanConfirm = false;
+let invitationLookup: Promise<void> | null = null;
+async function resolveInvitation() {
+  if (!pendingInvite) return;
+  invitationLookup ??= invitationRecipient(pendingInvite).then(recipient => { invitedEmail = recipient.email; invitationCanConfirm = recipient.canConfirm; }).catch(() => { invitationLookup = null; });
+  await invitationLookup;
+}
 let invitationError = "";
 const inviteFragment = new URLSearchParams(location.hash.slice(1)).get("invite");
 if (inviteFragment && /^[a-f0-9]{32}$/i.test(inviteFragment)) {
-  localStorage.setItem("tidykinly.invitation", inviteFragment);
+  localStorage.setItem("tidykinly.invitation", inviteFragment.toLowerCase());
   window.history.replaceState(null, "", location.pathname + location.search);
 }
 let pendingInvite = localStorage.getItem("tidykinly.invitation") || "";
@@ -142,10 +150,11 @@ function tasks() {
     })
     .join("");
 }
+const themeImage = (theme: Theme) => theme === "warm" ? "/house.png" : `/houses/${theme}.png`;
 function home() {
   const score = houseScore(state),
     known = activeRooms(state).filter((r) => roomScore(state, r.id) !== null).length;
-  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${activeRooms(state).length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || "/house.png")}" alt=""></div><div class="room-grid">${activeRooms(state).map((r) => `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${r.icon} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`).join("")}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${activeRooms(state).length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme} ${!houseImage?.activeUrl ? "builtin-house" : ""}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || themeImage(state.theme))}" alt=""></div><div class="room-grid">${activeRooms(state).map((r) => `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${r.icon} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`).join("")}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
 }
 function history() {
   return `<h1>${t("history")}</h1><div class="history-list">${
@@ -163,17 +172,18 @@ function history() {
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
-  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="generate-code">${t("generateCode")}</button><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${sharedCode ? `<p>${t("codeHelp")}</p><label>${t("sharedCode")}<input id="shared-code" readonly value="${esc(sharedCode)}"></label><button id="copy-code">${t("copyCode")}</button>` : ""}${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map(i => `<li><strong>${esc(i.email || t("sharedCode"))}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
+  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map(i => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
 }
 async function refreshInvitations() {
   try { invitations = await invitationAction<Invitation[]>("list"); invitationError = ""; }
   catch { invitationError = t("invitationLoadError"); }
 }
 function setupBody() {
-  return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("joinCode")}<input name="token" value="${esc(pendingInvite)}" maxlength="300" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary">${t("joinHousehold")}</button></form></section></div>`;
+  if (pendingInvite) return `<h2>${t("joinHousehold")}</h2><form id="join-form"><label for="invitation-name">${t("yourName")}<input id="invitation-name" name="name" value="${esc(invitationName)}" maxlength="60" autocomplete="given-name" required></label><p id="join-error" role="alert">${esc(invitationError)}</p><div class="dialog-actions"><button type="button" id="discard-invitation">${t("discardInvitation")}</button><button class="primary" type="submit">${t("joinHousehold")}</button></div></form>`;
+  return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><span aria-hidden="true">⌂</span>${t(theme)}</button>`).join("")}</div><small>${t("visualPending")}</small></section><section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" aria-label="${t(theme)}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><img src="${themeImage(theme)}" alt=""><span>${t(theme)}</span></button>`).join("")}</div></section>${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
 }
 function accountPrivacyLink() {
   const label = lang === "fr" ? "Confidentialité et données personnelles" : "Privacy and personal data";
@@ -209,10 +219,10 @@ function dialog() {
     const selected=completion?.roomIds|| (selectedRoom?[selectedRoom]:[]);
     body=`<h2>${editingCompletionId?roomCopy[lang].correct:t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map(x=>`<option value="${esc(x.id)}" ${x.id===task.id?'selected':''}>${label(x.name)}</option>`).join('')}</select></label><label>${t("performer")}<select name="performer">${state.members.map(m=>`<option value="${m.id}" ${m.id===(declarationDetails.performerId||completion?.performerId||user().id)?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms.map(r=>{const cfg=configFor(task,r.id)!;return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id)?'checked':''}>${label(r.name)} <small>· ${cfg.minutes} min · ${cfg.minutes*cfg.difficulty} pts</small></label>`;}).join('')}</fieldset><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><div class="completion-totals" aria-live="polite"><span>${roomCopy[lang].totalDuration}: <strong id="duration-preview"></strong></span><output class="preview-points" id="point-preview"></output></div><p class="form-error" role="alert" id="form-error"></p><div id="duplicate-details"></div><label class="check" id="duplicate-confirm" hidden><input type="checkbox" name="duplicateConfirmed">${t("confirmDuplicate")}</label><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
   } else if (modal === "invitation-auth") {
-    body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><p>${t("invitationReceived")}</p><p>${accountPrivacyLink()}</p><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
+    body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "auth" || modal === "signup") {
     const signup = modal === "signup";
-    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t("signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label>${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(signup ? "signup" : "connect")}</button></div></form><p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
+    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t(pendingInvite && invitedEmail && invitationCanConfirm ? "invitedSignupHelp" : "signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${!signup && (pendingInvite || wantsInvitation) ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required value="${esc(pendingInvite ? invitedEmail : "")}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${pendingInvite && invitedEmail ? `<label for="auth-name">${t("yourName")}<input id="auth-name" name="memberName" maxlength="60" autocomplete="given-name" required></label>` : ""}${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(pendingInvite && invitedEmail ? signup ? "signupJoin" : "signinJoin" : signup ? "signup" : "connect")}</button></div></form><p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
     body = setupBody();
   } else if (modal.startsWith("room:")) {
@@ -254,7 +264,7 @@ function render() {
   const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
   const feedback = notice ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>` : "";
   if (!live || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t("onboarding")}</h1><p>${t("onboardingHelp")}</p><button class="primary" data-open="setup">${t("setup")} / ${t("joinHousehold")}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
     app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.11.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
@@ -287,6 +297,10 @@ async function applyHouseImage(action: string, payload: unknown) {
   finally { busy = false; render(); }
 }
 function bind() {
+  document.querySelector("#discard-invitation")?.addEventListener("click", () => {
+    pendingInvite = ""; invitedEmail = ""; invitationName = ""; invitationLookup = null; invitationCanConfirm = false; invitationError = "";
+    localStorage.removeItem("tidykinly.invitation"); render();
+  });
   document.querySelector<HTMLFormElement>("#house-image-form")?.addEventListener("submit", async event => {
     event.preventDefault();
     if (generatingHouse || busy) return;
@@ -344,7 +358,6 @@ function bind() {
     (b) =>
       (b.onclick = () => {
         page = b.dataset.page!;
-        sharedCode = "";
         if (page === "settings" && live) void Promise.all([refreshInvitations(), refreshHouseImage()]).then(render);
         modal = "";
         notice = "";
@@ -363,8 +376,9 @@ function bind() {
   });
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         wantsInvitation = b.hasAttribute("data-auth-invitation");
+        if (pendingInvite && ["signup", "auth"].includes(b.dataset.open!)) await resolveInvitation();
         modal = wantsInvitation ? "invitation-auth" : b.dataset.open!;
         if(modal==="declare"){selectedRoom="";editingCompletionId="";declarationDetails={};}
         duplicate = false;
@@ -387,21 +401,21 @@ function bind() {
     .forEach((b) => (b.onclick = close));
   document.querySelectorAll<HTMLButtonElement>("[data-room]").forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         modal = `room:${b.dataset.room}`;
         render();
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-period]").forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         period = b.dataset.period as typeof period;
         render();
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
     (b) =>
-      (b.onclick = () => {
+      (b.onclick = async () => {
         void applyHouseImage("builtin", { theme: b.dataset.theme });
       }),
   );
@@ -511,12 +525,32 @@ function bind() {
           document.querySelector<HTMLInputElement>('[name="confirmPassword"]')!.focus();
           return;
         }
-        const { data, error } =
-          intent === "signup"
-            ? await supabase!.auth.signUp({ ...credentials, options: { emailRedirectTo: window.location.origin, data: { language: lang } } })
-            : await supabase!.auth.signInWithPassword(credentials);
+        if (pendingInvite && invitedEmail && !String(f.get("memberName") || "").trim()) {
+          document.querySelector<HTMLElement>("#password-error")!.textContent = t("invalidMemberName");
+          document.querySelector<HTMLInputElement>("#auth-name")?.focus();
+          return;
+        }
+        let result;
+        if (intent === "signup" && pendingInvite && invitedEmail && invitationCanConfirm && credentials.email.trim().toLowerCase() === invitedEmail) {
+          const response = await fetch("/api/invitation-signup", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...credentials, token: pendingInvite, language: lang }),
+          });
+          if (!response.ok) throw new Error("invitation_signup_failed");
+          result = await supabase!.auth.signInWithPassword(credentials);
+        } else result = intent === "signup"
+          ? await supabase!.auth.signUp({ ...credentials, options: { emailRedirectTo: window.location.origin, data: { language: lang } } })
+          : await supabase!.auth.signInWithPassword(credentials);
+        const { data, error } = result;
         if (error) throw error;
-        if (data.session) await restore();
+        if (data.session) {
+          const name = String(f.get("memberName") || "").trim();
+          if (pendingInvite && invitedEmail && credentials.email.trim().toLowerCase() === invitedEmail && name) {
+            invitationName = name;
+            try { await acceptPendingInvitation(name); render(); }
+            catch { invitationError = t("joinError"); await restore(); }
+          } else await restore();
+        }
         else {
           notice = t("authSent");
           modal = "";
@@ -525,7 +559,7 @@ function bind() {
       } catch {
         // Leave the submitted fields attached after a retryable Auth failure.
         const error = document.querySelector<HTMLElement>("#password-error");
-        if (error) error.textContent = t(modal === "signup" ? "signupError" : "authError");
+        if (error) error.textContent = t(modal === "signup" && pendingInvite && invitedEmail ? "invitedSignupError" : modal === "signup" ? "signupError" : "authError");
       } finally {
         busy = false;
       }
@@ -565,7 +599,6 @@ function bind() {
     await supabase!.auth.signOut();
     live = false;
     authenticated = false;
-    sharedCode = "";
     invitations = [];
     houseImage = null;
     state = emptyState();
@@ -604,16 +637,16 @@ function bind() {
     if (busy) return;
     busy = true;
     const form = e.target as HTMLFormElement;
-    const button = form.querySelector<HTMLButtonElement>("button")!;
+    const button = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
     button.disabled = true;
     const f = new FormData(form);
-    let token = String(f.get("token")).trim();
+    let token = pendingInvite || String(f.get("token") || "").trim();
     try {
-      if (token.includes("://")) token = new URLSearchParams(new URL(token).hash.slice(1)).get("invite") || "";
+      if (!pendingInvite) token = new URLSearchParams(new URL(token).hash.slice(1)).get("invite") || "";
       const joined = await invitationAction<State>("join", { token, memberName: f.get("name") });
       live = true;
       persist(joined);
-      pendingInvite = "";
+      pendingInvite = ""; invitedEmail = ""; invitationName = ""; invitationLookup = null; invitationCanConfirm = false;
       localStorage.removeItem("tidykinly.invitation");
       modal = "";
       page = "home";
@@ -626,7 +659,7 @@ function bind() {
   const invitationOperation = async (operation: () => Promise<void>) => {
     if (busy) return;
     busy = true;
-    document.querySelectorAll<HTMLButtonElement>("#invite-form button,#generate-code,[data-revoke-invitation]").forEach(b => b.disabled = true);
+    document.querySelectorAll<HTMLButtonElement>("#invite-form button,[data-revoke-invitation]").forEach(b => b.disabled = true);
     try { await operation(); await refreshInvitations(); }
     catch (error) { notice = error instanceof Error && error.message === "mail_unavailable" ? t("mailUnavailable") : t("mailFailed"); }
     finally { busy = false; render(); }
@@ -636,19 +669,9 @@ function bind() {
     const email = String(new FormData(e.target as HTMLFormElement).get("email"));
     void invitationOperation(async () => { await sendInvitation(email, lang); notice = t("invitationSent"); });
   });
-  document.querySelector("#generate-code")?.addEventListener("click", () => void invitationOperation(async () => {
-    const result = await invitationAction<{token: string}>("code");
-    sharedCode = result.token.match(/.{1,4}/g)!.join("-");
-    notice = t("saved");
-  }));
-  document.querySelector("#copy-code")?.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(sharedCode); notice = t("codeCopied"); render(); }
-    catch { document.querySelector<HTMLInputElement>("#shared-code")?.select(); }
-  });
   document.querySelector("#refresh-invitations")?.addEventListener("click", () => void refreshInvitations().then(render));
   document.querySelectorAll<HTMLButtonElement>("[data-revoke-invitation]").forEach(b => b.onclick = () => void invitationOperation(async () => {
     await invitationAction("revoke", { id: b.dataset.revokeInvitation });
-    sharedCode = "";
     notice = t("saved");
   }));
   document
@@ -662,12 +685,21 @@ function bind() {
       void action("member", { name, role });
     });
 }
+async function acceptPendingInvitation(name: string) {
+  const joined = await invitationAction<State>("join", { token: pendingInvite, memberName: name });
+  persist(joined); live = true; authenticated = true;
+  pendingInvite = ""; invitedEmail = ""; invitationName = ""; invitationCanConfirm = false; invitationLookup = null;
+  localStorage.removeItem("tidykinly.invitation");
+  invitationError = ""; modal = ""; page = "home";
+  await refreshHouseImage();
+}
 async function restore() {
   if (!supabase) return;
   const {
     data: { session },
   } = await supabase.auth.getSession();
   if (!session) {
+    await resolveInvitation();
     live = false; authenticated = false; state = emptyState();
     if (pendingInvite && !isLegalPage(location.hash.slice(1))) modal = ["auth", "signup"].includes(modal) ? modal : "invitation-auth";
     else if (modal !== "auth" && modal !== "signup") modal = "";
@@ -693,12 +725,21 @@ async function restore() {
 supabase?.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") {
     authenticated = false; live = false; householdFailed = false;
-    state = emptyState(); invitations = []; houseImage = null; sharedCode = ""; modal = ""; notice = "";
+    state = emptyState(); invitations = []; houseImage = null; modal = ""; notice = "";
     render();
   }
 });
 if (environment === "preprod" && new URLSearchParams(location.search).has("auth-trace")) enableSignupTrace();
-window.addEventListener("hashchange", () => { modal = ""; page = "home"; render(); });
+window.addEventListener("hashchange", () => {
+  const token = new URLSearchParams(location.hash.slice(1)).get("invite");
+  if (token && /^[a-f0-9]{32}$/i.test(token)) {
+    modal = "";
+    pendingInvite = token.toLowerCase(); invitedEmail = ""; invitationCanConfirm = false; invitationLookup = null;
+    localStorage.setItem("tidykinly.invitation", pendingInvite);
+    window.history.replaceState(null, "", location.pathname + location.search);
+    void restore();
+  } else { modal = ""; page = "home"; render(); }
+});
 const callbackUrl = new URL(location.href);
 const failedOAuthFlow = consumeOAuthReturn(callbackUrl, sessionStorage);
 if (failedOAuthFlow) {

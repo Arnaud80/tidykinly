@@ -26,7 +26,7 @@ export async function mutate(action: string, payload: unknown): Promise<State> {
 }
 
 export type Invitation = {
-  id: string; kind: "code" | "email"; email: string | null;
+  id: string; kind: "email"; email: string;
   expiresAt: string; revoked: boolean; accepted: boolean;
 };
 export async function invitationAction<T>(action: string, payload: unknown = {}): Promise<T> {
@@ -74,4 +74,11 @@ export async function taskCatalogAction(action = 'list', payload: unknown = {}):
   const { data, error } = await supabase.rpc('task_catalog', { action, payload });
   if (error) throw error;
   return data;
+}
+
+export async function invitationRecipient(token: string): Promise<{email: string; canConfirm: boolean}> {
+  if (!supabase) return {email: "", canConfirm: false};
+  const { data, error } = await supabase.rpc("household_invitation_recipient", { token });
+  if (error) throw error;
+  return { email: typeof data?.email === "string" ? data.email : "", canConfirm: data?.canConfirm === true };
 }
