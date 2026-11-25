@@ -54,9 +54,9 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Tâches et récurrence
 
-- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et facteur de propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent le catalogue. Les modifications conservent les points déjà enregistrés et les historiques.
+- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent le catalogue. Les modifications conservent les points déjà enregistrés et les historiques.
 
-- Une tâche comporte un nom, des pièces associées, une difficulté, une durée de référence et un facteur de propreté. Elle est ponctuelle ou récurrente.
+- Une tâche comporte un nom, des pièces associées, une difficulté, une durée de référence et un impact sur la propreté. Elle est ponctuelle ou récurrente.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
 - Les tâches sont en libre-service. Tout membre connecté du foyer peut déclarer une réalisation pour soi ou pour un autre membre, y compris un enfant dont le compte est encore inaccessible.
 
@@ -86,7 +86,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Le jardin est représenté comme un espace du foyer lorsqu’il est configuré, avec ses tâches de jardinage et son état d’entretien. Il suit les mêmes règles d’initialisation, d’échéances et de calcul que les autres espaces et participe au score du foyer lorsqu’il est renseigné. Son illustration évolue avec son état d’entretien. Un foyer sans jardin n’affiche pas de jardin à renseigner.
 - Le responsable du foyer choisit la représentation visuelle commune à son foyer parmi trois thèmes disponibles en V1. Il peut modifier ce choix dans les paramètres du foyer. Le thème change la présentation et conserve les espaces configurés, tâches, échéances, points, trophées et historiques. Le choix est réservé au responsable, avec contrôle côté serveur.
 - Les trois thèmes proposés sont : **Maison chaleureuse**, correspondant à la maquette validée (bois, toiture en tuiles, végétation et matières douces) ; **Maison moderne** (volumes géométriques, toit plat, grandes ouvertures, bois et enduit clair) ; **Maison contemporaine** (maison compacte, architecture simple, mobilier du quotidien et petit jardin lorsqu’il est configuré). Ils conservent la même qualité d’illustration et la même lisibilité. La sobriété/modestie est une consigne de création du visuel, sans figurer dans le nom public du thème. Leurs détails graphiques restent à décliner.
-- Le facteur de propreté de chaque tâche module son impact. Cet impact augmente avec le retard relatif à la fréquence. À facteur égal, une semaine de retard pèse davantage sur une tâche hebdomadaire que sur une tâche trimestrielle. La formule et les seuils figurent dans les précisions V1 validées.
+- Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à la fréquence. À impact configuré égal, une semaine de retard pèse davantage sur une tâche hebdomadaire que sur une tâche trimestrielle. La formule et les seuils figurent dans les précisions V1 validées.
 - Le classement est consultable à la semaine, au mois et à l'année. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer. Le classement consultable reflète les corrections ultérieures.
 
 ### Rappels et bilan
@@ -150,7 +150,7 @@ Mesurer la part des foyers créés qui comptent au moins deux membres distincts 
 
 À la création, une pièce est **À renseigner**. Le foyer indique qu’elle vient d’être entretenue ou renseigne une date de dernière réalisation pour ses tâches récurrentes. L’action « vient d’être entretenue » enregistre la date du jour comme dernière réalisation et calcule les prochaines échéances selon chaque fréquence, sans créditer de points ni de trophées. Une pièce reste **À renseigner** si une échéance récurrente manque ou si aucune tâche récurrente ne lui est associée.
 
-Pour chaque tâche récurrente de la pièce, le retard relatif correspond à la durée écoulée depuis l’échéance divisée par la fréquence. À l’échéance et avant, ce retard vaut zéro. La pénalité de la tâche est le retard relatif plafonné à 100 %, multiplié par son facteur de propreté. Ce facteur va de 1 à 5, avec une valeur par défaut de 3. Le score de la pièce est égal à 100 moins la moyenne pondérée des retards relatifs plafonnés, exprimée en points sur 100. Les tâches ponctuelles suivent les règles habituelles de points et de trophées. Le calcul de propreté repose sur les tâches récurrentes.
+Pour chaque tâche récurrente de la pièce, le retard relatif correspond à la durée écoulée depuis l’échéance divisée par la fréquence. À l’échéance et avant, ce retard vaut zéro. La pénalité de la tâche est le retard relatif plafonné à 100 %, multiplié par son impact sur la propreté. Ce poids va de 1 à 5, avec une valeur par défaut de 3. Le score de la pièce est égal à 100 moins la moyenne pondérée des retards relatifs plafonnés, exprimée en points sur 100. Les tâches ponctuelles suivent les règles habituelles de points et de trophées. Le calcul de propreté repose sur les tâches récurrentes.
 
 | État | Règle sur le score non arrondi |
 |---|---|
@@ -503,7 +503,7 @@ de sa nouvelle interface ; l’approbation du plan autorise sa préparation.
   Chambre, Cuisine, Salle de bain, Toilettes, Salon, Garage, Jardin, Cave, Cellier,
   Laverie et pièce personnalisée. Les quatre pièces initiales sont Chambre,
   Cuisine, Salle de bain et Toilettes (la correction remplace les listes précédentes).
-- Durée, difficulté, récurrence et facteur de propreté sont configurés par pièce.
+- Durée, difficulté, récurrence et impact sur la propreté sont configurés par pièce.
   Les types conseillés préremplissent les associations et réglages à confirmer ;
   application groupée puis ajustements individuels. Nouvelle pièce : suggestions
   des tâches compatibles déjà présentes, sans association silencieuse. Pièce
@@ -519,7 +519,7 @@ de sa nouvelle interface ; l’approbation du plan autorise sa préparation.
   Préserver les points/historiques existants et proposer une révision des réglages.
 - Archiver pièces et tâches retirées en conservant les références historiques.
   Une tâche sans pièce active reste configurable mais non déclarable. Les bornes
-  de durée/difficulté/fréquence/facteur s’appliquent par pièce, les totaux s’additionnent.
+  de durée/difficulté/fréquence/impact s’appliquent par pièce, les totaux s’additionnent.
   Toutes les pièces restent accessibles indépendamment des illustrations approuvées.
 
 Scénarios d’acceptation : importer puis personnaliser sans modifier le modèle ;
@@ -538,3 +538,13 @@ fictives en mémoire : maison, catalogue, tâches privées, réglages par pièce
 déclaration et administration. Aucun appel aux API métier ni changement de base.
 L’interface applicative et les migrations attendent l’approbation du prototype.
 Les règles ci-dessus sont confirmées ; la présentation visuelle reste proposée.
+
+### Journal — 25 novembre 2026, libellé de l’impact sur la propreté
+
+Le porteur approuve « Impact sur la propreté » / « Impact on cleanliness »,
+avec bornes 1 — Faible / Low et 5 — Fort / High. Une aide précise que plus
+l’impact est fort, plus le retard fait baisser l’indicateur de la pièce.
+Application au catalogue et à son éditeur ainsi qu’aux réglages du prototype
+(tâches privées, importées, édition groupée et modèles administrateur).
+Le poids mathématique, les points et les fréquences restent inchangés.
+Cette approbation de libellé ne vaut pas approbation globale du prototype.

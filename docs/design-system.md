@@ -185,3 +185,10 @@ Per-room settings and totals share the same presentation in both entry paths.
 Room cards expose every active room regardless of illustration layout. Prototype
 navigation includes an explicitly labelled administrator preview; it grants no
 application permissions. No authentication or email presentation changes.
+
+## Cleanliness impact wording — November 25, 2026
+
+Use “Impact sur la propreté” / “Impact on cleanliness”, with 1 — Faible / Low
+and 5 — Fort / High. Editors explain how overdue tasks affect the room indicator;
+connect that help to the input with `aria-describedby`. Apply to the current
+catalog and all prototype settings. Internal `factor` fields remain unchanged.
