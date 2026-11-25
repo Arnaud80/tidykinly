@@ -1,6 +1,17 @@
 export type { Lang } from "./i18n.ts";
 export const roomCopy = {
   fr: {
+    roomTypes: "Pièces proposées",
+    addRoomType: "Ajouter un type de pièce",
+    hideRoomType: "Masquer",
+    restoreRoomType: "Réactiver",
+    hiddenType: "Masquée",
+    icon: "Icône",
+    roomTypeHelp:
+      "Les changements concernent les prochains ajouts. Les pièces existantes et les quatre pièces initiales des nouveaux foyers sont conservées.",
+    roomTypeError:
+      "Renseignez deux noms uniques (80 caractères maximum) et une icône (16 caractères maximum).",
+    customRequired: "Toujours disponible",
     rooms: "Pièces",
     addRoom: "Ajouter une pièce",
     edit: "Modifier",
@@ -60,6 +71,17 @@ export const roomCopy = {
       "Configuration réservée au responsable et aux adultes habilités.",
   },
   en: {
+    roomTypes: "Suggested room types",
+    addRoomType: "Add a room type",
+    hideRoomType: "Hide",
+    restoreRoomType: "Restore",
+    hiddenType: "Hidden",
+    icon: "Icon",
+    roomTypeHelp:
+      "Changes apply to future additions. Existing rooms and the four initial rooms of new households are preserved.",
+    roomTypeError:
+      "Enter two unique names (up to 80 characters) and an icon (up to 16 characters).",
+    customRequired: "Always available",
     rooms: "Rooms",
     addRoom: "Add a room",
     edit: "Edit",

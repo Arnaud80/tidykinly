@@ -10,7 +10,7 @@ import {
   templateEditor,
   roomSuggestions,
 } from "./catalog.ts";
-import { roomSettings, roomEditor } from "./rooms.ts";
+import { roomSettings, roomEditor, roomTypeEditor } from "./rooms.ts";
 import { roomCopy } from "./task-copy.ts";
 import { taskCatalogAction } from "./api.ts";
 import {
@@ -67,6 +67,8 @@ document.addEventListener(
       "data-edit-room",
       "data-import-template",
       "data-edit-template",
+      "data-edit-room-type",
+      "data-toggle-room-type",
       "data-correct-completion",
     ]) {
       if (button.hasAttribute(attribute)) {
@@ -78,6 +80,7 @@ document.addEventListener(
   true,
 );
 let declarationDetails: { date?: string; performerId?: string } = {};
+let editingRoomType = "";
 let editingTemplateId = "",
   importingTemplateId = "",
   editingRoomId = "",
@@ -221,7 +224,7 @@ function tasks() {
               configFor(task, id)!.frequencyDays! * DAY <=
               Date.now()),
       );
-      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${state.rooms.find((r) => r.id === task.roomIds[0])?.icon}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due">${due.length ? t("due") : "✓"}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
+      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due">${due.length ? t("due") : "✓"}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
     })
     .join("");
 }
@@ -237,7 +240,7 @@ function home() {
   )
     .map(
       (r) =>
-        `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${r.icon} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`,
+        `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${esc(r.icon)} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`,
     )
     .join(
       "",
@@ -312,13 +315,19 @@ function dialog() {
       catalog?.templates.find((x) => x.id === importingTemplateId),
     );
   } else if (modal === "room-editor") {
-    body = roomEditor(state, lang, editingRoomId);
+    body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || []);
+  } else if (modal === "room-type-editor") {
+    body = roomTypeEditor(
+      lang,
+      catalog?.roomTypes?.find((type) => type.type === editingRoomType),
+    );
   } else if (modal === "room-suggestions") {
     body = roomSuggestions(state, catalog, editingRoomId, lang);
   } else if (modal === "template-editor") {
     body = templateEditor(
       lang,
       catalog?.templates.find((x) => x.id === editingTemplateId),
+      catalog?.roomTypes || [],
     );
   } else if (modal === "declare") {
     const choices = availableTasks(state, lang).filter(
@@ -358,7 +367,7 @@ function dialog() {
   } else if (modal.startsWith("room:")) {
     const id = modal.split(":")[1],
       r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${r.icon} ${label(r.name)}</h2>${status(roomScore(state, id))}<ul class="room-tasks">${availableTasks(
+    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${status(roomScore(state, id))}<ul class="room-tasks">${availableTasks(
       state,
       lang,
     )
@@ -624,6 +633,55 @@ function bind() {
       importingTemplateId = "";
     },
     roomCopy[lang].taskError,
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-room-type]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        if (!catalog?.isAdmin) return;
+        editingRoomType = button.dataset.editRoomType!;
+        modal = "room-type-editor";
+        render();
+      }),
+  );
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-toggle-room-type]")
+    .forEach(
+      (button) =>
+        (button.onclick = async () => {
+          if (busy || !catalog?.isAdmin) return;
+          const type = catalog.roomTypes?.find(
+            (type) => type.type === button.dataset.toggleRoomType,
+          );
+          if (!type) return;
+          busy = true;
+          button.disabled = true;
+          try {
+            catalog = await taskCatalogAction(
+              type.active ? "room-type-hide" : "room-type-restore",
+              { type: type.type },
+            );
+            notice = t("saved");
+            render();
+          } catch {
+            notice = roomCopy[lang].roomTypeError;
+            render();
+          } finally {
+            busy = false;
+          }
+        }),
+    );
+  wireForm(
+    "#room-type-editor-form",
+    async (form) => {
+      const f = new FormData(form);
+      catalog = await taskCatalogAction("room-type-save", {
+        ...(editingRoomType ? { type: editingRoomType } : {}),
+        name: { fr: String(f.get("fr")), en: String(f.get("en")) },
+        icon: String(f.get("icon")),
+      });
+      modal = "";
+    },
+    roomCopy[lang].roomTypeError,
   );
   const modelForm = document.querySelector<HTMLFormElement>(
     "#template-editor-form",

@@ -29,7 +29,17 @@ export type TaskTemplate = {
   isDefault: boolean;
   revision: number;
 };
-export type Catalog = { isAdmin: boolean; templates: TaskTemplate[] };
+export type RoomType = {
+  type: string;
+  name: Label;
+  icon: string;
+  active: boolean;
+};
+export type Catalog = {
+  isAdmin: boolean;
+  templates: TaskTemplate[];
+  roomTypes?: RoomType[];
+};
 export type Task = {
   configs?: Record<string, TaskConfig>;
   originTemplateId?: string;

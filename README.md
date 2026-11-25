@@ -172,6 +172,21 @@ For local testing only, `npm run preprod:seed` grants the verified fixture accou
 the local preproduction section to access **Settings → Administration**.
 The production administrator must be assigned separately after release approval.
 
+Administrators also manage **Suggested room types**: add/edit French and English
+names (unique per locale, up to 80 characters), an icon (up to 16 characters), and
+hide/restore entries. Shared stable type IDs connect room choices and task-template
+presets. Household rooms retain their saved names and icons. Hidden types disappear
+from new room choices; an existing room can retain and edit its hidden type.
+Existing template presets for hidden types remain editable, while new templates
+cannot add hidden types. The four initial rooms remain available to household
+creation, and the custom-room fallback cannot be hidden.
+
+`supabase/room-type-catalog.sql` and its matching incremental migration add the
+private, administrator-managed source of room definitions. Local startup applies
+it after `task-rooms.sql`, including upgrades of existing volumes. Both snapshots
+are idempotent; no hosted schema update is authorized before release approval.
+
+
 ## Task name translations
 
 Names missing in the current language are hidden from task suggestions, room actions, catalog entries and declaration choices. Renaming invalidates the other translations; editing numeric settings preserves them. Historical entries remain visible with a pending-translation label if necessary.
