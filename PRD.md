@@ -483,3 +483,58 @@ Les tests techniques et le build passent. Le parcours réel inscription → conf
   vides, sans ombre effective signalée. Le test lit désormais les boutons et leurs
   styles dans une même évaluation DOM et réessaie les états transitoires ; une
   ombre persistante ou l’absence de contrôles continue de faire échouer le test.
+
+### Refonte tâches et pièces — exigences confirmées le 25 novembre 2026
+
+Cette décision remplace les anciennes règles de durée saisie à la déclaration et
+les réglages globaux de tâche. Le prototype doit être approuvé avant intégration
+de sa nouvelle interface ; l’approbation du plan autorise sa préparation.
+
+- Un catalogue commun, administré par un rôle site distinct du responsable de
+  foyer, fournit des modèles FR/EN et une sélection pour les nouveaux foyers.
+  Publication uniquement avec les deux noms. Création, modification et archivage
+  réservés au site ; attribution initiale du rôle par configuration serveur.
+- Importer crée une copie indépendante et librement adaptable : nom, associations
+  et réglages. Aucun changement du catalogue ne se propage aux copies existantes.
+  Le responsable et les adultes habilités peuvent aussi créer des tâches privées,
+  sans possibilité de publier dans le catalogue. Un seul import actif par modèle.
+- Chaque pièce possède un identifiant et un type stable. De 1 à 10 pièces actives,
+  espaces extérieurs inclus ; répétitions et noms personnalisés autorisés. Types :
+  Chambre, Cuisine, Salle de bain, Toilettes, Salon, Garage, Jardin, Cave, Cellier,
+  Laverie et pièce personnalisée. Les quatre pièces initiales sont Chambre,
+  Cuisine, Salle de bain et Toilettes (la correction remplace les listes précédentes).
+- Durée, difficulté, récurrence et facteur de propreté sont configurés par pièce.
+  Les types conseillés préremplissent les associations et réglages à confirmer ;
+  application groupée puis ajustements individuels. Nouvelle pièce : suggestions
+  des tâches compatibles déjà présentes, sans association silencieuse. Pièce
+  personnalisée : choix manuel. Le foyer peut modifier librement les compatibilités.
+- Depuis une tâche : sélectionner les pièces configurées, avec Tout sélectionner.
+  Depuis une pièce : choisir l’une de ses tâches puis éventuellement d’autres pièces.
+  Durée = somme des durées ; points = somme durée × difficulté de chaque pièce.
+  Aucune saisie de durée ; calcul serveur, aperçu avant validation, une pièce minimum.
+  Personne, date/heure, validation, correction et contrôles de doublons sont conservés.
+- Les anciennes tâches deviennent privées ; leur durée est répartie en minutes
+  entières entre les pièces, avec minimum une minute chacune et reste réparti
+  dans un ordre stable. Si nécessaire, relever le total au nombre de pièces.
+  Préserver les points/historiques existants et proposer une révision des réglages.
+- Archiver pièces et tâches retirées en conservant les références historiques.
+  Une tâche sans pièce active reste configurable mais non déclarable. Les bornes
+  de durée/difficulté/fréquence/facteur s’appliquent par pièce, les totaux s’additionnent.
+  Toutes les pièces restent accessibles indépendamment des illustrations approuvées.
+
+Scénarios d’acceptation : importer puis personnaliser sans modifier le modèle ;
+modifier/archiver un modèle sans effet sur les foyers ; refuser toute publication
+par un responsable non administrateur ; déclarer une ou plusieurs pièces avec
+réglages différents ; tout sélectionner/désélectionner ; entrée depuis une pièce ;
+ajouter une deuxième chambre et confirmer les suggestions ; pièce personnalisée ;
+limite de dix y compris en concurrence ; migration et historique inchangé ;
+corrections/refus/annulations et échéances par pièce ; isolation des foyers ;
+parcours FR/EN ordinateur/mobile et clavier.
+
+### Journal — 25 novembre 2026, prototype tâches et pièces
+
+Préparation d’un prototype unique isolé dans `maquettes/task-rooms/`, avec données
+fictives en mémoire : maison, catalogue, tâches privées, réglages par pièce,
+déclaration et administration. Aucun appel aux API métier ni changement de base.
+L’interface applicative et les migrations attendent l’approbation du prototype.
+Les règles ci-dessus sont confirmées ; la présentation visuelle reste proposée.

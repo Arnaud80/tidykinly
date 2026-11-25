@@ -174,3 +174,14 @@ entry, in both languages and at every breakpoint. Apple is deferred and must not
 appear as an available action. Keep the existing flexible provider row, flat
 buttons and shared green focus. The unused Apple brand asset is historical;
 Apple touch icons and system-font names are unrelated and remain supported.
+
+## Proposed tasks and rooms prototype — November 25, 2026
+
+`maquettes/task-rooms/` is the single interactive design proposal, pending owner
+approval. It is isolated from the application and uses fictional in-memory data.
+Impact map: household onboarding/settings, shared catalog, household task editor,
+site administration, dashboard room access, declaration and completion history.
+Per-room settings and totals share the same presentation in both entry paths.
+Room cards expose every active room regardless of illustration layout. Prototype
+navigation includes an explicitly labelled administrator preview; it grants no
+application permissions. No authentication or email presentation changes.
