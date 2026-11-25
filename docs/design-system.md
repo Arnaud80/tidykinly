@@ -199,3 +199,8 @@ keyboard-accessible disclosures reveal per-room overrides. Keep impact help in
 the shared group and link override fields to it. Group application is explicit
 and warns that selected settings will be replaced. Template-type overrides use
 the same disclosure pattern. This revision remains pending visual approval.
+
+Difficulty and cleanliness impact use native integer range inputs (1–5, step 1)
+with visible ticks and a live numeric value. Keep native accessible labels/value,
+a 44 px control height and shared green focus/accent. Apply to current task editing
+and every prototype configuration variant; duration and recurrence stay numeric.

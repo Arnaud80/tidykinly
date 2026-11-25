@@ -559,3 +559,11 @@ action explicite et annonce le remplacement des réglages sélectionnés ; les
 ajustements individuels sont conservés à l’enregistrement. Même principe de
 repli pour les variantes de modèle par type de pièce côté administration.
 Cette présentation révisée attend la validation visuelle du porteur.
+
+### Journal — 25 novembre 2026, curseurs difficulté et impact
+
+À la demande du porteur, difficulté et impact sur la propreté utilisent des
+curseurs natifs, de 1 à 5 par pas de 1, avec graduation et valeur choisie visible.
+Application à l’éditeur actuel et à tous les réglages du prototype : groupés,
+par pièce et modèles administrateur. Interaction souris, tactile et clavier ;
+les durées et récurrences restent numériques. Aucune modification des calculs.
