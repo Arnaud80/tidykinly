@@ -272,3 +272,17 @@ compatible suggestions in the current locale. Save the room and use the ordinary
 success feedback; never show an empty selection dialog or send an empty assignment
 request. Use the same suggestion helper to decide whether to open and to render
 the dialog. Populated selections retain the approved title and Save action.
+
+## Unified task addition — November 26, 2026
+
+Settings uses one “Ajouter une tâche” / “Add a task” menu instead of the separate
+shared catalog section. `src/catalog.ts` renders published catalog choices and
+custom creation; `src/main.ts` retains import/edit recovery and permissions.
+Already imported choices are disabled and labelled. Empty/error states retain
+custom creation and a catalog retry when needed. Site administration is retained.
+
+The shared menu in `src/style.css` opens above/below to fit the viewport, scrolls
+long lists and wraps labels. Use flat buttons, green focus and 44 px targets.
+Arrow keys, Home/End, Escape, Tab and outside dismissal are supported; closing
+custom creation returns focus to the trigger. Both locales and breakpoints share
+the same implementation. Archived prototypes and email surfaces are unchanged.

@@ -55,7 +55,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Tâches et récurrence
 
-- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent le catalogue. Les modifications conservent les points déjà enregistrés et les historiques.
+- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
 
 - Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une difficulté, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
@@ -712,3 +712,20 @@ la sélection conserve le titre « Sélectionner les tâches à associer » et l
 bouton « Enregistrer ». Le calcul de disponibilité est partagé entre le choix
 d’ouverture et le rendu pour éviter une fenêtre vide, y compris en changeant
 la langue. Les tâches archivées ou non traduites ne déclenchent pas la fenêtre.
+
+### Journal — 26 novembre 2026, ajout de tâche unifié
+
+Dans les paramètres, « Ajouter une tâche » remplace « Créer une tâche privée ».
+Son menu présente les modèles publiés du catalogue, triés dans la langue courante,
+puis « Créer une tâche personnalisée ». La section « Catalogue commun » disparaît.
+Les modèles déjà importés sont signalés et désactivés. Choisir un modèle conserve
+l’ajout immédiat suivi de son édition ; le choix personnalisé ouvre la création
+privée. Les droits et l’administration des modèles restent inchangés.
+
+Scénarios de recette : ouvrir au clic ou avec les flèches, parcourir les options
+au clavier, fermer avec Échap ou hors du menu, retrouver le focus après fermeture
+de la création, importer et adapter un modèle, créer une tâche personnalisée,
+réessayer après erreur. Le catalogue vide conserve le choix personnalisé. Vérifier
+les menus défilants FR/EN sur mobile et ordinateur ; un rafraîchissement périodique
+ne doit pas fermer un menu ouvert. Les membres non habilités voient uniquement
+les tâches du foyer sans commande de configuration.

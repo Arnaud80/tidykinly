@@ -513,3 +513,14 @@ brand archives and the disabled local Apple configuration are retained; no hoste
 Auth settings or email templates are changed by removing the button.
 
 Pending invitations bypass the generic create-or-join onboarding screen. Already signed-in accounts, OAuth returns, ordinary email-confirmation returns and join retries get only a concise first-name/acceptance form; the link is not shown or requested again. Dismissing the locally pending invitation restores ordinary onboarding without revoking the sender’s record.
+
+
+## Household task addition
+
+Settings exposes one **Add a task** menu with published catalog models and
+**Create a custom task**. The former standalone shared catalog section is removed.
+An import still saves an independent copy before opening its editor; already
+imported models are disabled. Custom creation stays private. Non-configuring
+members can read household tasks; site administrators retain model management.
+The menu supports keyboard navigation, dismissal, localized empty/retry states
+and scrolling within narrow viewports. Periodic refresh waits while it is open.

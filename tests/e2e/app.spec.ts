@@ -113,6 +113,7 @@ for (const lang of ["fr", "en"] as const) {
         exact: true,
       })
       .click();
+    await page.locator("#add-task-button").click();
     await page.locator("[data-import-template=windows]").click();
     const d = page.getByRole("dialog");
     await expect(
@@ -139,6 +140,7 @@ for (const lang of ["fr", "en"] as const) {
     await expect(page.locator(".catalog-list")).not.toContainText(
       "Unsaved edit",
     );
+    await page.locator("#add-task-button").click();
     await page.locator('[data-edit-task=""]').click();
     await d
       .locator("[name=taskName]")
@@ -230,6 +232,7 @@ test("administrator publishes a template and defaults, household copies remain i
     await client.rpc("task_catalog", { action: "list", payload: {} })
   ).data.templates.find((x: any) => x.name.en === "Acceptance template");
   try {
+    await page.locator("#add-task-button").click();
     await page.locator(`[data-import-template="${model.id}"]`).click();
     await expect(
       d.getByRole("heading", { name: "Modifier la tâche", exact: true }),
@@ -262,11 +265,14 @@ test("unauthorized adults can read catalogs but cannot configure rooms or tasks"
   await page.getByRole("button", { name: "Paramètres", exact: true }).click();
   await expect(
     page.locator(
-      "[data-edit-task],[data-edit-room],[data-import-template],[data-edit-template],[data-edit-room-type],[data-toggle-room-type]",
+      "#add-task-button,[data-edit-task],[data-edit-room],[data-import-template],[data-edit-template],[data-edit-room-type],[data-toggle-room-type]",
     ),
   ).toHaveCount(0);
   await expect(
     page.getByRole("heading", { name: "Catalogue commun", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Tâches du foyer", exact: true }),
   ).toBeVisible();
 });
 test("concurrent room additions enforce a household-wide ten-room limit", async ({
@@ -338,6 +344,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
       json: { message: "Simulated import failure" },
     });
   });
+  await page.locator("#add-task-button").click();
   await page.locator("[data-import-template=windows]").click();
   await expect(page.locator(".notice")).toContainText(
     "Impossible d’enregistrer",
@@ -355,6 +362,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
       json: { message: "Simulated lost response" },
     });
   });
+  await page.locator("#add-task-button").click();
   await page.locator("[data-import-template=windows]").click();
   const dialog = page.getByRole("dialog");
   await expect(
@@ -373,3 +381,66 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   ).toHaveCount(1);
   await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
 });
+
+for (const lang of ["fr", "en"] as const)
+  test(`${lang}: unified task dropdown supports keyboard, dismissal and custom creation`, async ({
+    page,
+  }, info) => {
+    if (lang === "en") await page.locator("#language").click();
+    await page.locator("[data-page=settings]").click();
+    const trigger = page.getByRole("button", {
+      name: lang === "fr" ? "Ajouter une tâche" : "Add a task",
+      exact: true,
+    });
+    await expect(
+      page.getByRole("heading", {
+        name: lang === "fr" ? "Catalogue commun" : "Shared catalog",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    await trigger.focus();
+    await page.keyboard.press("ArrowDown");
+    const menu = page.getByRole("menu");
+    await expect(menu).toBeVisible();
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("End");
+    await expect(
+      menu.getByRole("menuitem", {
+        name:
+          lang === "fr"
+            ? "Créer une tâche personnalisée"
+            : "Create a custom task",
+        exact: true,
+      }),
+    ).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    const bounds = (await menu.boundingBox())!,
+      viewport = page.viewportSize()!;
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+    expect(bounds.y).toBeGreaterThanOrEqual(0);
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(viewport.height);
+    await page.screenshot({
+      path: `/tmp/tidykinly-add-task-menu-${lang}-${info.project.name}.png`,
+    });
+    await page.mouse.click(4, 4);
+    await expect(menu).toBeHidden();
+    await trigger.focus();
+    await page.keyboard.press("ArrowUp");
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(
+      dialog.getByRole("heading", {
+        name:
+          lang === "fr"
+            ? "Créer une tâche personnalisée"
+            : "Create a custom task",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#add-task-button")).toBeFocused();
+  });

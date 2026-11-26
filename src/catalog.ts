@@ -54,7 +54,7 @@ export function taskCatalog(
   const t = messages[lang],
     c = roomCopy[lang],
     editable = canConfigureTasks(state);
-  return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? `<button data-edit-task="">＋ ${c.private}</button>` : ""}</div>${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
+  return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}</div>${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
     availableTasks(state, lang)
       .map((task) => {
         const total = taskTotals(state, task);
@@ -66,30 +66,119 @@ export function taskCatalog(
       })
       .join("") || `<p>${t.emptyCatalog}</p>`
   }</div></section>
- <section class="card settings-card"><div class="catalog-heading"><h2>${c.catalog}</h2><button data-refresh-catalog>${c.refresh}</button></div><p>${c.copy}</p>${
-   catalog
-     ? `<div class="template-grid">${
-         catalog.templates
-           .filter((x) => x.published)
-           .map((model) => {
-             const added = state.tasks.some(
-               (task) => !task.archived && task.originTemplateId === model.id,
-             );
-             return `<article class="template-card"><h3>${esc(model.name[lang])}</h3><p>${
-               Object.keys(model.presets)
-                 .map((type) =>
-                   esc(
-                     (catalog.roomTypes || []).find((x) => x.type === type)
-                       ?.name[lang] || type,
-                   ),
-                 )
-                 .join(" · ") || c.noRooms
-             }</p>${editable ? `<button data-import-template="${esc(model.id)}" ${added ? "disabled" : ""}>${added ? c.added : c.import}</button>` : ""}</article>`;
-           })
-           .join("") || `<p>${c.empty}</p>`
-       }</div>`
-     : `<p role="alert">${c.loadError}</p>`
- }</section>${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${catalog?.isAdmin ? roomTypeAdministration(catalog, lang) : ""}`;
+ ${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${catalog?.isAdmin ? roomTypeAdministration(catalog, lang) : ""}`;
+}
+function taskPicker(state: State, lang: Lang, catalog: Catalog | null): string {
+  const t = messages[lang],
+    c = roomCopy[lang];
+  const models = (catalog?.templates || [])
+    .filter((model) => model.published)
+    .sort((a, b) => a.name[lang].localeCompare(b.name[lang], lang));
+  return `<div class="task-add-picker"><button type="button" id="add-task-button" aria-haspopup="menu" aria-expanded="false" aria-controls="task-add-menu">${t.addTask}</button><div id="task-add-menu" class="task-add-menu" role="menu" aria-labelledby="add-task-button" hidden>${
+    catalog
+      ? models
+          .map((model) => {
+            const added = state.tasks.some(
+              (task) => !task.archived && task.originTemplateId === model.id,
+            );
+            return `<button type="button" role="menuitem" tabindex="-1" data-import-template="${esc(model.id)}" ${added ? "disabled" : ""}>${esc(model.name[lang])}${added ? ` <small>· ${c.added}</small>` : ""}</button>`;
+          })
+          .join("") ||
+        `<button type="button" role="menuitem" tabindex="-1" disabled>${c.empty}</button>`
+      : `<button type="button" role="menuitem" tabindex="-1" data-refresh-catalog>${c.loadError} ${c.retry}</button>`
+  }<div role="separator" class="task-add-separator"></div><button type="button" role="menuitem" tabindex="-1" data-edit-task="">${c.private}</button></div></div>`;
+}
+let taskPickerEvents: AbortController | undefined;
+export function bindTaskPicker(): void {
+  taskPickerEvents?.abort();
+  taskPickerEvents = new AbortController();
+  const signal = taskPickerEvents.signal;
+  const button = document.querySelector<HTMLButtonElement>("#add-task-button"),
+    menu = document.querySelector<HTMLElement>("#task-add-menu");
+  if (!button || !menu) return;
+  const items = () => [
+    ...menu.querySelectorAll<HTMLButtonElement>(
+      "[role=menuitem]:not(:disabled)",
+    ),
+  ];
+  const close = (focus = false) => {
+    menu.hidden = true;
+    button.setAttribute("aria-expanded", "false");
+    if (focus) button.focus();
+  };
+  const place = () => {
+    menu.style.transform = "";
+    const box = button.getBoundingClientRect(),
+      below = innerHeight - box.bottom - 16,
+      above = box.top - 16;
+    const up = below < Math.min(360, innerHeight / 2) && above > below;
+    menu.classList.toggle("opens-up", up);
+    menu.style.maxHeight = `${Math.max(100, Math.min(360, up ? above : below))}px`;
+    const bounds = menu.getBoundingClientRect();
+    const offset =
+      bounds.left < 12
+        ? 12 - bounds.left
+        : bounds.right > innerWidth - 12
+          ? innerWidth - 12 - bounds.right
+          : 0;
+    menu.style.transform = `translateX(${offset}px)`;
+  };
+  const open = (last = false) => {
+    menu.hidden = false;
+    button.setAttribute("aria-expanded", "true");
+    place();
+    (last ? items().at(-1) : items()[0])?.focus();
+  };
+  button.onclick = () => {
+    if (menu.hidden) open();
+    else close(true);
+  };
+  button.onkeydown = (event) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      open(event.key === "ArrowUp");
+    }
+  };
+  menu.onkeydown = (event) => {
+    const choices = items(),
+      index = choices.indexOf(document.activeElement as HTMLButtonElement);
+    if (event.key === "Escape") {
+      event.preventDefault();
+      close(true);
+      return;
+    }
+    if (event.key === "Tab") {
+      close(true);
+      return;
+    }
+    if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
+      event.preventDefault();
+      const next =
+        event.key === "Home"
+          ? 0
+          : event.key === "End"
+            ? choices.length - 1
+            : event.key === "ArrowDown"
+              ? (index + 1) % choices.length
+              : (index - 1 + choices.length) % choices.length;
+      choices[next]?.focus();
+    }
+  };
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (!menu.hidden && !button.parentElement!.contains(event.target as Node))
+        close();
+    },
+    { signal },
+  );
+  window.addEventListener(
+    "resize",
+    () => {
+      if (!menu.hidden) place();
+    },
+    { signal },
+  );
 }
 export function taskEditor(state: State, lang: Lang, id: string): string {
   const t = messages[lang],
