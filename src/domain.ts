@@ -7,8 +7,45 @@ export type Member = {
   canValidate: boolean;
   avatar: string;
 };
-export type Room = { id: string; name: Label; icon: string };
+export type Room = {
+  id: string;
+  name: Label;
+  icon: string;
+  type?: string;
+  customName?: string;
+  archived?: boolean;
+};
+export type TaskConfig = {
+  minutes: number;
+  difficulty: number;
+  frequencyDays: number | null;
+  factor: number;
+};
+export type TaskTemplate = {
+  id: string;
+  name: Label;
+  presets: Record<string, TaskConfig>;
+  published: boolean;
+  isDefault: boolean;
+  revision: number;
+};
+export type RoomType = {
+  type: string;
+  name: Label;
+  icon: string;
+  active: boolean;
+};
+export type Catalog = {
+  isAdmin: boolean;
+  templates: TaskTemplate[];
+  roomTypes?: RoomType[];
+};
 export type Task = {
+  configs?: Record<string, TaskConfig>;
+  originTemplateId?: string;
+  suggestedPresets?: Record<string, TaskConfig>;
+  archived?: boolean;
+  needsReview?: boolean;
   sourceLanguage?: "fr" | "en";
   revision?: number;
   id: string;
@@ -30,6 +67,7 @@ export type Completion = {
   createdAt: string;
   minutes: number;
   points: number;
+  roomDetails?: (TaskConfig & { roomId: string; points: number })[];
   status: "provisional" | "validated" | "rejected" | "cancelled";
 };
 export type State = {
@@ -77,17 +115,24 @@ export function roomScore(
   now = Date.now(),
 ): number | null {
   const tasks = state.tasks.filter(
-    (t) => t.frequencyDays && t.roomIds.includes(roomId),
+    (t) =>
+      !t.archived &&
+      configFor(t, roomId)?.frequencyDays &&
+      t.roomIds.includes(roomId),
   );
   if (!tasks.length || tasks.some((t) => !latest(state, t.id, roomId)))
     return null;
-  const weights = tasks.reduce((s, t) => s + t.factor, 0);
+  const weights = tasks.reduce((s, t) => s + configFor(t, roomId)!.factor, 0);
   return (
     100 -
     (tasks.reduce((s, t) => {
-      const frequency = t.frequencyDays! * DAY;
+      const frequency = configFor(t, roomId)!.frequencyDays! * DAY;
       const due = Date.parse(latest(state, t.id, roomId)!) + frequency;
-      return s + Math.min(1, Math.max(0, (now - due) / frequency)) * t.factor;
+      return (
+        s +
+        Math.min(1, Math.max(0, (now - due) / frequency)) *
+          configFor(t, roomId)!.factor
+      );
     }, 0) /
       weights) *
       100
@@ -95,6 +140,7 @@ export function roomScore(
 }
 export function houseScore(state: State, now = Date.now()) {
   const scores = state.rooms
+    .filter((r) => !r.archived)
     .map((r) => roomScore(state, r.id, now))
     .filter((n): n is number => n !== null);
   return scores.length
@@ -185,7 +231,7 @@ export function declare(
     performerId: string;
     roomIds: string[];
     performedAt: string;
-    minutes: number;
+    minutes?: number;
     confirmDuplicate?: boolean;
   },
   now = new Date().toISOString(),
@@ -195,10 +241,15 @@ export function declare(
   const task = state.tasks.find((t) => t.id === input.taskId);
   if (
     !task ||
+    task.archived ||
     !state.members.some((m) => m.id === input.performerId) ||
     !input.roomIds.length ||
     new Set(input.roomIds).size !== input.roomIds.length ||
-    input.roomIds.some((id) => !task.roomIds.includes(id))
+    input.roomIds.some(
+      (id) =>
+        !task.roomIds.includes(id) ||
+        !state.rooms.some((r) => r.id === id && !r.archived),
+    )
   )
     throw new Error("invalid_selection");
   if (
@@ -219,7 +270,24 @@ export function declare(
     id: crypto.randomUUID(),
     authorId: state.currentMemberId,
     createdAt: now,
-    points: points(task.difficulty, input.minutes),
+    minutes: task.configs
+      ? taskTotals(state, task, input.roomIds).minutes
+      : input.minutes!,
+    points: task.configs
+      ? taskTotals(state, task, input.roomIds).points
+      : points(task.difficulty, input.minutes!),
+    ...(task.configs
+      ? {
+          roomDetails: input.roomIds.map((roomId) => ({
+            ...configFor(task, roomId)!,
+            roomId,
+            points: points(
+              configFor(task, roomId)!.difficulty,
+              configFor(task, roomId)!.minutes,
+            ),
+          })),
+        }
+      : {}),
     status:
       input.performerId === state.currentMemberId ? "provisional" : "validated",
   };
@@ -276,7 +344,12 @@ export function initializeRoom(
   if (member?.role !== "owner") throw new Error("forbidden");
   const initial = { ...state.initial };
   state.tasks
-    .filter((t) => t.frequencyDays && t.roomIds.includes(roomId))
+    .filter(
+      (t) =>
+        !t.archived &&
+        configFor(t, roomId)?.frequencyDays &&
+        t.roomIds.includes(roomId),
+    )
     .forEach((t) => {
       initial[`${t.id}:${roomId}`] = date;
     });
@@ -293,7 +366,9 @@ export type TaskInput = Omit<
 };
 
 export function availableTasks(state: State, language: "fr" | "en"): Task[] {
-  return state.tasks.filter((task) => !!task.name[language]?.trim());
+  return state.tasks.filter(
+    (task) => !task.archived && !!task.name[language]?.trim(),
+  );
 }
 
 export function canConfigureTasks(state: State): boolean {
@@ -316,6 +391,7 @@ export function saveTask(state: State, input: TaskInput): State {
   ) {
     throw new Error("invalid_task_name");
   }
+  if (input.configs) Object.values(input.configs).forEach(validateConfig);
   points(input.difficulty, input.minutes);
   if (
     !Number.isInteger(input.factor) ||
@@ -330,9 +406,11 @@ export function saveTask(state: State, input: TaskInput): State {
   }
   if (
     !Array.isArray(input.roomIds) ||
-    !input.roomIds.length ||
+    (!input.configs && !input.roomIds.length) ||
     new Set(input.roomIds).size !== input.roomIds.length ||
-    input.roomIds.some((id) => !state.rooms.some((room) => room.id === id))
+    input.roomIds.some(
+      (id) => !state.rooms.some((room) => room.id === id && !room.archived),
+    )
   ) {
     throw new Error("invalid_rooms");
   }
@@ -355,6 +433,15 @@ export function saveTask(state: State, input: TaskInput): State {
     revision: renamed
       ? (existing?.revision ?? 0) + 1
       : (existing!.revision ?? 1),
+    ...(existing?.originTemplateId
+      ? {
+          originTemplateId: existing.originTemplateId,
+          suggestedPresets: existing.suggestedPresets,
+        }
+      : {}),
+    ...(input.configs
+      ? { configs: structuredClone(input.configs), needsReview: false }
+      : {}),
     roomIds: [...input.roomIds],
     difficulty: input.difficulty,
     minutes: input.minutes,
@@ -369,4 +456,68 @@ export function saveTask(state: State, input: TaskInput): State {
         )
       : [...state.tasks, task],
   };
+}
+
+export const activeRooms = (state: State) =>
+  state.rooms.filter((room) => !room.archived);
+export function configFor(task: Task, roomId: string): TaskConfig | undefined {
+  if (task.configs) return task.configs[roomId];
+  if (!task.roomIds.includes(roomId)) return undefined;
+  const n = task.roomIds.length,
+    index = task.roomIds.indexOf(roomId);
+  const duration = Math.max(task.minutes, n);
+  return {
+    minutes: Math.floor(duration / n) + (index < duration % n ? 1 : 0),
+    difficulty: task.difficulty,
+    frequencyDays: task.frequencyDays,
+    factor: task.factor,
+  };
+}
+export function configuredRooms(state: State, task: Task): Room[] {
+  return activeRooms(state).filter((room) => !!configFor(task, room.id));
+}
+export function taskTotals(
+  state: State,
+  task: Task,
+  ids = configuredRooms(state, task).map((r) => r.id),
+) {
+  return ids.reduce(
+    (total, id) => {
+      const c = configFor(task, id);
+      if (!c || !activeRooms(state).some((r) => r.id === id))
+        throw new Error("invalid_rooms");
+      return {
+        minutes: total.minutes + c.minutes,
+        points: total.points + points(c.difficulty, c.minutes),
+      };
+    },
+    { minutes: 0, points: 0 },
+  );
+}
+export function validateConfig(c: TaskConfig) {
+  points(c.difficulty, c.minutes);
+  if (
+    !Number.isInteger(c.factor) ||
+    c.factor < 1 ||
+    c.factor > 5 ||
+    (c.frequencyDays !== null &&
+      (!Number.isInteger(c.frequencyDays) ||
+        c.frequencyDays < 1 ||
+        c.frequencyDays > 3650))
+  )
+    throw new Error("invalid_task_settings");
+}
+
+export function suggestedRoomTasks(
+  state: State,
+  roomId: string,
+  language: "fr" | "en",
+): Task[] {
+  const room = activeRooms(state).find((room) => room.id === roomId);
+  if (!room) return [];
+  return availableTasks(state, language).filter(
+    (task) =>
+      !configFor(task, roomId) &&
+      !!task.suggestedPresets?.[room.type || "custom"],
+  );
 }

@@ -59,6 +59,16 @@ function run(args, capture = false) {
     throw new Error(`Local Supabase ${args[0]} failed (${result.status}).`);
   return result.stdout;
 }
+function applyLocalTaskRoomSchema() {
+  // The local stack disables historical migration replay. Apply the idempotent
+  // feature snapshot to existing volumes as well as freshly seeded databases.
+  const result = spawnSync('docker', ['exec', '-i', 'supabase_db_tidykinly-local',
+    'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
+    input: 'begin;\n' + ['task-rooms.sql', 'room-type-catalog.sql'].map(file => readFileSync(resolve(root, 'supabase', file), 'utf8')).join('\n') + '\ncommit;\n',
+    encoding: 'utf8',
+  });
+  if (result.status !== 0) throw new Error('Could not upgrade the local task/room schema: ' + result.stderr);
+}
 function seedFixtures() {
   const result = spawnSync(process.execPath, ["--experimental-strip-types", resolve(root, "scripts/preprod-seed.ts")], { cwd: root, stdio: "inherit" });
   if (result.status !== 0) throw new Error("Could not populate local preproduction fixtures.");
@@ -122,6 +132,7 @@ try {
     ensureNetwork();
     run(["start"], true);
     configure();
+    applyLocalTaskRoomSchema();
     seedFixtures();
   } else if (action === "env") configure();
   else if (action === "stop") run(["stop"]);
@@ -135,6 +146,7 @@ try {
       );
     run(["db", "reset", "--yes"]);
     configure();
+    applyLocalTaskRoomSchema();
     seedFixtures();
   } else throw new Error("Expected start, stop, env, or reset.");
 } catch (error) {
