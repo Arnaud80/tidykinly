@@ -40,7 +40,7 @@ test('Auth exports preserve Supabase links and language branches',async()=>{
 });
 test('local delivery captures HTML and plain text without calling Resend',async()=>{
  let payload:any;
- const handler=createInvitationHandler({VITE_APP_ENV:'preprod',VITE_SUPABASE_URL:'http://127.0.0.1:55321',VITE_SUPABASE_PUBLISHABLE_KEY:'public'}, {
+ const handler=createInvitationHandler({VITE_APP_ENV:'preprod',VITE_SUPABASE_URL:'http://127.0.0.1:55321',SUPABASE_SECRET_KEY:'server',VITE_SUPABASE_PUBLISHABLE_KEY:'public'}, {
   createClient:()=>({auth:{getUser:async()=>({data:{user:{id:'owner'}}})},rpc:async()=>({data:{id:'id',email:'guest@example.test',token:'private',householdName:'Home'}})}),
   fetch:async(url:string,options:any)=>{assert.equal(url,'http://127.0.0.1:55324/api/v1/send');assert.equal(options.headers.Authorization,undefined);payload=JSON.parse(options.body);return {ok:true};}
  });
