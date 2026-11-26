@@ -21,7 +21,7 @@ create table private.join_limits (
 );
 alter table private.join_limits enable row level security;
 
-create function private.invitation_action(action text,payload jsonb) returns jsonb
+create or replace function private.invitation_action(action text,payload jsonb) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare m private.memberships; inv private.household_invites; s jsonb; token text;
  mid uuid; address text; attempts integer;
@@ -47,7 +47,7 @@ begin
   -- Always lock the household before its invitation, matching owner operations.
   select state into s from private.households where id=inv.household_id for update;
   select * into inv from private.household_invites where id=inv.id for update;
-  if inv.revoked_at is not null or inv.expires_at<=now() or inv.accepted_at is not null or
+  if inv.kind<>'email' or inv.revoked_at is not null or inv.expires_at<=now() or inv.accepted_at is not null or
      (inv.kind='email' and inv.email<>address) then return jsonb_build_object('error','invalid_invitation'); end if;
   mid=gen_random_uuid();
   insert into private.memberships(id,household_id,user_id,role) values(mid,inv.household_id,auth.uid(),'adult');
@@ -59,20 +59,10 @@ begin
  if m.id is null or m.role<>'owner' then raise exception 'forbidden'; end if;
  select state into s from private.households where id=m.household_id for update;
  if action='list' then
-  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'email',email,'expiresAt',expires_at,'revoked',revoked_at is not null,'accepted',accepted_at is not null) order by created_at desc) from private.household_invites where household_id=m.household_id),'[]');
+  return coalesce((select jsonb_agg(jsonb_build_object('id',id,'kind',kind,'email',email,'expiresAt',expires_at,'revoked',revoked_at is not null,'accepted',accepted_at is not null) order by created_at desc) from private.household_invites where household_id=m.household_id and kind='email'),'[]');
  elsif action='revoke' then
   update private.household_invites set revoked_at=now() where id=(payload->>'id')::uuid and household_id=m.household_id;
   return '{}'::jsonb;
- elsif action in ('code','email') then
-  if (select count(*) from private.household_invites where household_id=m.household_id and created_at>now()-interval '1 hour')>=20 then raise exception 'rate_limited'; end if;
-  if action='email' then
-   address=lower(trim(payload->>'email'));
-   if address is null or length(address)>254 or address !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'invalid_email'; end if;
-  end if;
-  update private.household_invites set revoked_at=now() where household_id=m.household_id and kind=action and revoked_at is null and accepted_at is null and (action='code' or email=address);
-  token=replace(gen_random_uuid()::text,'-','');
-  insert into private.household_invites(household_id,kind,token_hash,email) values(m.household_id,action,sha256(convert_to(token,'UTF8')),address) returning * into inv;
-  return jsonb_build_object('id',inv.id,'token',token,'email',address,'householdName',s->>'name','expiresAt',inv.expires_at);
  end if;
  raise exception 'invalid_action';
 end $$;
@@ -82,3 +72,68 @@ create function public.household_invitation(action text,payload jsonb default '{
 language sql security invoker set search_path='' as $$ select private.invitation_action(action,payload) $$;
 revoke all on function public.household_invitation(text,jsonb) from public,anon;
 grant execute on function public.household_invitation(text,jsonb) to authenticated;
+
+alter table private.household_invites add column if not exists proof_eligible boolean not null default false;
+
+-- A valid 128-bit invitation token is a capability to view its recipient only.
+-- No household data, IDs, statuses or token hashes are disclosed anonymously.
+create or replace function private.invitation_recipient(token text) returns jsonb
+language sql stable security definer set search_path='' as $$
+ select jsonb_build_object('email', email, 'canConfirm', proof_eligible) from private.household_invites
+ where token ~ '^[a-f0-9]{32}$'
+ and token_hash=sha256(convert_to(token,'UTF8')) and kind='email'
+ and revoked_at is null and accepted_at is null and expires_at>now()
+$$;
+revoke all on function private.invitation_recipient(text) from public;
+grant execute on function private.invitation_recipient(text) to anon,authenticated;
+create or replace function public.household_invitation_recipient(token text) returns jsonb
+language sql stable security invoker set search_path='' as $$ select private.invitation_recipient(token) $$;
+revoke all on function public.household_invitation_recipient(text) from public;
+grant usage on schema private to anon;
+grant execute on function public.household_invitation_recipient(text) to anon,authenticated;
+-- Bound administrative signup attempts to five per invitation, including failures.
+alter table private.household_invites add column if not exists signup_attempts integer not null default 0;
+create or replace function private.invitation_signup_claim(token text, address text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare inv private.household_invites;
+begin
+ if token !~ '^[a-f0-9]{32}$' then return null; end if;
+ select * into inv from private.household_invites
+ where token_hash=sha256(convert_to(token,'UTF8')) for update;
+ if inv.id is null or not inv.proof_eligible or inv.kind<>'email' or inv.revoked_at is not null
+ or inv.accepted_at is not null or inv.expires_at<=now()
+ or inv.email<>lower(trim(address)) or inv.signup_attempts>=5 then return null; end if;
+ update private.household_invites set signup_attempts=signup_attempts+1 where id=inv.id;
+ return jsonb_build_object('email',inv.email);
+end $$;
+revoke all on function private.invitation_signup_claim(text,text) from public,anon,authenticated;
+grant execute on function private.invitation_signup_claim(text,text) to service_role;
+create or replace function public.household_invitation_signup_claim(token text,address text) returns jsonb
+language sql security invoker set search_path='' as $$ select private.invitation_signup_claim(token,address) $$;
+revoke all on function public.household_invitation_signup_claim(text,text) from public,anon,authenticated;
+grant usage on schema private to service_role;
+grant execute on function public.household_invitation_signup_claim(text,text) to service_role;
+
+-- Only the mail server receives fresh tokens. Owners cannot mint email proofs.
+create or replace function private.invitation_issue(owner_id uuid,address text) returns jsonb
+language plpgsql security definer set search_path='' as $$
+declare m private.memberships; s jsonb; inv private.household_invites; token text;
+begin
+ select * into m from private.memberships where user_id=owner_id;
+ if m.id is null or m.role<>'owner' then raise exception 'forbidden'; end if;
+ select state into s from private.households where id=m.household_id for update;
+ address=lower(trim(address));
+ if address is null or length(address)>254 or address !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'invalid_email'; end if;
+ if (select count(*) from private.household_invites where household_id=m.household_id and created_at>now()-interval '1 hour')>=20 then raise exception 'rate_limited'; end if;
+ update private.household_invites set revoked_at=now() where household_id=m.household_id and kind='email' and revoked_at is null and accepted_at is null and email=address;
+ token=replace(gen_random_uuid()::text,'-','');
+ insert into private.household_invites(household_id,kind,token_hash,email,proof_eligible)
+ values(m.household_id,'email',sha256(convert_to(token,'UTF8')),address,true) returning * into inv;
+ return jsonb_build_object('id',inv.id,'token',token,'email',address,'householdName',s->>'name','expiresAt',inv.expires_at);
+end $$;
+revoke all on function private.invitation_issue(uuid,text) from public,anon,authenticated;
+grant execute on function private.invitation_issue(uuid,text) to service_role;
+create or replace function public.household_invitation_issue(owner_id uuid,address text) returns jsonb
+language sql security invoker set search_path='' as $$ select private.invitation_issue(owner_id,address) $$;
+revoke all on function public.household_invitation_issue(uuid,text) from public,anon,authenticated;
+grant execute on function public.household_invitation_issue(uuid,text) to service_role;

@@ -1,3 +1,4 @@
+import { metric } from '@vercel/functions';
 import { notificationEmail } from './email-templates.mjs';
 import { createClient } from '@supabase/supabase-js';
 
@@ -12,7 +13,10 @@ export function createInvitationHandler(env, dependencies = {}) {
   const fetcher = dependencies.fetch ?? fetch;
   const clientFactory = dependencies.createClient ?? createClient;
   return async (req, res) => {
+    const started = performance.now();
     const respond = (status, body) => {
+      metric('invitations.sent', 1, { outcome: status === 200 ? 'success' : 'error' });
+      metric('invitations.duration_ms', performance.now() - started);
       res.statusCode = status;
       res.setHeader('Content-Type', 'application/json');
       res.setHeader('Cache-Control', 'no-store');
@@ -23,7 +27,7 @@ export function createInvitationHandler(env, dependencies = {}) {
     if (!authorization?.startsWith('Bearer ')) return respond(401, { error: 'unauthenticated' });
     const url = env.VITE_SUPABASE_URL;
     const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
-    if (!url || !key) return respond(503, { error: 'mail_unavailable' });
+    if (!url || !key || !env.SUPABASE_SECRET_KEY) return respond(503, { error: 'mail_unavailable' });
     const local = !env.VERCEL && env.VITE_APP_ENV === 'preprod' && /^http:\/\/(127\.0\.0\.1|localhost):55321\/?$/.test(url);
     // Never use a request Host or Origin header to construct invitation links.
     const origin = local ? env.LOCAL_APP_ORIGIN || 'http://127.0.0.1:5173' : env.APP_ORIGIN;
@@ -40,7 +44,8 @@ export function createInvitationHandler(env, dependencies = {}) {
       if (typeof body.email !== 'string' || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) return respond(400, { error: 'invalid_email' });
       const { data: identity, error: authError } = await client.auth.getUser();
       if (authError || !identity.user) return respond(401, { error: 'unauthenticated' });
-      const { data, error } = await client.rpc('household_invitation', { action: 'email', payload: { email: body.email } });
+      const worker = clientFactory(url, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+      const { data, error } = await worker.rpc('household_invitation_issue', { owner_id: identity.user.id, address: body.email });
       if (error) return respond(error.message.includes('rate_limited') ? 429 : 403, { error: 'invitation_denied' });
       invite = data;
       const message = invitationEmail(invite, origin, body.language);

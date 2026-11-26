@@ -1,6 +1,6 @@
 {
   "name": "tidykinly",
-  "version": "0.9.1",
+  "version": "0.11.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,7 +21,8 @@
     "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.119.2"
+    "@supabase/supabase-js": "2.119.2",
+    "@vercel/functions": "3.11.4"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.0",
