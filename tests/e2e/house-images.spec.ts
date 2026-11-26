@@ -49,7 +49,7 @@ test('owner previews and applies a generated home, members see only the applied 
   await page.getByRole('button',{name:'Paramètres',exact:true}).click();
   await page.getByRole('button',{name:'Maison moderne',exact:true}).click();
   await page.getByRole('button',{name:'Maison',exact:true}).click();
-  await expect(page.locator('.house-art img')).toHaveAttribute('src','/house.png');
+  await expect(page.locator('.house-art img')).toHaveAttribute('src','/houses/modern.png');
  } finally { if(objectPath)expect((await admin.storage.from('house-images').remove([objectPath])).error).toBeNull(); }
 });
 test('generation is explicitly unavailable when Google is not configured',async({page})=>{

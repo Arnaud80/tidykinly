@@ -1,4 +1,4 @@
-# Tidykinly — 0.9.1
+# Tidykinly — 0.11.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -81,7 +81,7 @@ Signed-out visitors see only public account access and legal information. No hou
 
 | Local test account | Role | Household |
 | --- | --- | --- |
-| `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
+| `camille@tidykinly.invalid` | Owner and local site administrator | Foyer des Tilleuls |
 | `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
 | `sam@tidykinly.invalid` | Owner | Appartement des Érables |
 
@@ -97,7 +97,7 @@ npm run preprod:seed   # Add missing local fixtures without resetting existing r
 
 Production Supabase project: `xcyaojjayzyomqnpreel`, region `eu-west-3`, organization DUHAMEL. The initial household schema and task-translation worker have been applied as hosted migrations. Vercel Production receives only the API URL and publishable key; no service-role key is exposed through Vite.
 
-The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql` as an initial snapshot. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
+The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, the house-image snapshots and `supabase/task-rooms.sql` as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
 
 Production Auth URL settings are declared separately in `infrastructure/production/supabase/config.toml`. With an authenticated Supabase CLI session:
 
@@ -124,11 +124,77 @@ npm audit --audit-level=low
 
 The tests cover domain rules, embedded PostgreSQL permissions, translation jobs, real local Auth/RPC flows, and desktop/mobile Chromium. Safari and Firefox remain to be verified.
 
-GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. GitHub is configured to delete merged branches; remove feature branches after their changes reach production.
+GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
 
-## Task configuration and translations
+## Task catalog, rooms and per-room settings
 
-**Settings → Task catalog** lists tasks available in the current language. Owners and authorized adults can create or edit the name in their own interface language, spaces, difficulty (1–5), duration (1–1,440 minutes), cleanliness factor (1–5), and one-off or recurring frequency (1–3,650 days). Reference points update before saving. Existing completion points and history remain intact. Added spaces without known completion dates remain uninitialized. Permission delegation UI remains future V1 work.
+**Settings → Rooms** supports 1–10 active rooms, repeated types and custom names.
+New households start with Bedroom, Kitchen, Bathroom and Toilet. Existing homes
+retain their rooms. Archive rooms and tasks to preserve historical references.
+After adding a room, task selection opens only when compatible household tasks
+are available in the current language; otherwise the room is simply saved.
+
+**Settings → Household tasks** lets owners and authorized adults create private
+tasks, import independent copies from the shared catalog and adapt each room’s
+duration, difficulty, recurrence and cleanliness impact. Compact group settings
+apply explicitly to checked rooms; expand **Customize** for individual overrides.
+Difficulty and impact use native 1–5 sliders. Durations range from 1 to 1,440
+minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
+Tasks without an active room remain configurable but cannot be declared.
+
+Adding a catalog task immediately saves its suggested room configuration and
+opens the task editor. Save applies subsequent adjustments; closing the editor
+keeps the added copy and discards only unsaved edits. Failed imports can be
+retried, and lost responses recover the existing copy without duplicating it.
+
+Declarations from a room preselect it. Other task entries start with no selected
+rooms and provide **Select all**. Duration and points are computed from the
+selected room settings, then recalculated by the database; clients cannot submit
+trusted totals. Each new completion stores its per-room settings and points.
+Authors can correct their provisional completions. Existing validation, rejection,
+cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
+
+The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
+splitting old durations into whole minutes with stable remainders and a one-minute
+minimum per room. It preserves all completions and marks migrated settings for
+review. The matching incremental migration is supplied for a separately approved
+production release. **Do not apply it to hosted production before release approval.**
+Local startup/reset loads this snapshot after the other SQL files. Startup also
+reapplies this idempotent upgrade to existing Docker volumes before seeding, so
+updating the branch does not require deleting local data.
+
+### Site administration
+
+`public.task_catalog` lists published templates for signed-in users. Only users
+present in the private `site_administrators` table can create, edit, publish,
+archive templates or select defaults for new households. Admins edit French and
+English names and presets per room type; both names are required for publication.
+Template changes never update imported tasks or their copied room suggestions.
+
+A database operator bootstraps an administrator by inserting the intended Auth
+user UUID into `private.site_administrators` through a trusted SQL connection.
+There is no client API to grant this role; user-editable Auth metadata is ignored.
+For local testing only, `npm run preprod:seed` grants the verified fixture account
+`camille@tidykinly.invalid` this role. Sign in with the fixture password listed in
+the local preproduction section to access **Settings → Administration**.
+The production administrator must be assigned separately after release approval.
+
+Administrators also manage **Suggested room types**: add/edit French and English
+names (unique per locale, up to 80 characters), an icon (up to 16 characters), and
+hide/restore entries. Shared stable type IDs connect room choices and task-template
+presets. Household rooms retain their saved names and icons. Hidden types disappear
+from new room choices; an existing room can retain and edit its hidden type.
+Existing template presets for hidden types remain editable, while new templates
+cannot add hidden types. The four initial rooms remain available to household
+creation, and the custom-room fallback cannot be hidden.
+
+`supabase/room-type-catalog.sql` and its matching incremental migration add the
+private, administrator-managed source of room definitions. Local startup applies
+it after `task-rooms.sql`, including upgrades of existing volumes. Both snapshots
+are idempotent; no hosted schema update is authorized before release approval.
+
+
+## Task name translations
 
 Names missing in the current language are hidden from task suggestions, room actions, catalog entries and declaration choices. Renaming invalidates the other translations; editing numeric settings preserves them. Historical entries remain visible with a pending-translation label if necessary.
 
@@ -140,7 +206,7 @@ The worker reserves at most 200,000 characters per UTC month before calls, count
 
 ## Remaining V1 work
 
-Delegated permissions and child access activation; complete space configuration; author correction of provisional completions; email reminders and weekly summaries; dedicated modern/contemporary illustrations, dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
+Delegated permission management and child access activation; email reminders and weekly summaries; dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
 
 The public theme is **Contemporary home** / **Maison contemporaine**. The internal `modest` identifier and compact, simple-house art direction remain implementation details.
 
@@ -152,11 +218,23 @@ Use English for source code, comments, tests and developer documentation. Applic
 
 After email confirmation and sign-in, choose **Create my household** or **Join a household**. A V1 account belongs to one household. Joining adds an adult without configuration or validation privileges; child profile activation is a separate flow.
 
-Owners open **Settings → Invite to my household** to send a localized email invitation, generate/renew a shared code, or revoke either invitation type. Codes and email links expire after seven days. Codes allow multiple members to join; email links are single-use and require the recipient's confirmed address. Renewing a code invalidates the previous one. Copy the generated code before leaving settings; only its SHA-256 hash is stored in the database. Invitation secrets never appear in household snapshots or invitation lists. Joining requires an explicit form submission. Limits are ten join attempts per account per fifteen minutes and twenty invitations per household per hour, enforced in PostgreSQL.
+Owners open **Settings → Invite to my household** to send localized email invitations, inspect the recipient list and revoke invitations. Links expire after seven days, are single-use and require a matching confirmed account. Shared codes are retired: the migration revokes legacy codes and the API no longer issues or accepts them. Existing email invitation history is retained. Secrets never appear in household snapshots or invitation lists. Joining requires an explicit submission; invitation signup/sign-in can combine it with account creation/sign-in. PostgreSQL enforces ten join attempts per account per fifteen minutes and twenty invitations per household per hour.
 
-The same email handler runs as `/api/invitations` in Vite development and as a Vercel Function in production. It verifies the bearer token with Supabase Auth and calls RPCs using that user's authority; no service-role key is needed. Local preproduction captures invitation emails through Mailpit's HTTP send API at port 55324. It cannot send external mail. The response confirms provider acceptance, not delivery to an inbox. Failed sends revoke the invitation; the owner can retry explicitly.
+A valid invitation link prefills signup and sign-in with its recipient. For **new server-issued invitations**, creating a new account with that same address confirms it immediately. Invited email signup/sign-in asks for the member’s first name and explicitly combines authentication with joining in one submit action; changing the address uses ordinary email confirmation. The browser cannot create or obtain invitation secrets through the authenticated RPC: only the mail handler can call the service-role-only `household_invitation_issue` after authenticating an owner. The anonymous `household_invitation_recipient` RPC requires the 128-bit secret and returns only the recipient email and confirmation eligibility. It exposes no household data. The fragment is removed from the address bar and retained as the pending invitation; email addresses are not embedded in the link.
 
-Production email sending requires server-only `RESEND_API_KEY`, `INVITATION_FROM` (an address on a verified sending domain), and `APP_ORIGIN=https://tidykinly.vercel.app`, plus the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never prefix email secrets with `VITE_`. Configure SPF/DKIM/DMARC and disable link tracking for transactional mail before enabling external sending. Without configuration, the UI explains email unavailability and codes remain usable.
+`/api/invitation-signup` rechecks a valid, live, recipient-bound invitation through a server-only claim, then uses Supabase Admin `createUser` with `email_confirm: true`. It never updates, confirms or resets an existing account; duplicates must sign in through the normal flow. Administrative attempts are limited to five per invitation, including failed/uncertain attempts. The endpoint never joins a household; the frontend submits the existing recipient-checked join RPC after successful email authentication and the explicit combined action. Expiration/revocation still applies at acceptance. Legacy email links remain valid for ordinary confirmed-account joining but do not qualify as proof for automatic signup confirmation, since older owner RPCs could reveal their tokens. Their signup still requires normal confirmation.
+
+The server requires the existing **server-only** `SUPABASE_SECRET_KEY` for invitation delivery and invited signup, alongside the publishable key and Supabase URL. It must never have a `VITE_` prefix. Missing configuration fails closed. Local preproduction refuses remote Supabase targets and captures mail locally. No hosted migration or configuration is applied during local acceptance.
+
+Apply `supabase/migrations/20261124191437_email_only_invitations.sql` together with this release after production approval. The local snapshot in `supabase/invitations.sql` supports fresh CI stacks; existing local stacks apply the incremental migration without reset. Security advisors report no local issues. Vercel metrics `invitations.sent`, `invitations.duration_ms`, `invitation_signup.attempts` and `invitation_signup.duration_ms` record bounded outcomes/latency, with no email, token, password or user ID. No metrics service or paid plan is activated by this change.
+
+Built-in themes now use distinct approved interiors and architecture. `public/house.png` remains the warm home; `public/houses/modern.png` and `public/houses/modest.png` are the modern/contemporary illustrations. Dashboard and settings use the same assets; contemporary room controls match the swapped room positions. Applied custom images retain precedence. The renamed theme section immediately precedes custom-home settings. Only owners can change either. The approved design prototype is archived under `maquettes/settings-invitations/`.
+
+Validation: `npm run check`, `npm run preprod:check`, `npm run test:e2e`, local SQL advisors and `npm audit --audit-level=low`. Invitation tests cover actual captured mail, prefilled signup, direct confirmation, edited-address confirmation, explicit joining, duplicate-account protection and local permissions in FR/EN desktop/mobile.
+
+The same email handler runs as `/api/invitations` in Vite development and as a Vercel Function in production. It verifies the bearer token with Supabase Auth, then issues the invitation with a service-only worker using the verified owner's ID. Listing and revocation still use the signed-in user's authority. Local preproduction captures invitation emails through Mailpit's HTTP send API at port 55324. It cannot send external mail. The response confirms provider acceptance, not delivery to an inbox. Failed sends revoke the invitation; the owner can retry explicitly.
+
+Production email sending requires server-only `RESEND_API_KEY`, `INVITATION_FROM` (an address on a verified sending domain), and `APP_ORIGIN=https://tidykinly.vercel.app`, plus the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never prefix email secrets with `VITE_`. Configure SPF/DKIM/DMARC and disable link tracking for transactional mail before enabling external sending. Without configuration, the UI explains that invitation sending is unavailable; shared codes are no longer available.
 
 The incremental migration is in `supabase/migrations/20261122081022_household_invitations.sql`. Apply it to an existing database before enabling this UI; fresh local stacks load the invitations snapshot automatically. Existing local data is preserved when applying the incremental SQL. The invitation migration was applied to the hosted Tidykinly project on November 22, 2026. Production email delivery still requires configuration.
 
@@ -205,7 +283,7 @@ Tests cover authentication, owner-only mutations, household isolation, budget re
 
 ## Production release 0.7.0
 
-The owner authorized production publication on November 22, 2026. Both `household_invitations` and `custom_house_images` migrations have been applied to the hosted Tidykinly Supabase project and their private access controls verified. Test household seeding remains local only. Vercel production is configured with `HOUSE_IMAGE_ENABLED=false`, `HOUSE_IMAGE_MONTHLY_BUDGET_USD=5` and the production application origin. Google and external invitation email remain unavailable until their respective server credentials are configured. Shareable household codes are available without external invitation delivery. Existing Vercel deployment protection is preserved.
+The owner authorized production publication on November 22, 2026. Both `household_invitations` and `custom_house_images` migrations have been applied to the hosted Tidykinly Supabase project and their private access controls verified. Test household seeding remains local only. Vercel production is configured with `HOUSE_IMAGE_ENABLED=false`, `HOUSE_IMAGE_MONTHLY_BUDGET_USD=5` and the production application origin. Google and external invitation email remain unavailable until their respective server credentials are configured. Historical behavior at 0.7.0: shareable household codes were available. Version 0.10.0 retires them in favor of email invitations. Existing Vercel deployment protection is preserved.
 
 ## Transactional email templates
 
@@ -433,3 +511,16 @@ invitation entry, offer Google and X alongside email/password in French and
 English. The shared renderer has no Apple button or Apple OAuth action. Existing
 brand archives and the disabled local Apple configuration are retained; no hosted
 Auth settings or email templates are changed by removing the button.
+
+Pending invitations bypass the generic create-or-join onboarding screen. Already signed-in accounts, OAuth returns, ordinary email-confirmation returns and join retries get only a concise first-name/acceptance form; the link is not shown or requested again. Dismissing the locally pending invitation restores ordinary onboarding without revoking the sender’s record.
+
+
+## Household task addition
+
+Settings exposes one **Add a task** menu with published catalog models and
+**Create a custom task**. The former standalone shared catalog section is removed.
+An import still saves an independent copy before opening its editor; already
+imported models are disabled. Custom creation stays private. Non-configuring
+members can read household tasks; site administrators retain model management.
+The menu supports keyboard navigation, dismissal, localized empty/retry states
+and scrolling within narrow viewports. Periodic refresh waits while it is open.

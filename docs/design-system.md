@@ -174,3 +174,115 @@ entry, in both languages and at every breakpoint. Apple is deferred and must not
 appear as an available action. Keep the existing flexible provider row, flat
 buttons and shared green focus. The unused Apple brand asset is historical;
 Apple touch icons and system-font names are unrelated and remain supported.
+
+## Approved illustrated themes — November 24, 2026
+
+`maquettes/settings-invitations/` contains the single proposed FR/EN settings prototype and generated modern/contemporary illustrations, approved by the owner. Use illustrated theme cards with textual names, pressed selection, flat controls and shared green focus. The implementation applies the same assets to dashboard and settings; preserve custom-image precedence. The custom-home panel immediately follows built-in theme choices. Invitation changes also affect onboarding, landing/legal copy and server enforcement; email recipient lists remain. Historical mockups remain archives.
+
+Illustration revision: the owner requires distinct interior layouts, furniture silhouettes and materials for each theme, beyond exterior/palette differences. The approved archived prototype uses `house-modern-v2.png` (minimalist furnishings) and `house-contemporary-v2.png` (compact practical home). Original files are archived proposals. Keep room-action positions consistent with each illustrated layout when integrating the dashboard. Warm-home art remains unchanged.
+
+Version 0.10.0 uses illustrated theme cards with stable localized accessible names and `aria-pressed`. The visual checkmark is separate from the accessible name. Contemporary room controls follow its swapped layout. Signup prefills a valid invitation recipient without detaching existing password nodes; new server-issued links confirm the unchanged address at creation, while edited addresses and legacy links retain ordinary confirmation. Invitation emails retain expiry and single-use notices in FR/EN; account details remain in signup. No other Auth template layout is changed.
+
+Invitation account-choice dialog: after owner feedback, show only the title and signup/sign-in actions. Omit the recipient reminder and privacy link from this chooser in both languages. Account forms retain the existing contextual privacy link and its accessible new-tab behavior.
+
+The invited-email reminder is also omitted from signup itself after additional owner feedback. The sign-in and household-joining contexts retain their existing guidance.
+
+Pending-invitation onboarding omits household creation and the repeated invitation link. Email signup/sign-in asks for a first name and uses an explicit combined authenticate-and-join action. Session/OAuth/confirmation returns use the concise first-name acceptance form, with a local dismiss action and retryable errors. Keep ordinary onboarding available when no invitation is pending.
+
+Shared dialog action buttons wrap longer localized labels within the dialog content width. Combined authentication/join labels must not introduce horizontal scrolling at narrow breakpoints. The shared flat-button and green-focus treatment is preserved.
+
+## Proposed tasks and rooms prototype — November 25, 2026
+
+`maquettes/task-rooms/` is the single interactive design proposal, pending owner
+approval. It is isolated from the application and uses fictional in-memory data.
+Impact map: household onboarding/settings, shared catalog, household task editor,
+site administration, dashboard room access, declaration and completion history.
+Per-room settings and totals share the same presentation in both entry paths.
+Room cards expose every active room regardless of illustration layout. Prototype
+navigation includes an explicitly labelled administrator preview; it grants no
+application permissions. No authentication or email presentation changes.
+
+## Cleanliness impact wording — November 25, 2026
+
+Use “Impact sur la propreté” / “Impact on cleanliness”, with 1 — Faible / Low
+and 5 — Fort / High. Editors explain how overdue tasks affect the room indicator;
+connect that help to the input with `aria-describedby`. Apply to the current
+catalog and all prototype settings. Internal `factor` fields remain unchanged.
+
+Task configuration revision: the pending prototype shows group settings once,
+followed by compact room rows with duration/points/recurrence summaries. Native
+keyboard-accessible disclosures reveal per-room overrides. Keep impact help in
+the shared group and link override fields to it. Group application is explicit
+and warns that selected settings will be replaced. Template-type overrides use
+the same disclosure pattern. This revision remains pending visual approval.
+
+Difficulty and cleanliness impact use native integer range inputs (1–5, step 1)
+with visible ticks and a live numeric value. Keep native accessible labels/value,
+a 44 px control height and shared green focus/accent. Apply to current task editing
+and every prototype configuration variant; duration and recurrence stay numeric.
+
+## Implemented task and room flows — November 25, 2026
+
+The owner approved `maquettes/task-rooms/` for implementation. It is now an
+archived design reference. Shared controls live in `src/catalog.ts`, `src/rooms.ts`
+and `src/style.css`; localized copy uses `src/task-copy.ts` and `src/i18n.ts`.
+The household and site-template editors use the same compact group settings,
+collapsed per-room/type overrides and native 1–5 sliders. Declarations from tasks
+and rooms share one totals preview and one submission flow.
+
+All active rooms use a dynamic list below the approved illustration; fixed
+positions from the earlier theme layouts are superseded to support custom and
+repeated rooms. Theme images and custom-image precedence remain shared with
+settings. Dialogs use native modality, a heading-only accessible name, green
+keyboard focus and return focus to the initiating control when available.
+Archived rooms/tasks remain resolvable by history but disappear from active
+actions. No email design change is introduced by this task/room refactor.
+
+## Site-managed room suggestions — November 25, 2026
+
+Extend the approved administration list/form pattern with **Pièces proposées** /
+**Suggested room types**. Administrators edit French/English names and an icon,
+and hide/restore types. Reuse shared flat buttons, native labelled forms and
+green focus; preserve values on validation errors. Show a textual hidden badge.
+The custom-room fallback stays available and its Hide action is disabled.
+
+`src/rooms.ts` renders both the administrator catalog and household room choices;
+`src/catalog.ts` uses the same server-supplied types for template presets and their
+labels. `src/task-copy.ts` contains both locales. Store all room names/icons as
+independent household copies; escape icons as text everywhere they are rendered.
+No email presentation change is required. Earlier static prototypes stay archived.
+
+## Catalog import opens task editing — November 26, 2026
+
+“Add to household” persists the independent task copy and immediately opens the
+existing “Edit task” dialog. Use the ordinary Save/Cancel controls, not an
+association-confirmation submit label. Closing ignores unsaved edits and keeps
+the newly added task. Disable duplicate import while pending; recover a saved
+copy after a lost response and keep retry available after a failed import.
+Return keyboard focus to the newly available task-edit control when closing.
+Room-creation association suggestions retain their existing confirmation flow.
+
+Room-creation task selection uses “Sélectionner les tâches à associer” / “Select
+tasks to assign” and the shared “Enregistrer” / “Save” action. Apply to selections with available tasks in both locales; preserve the existing
+association behavior.
+Archived prototypes retain their historical wording.
+
+After room creation, skip task selection entirely when there are no available
+compatible suggestions in the current locale. Save the room and use the ordinary
+success feedback; never show an empty selection dialog or send an empty assignment
+request. Use the same suggestion helper to decide whether to open and to render
+the dialog. Populated selections retain the approved title and Save action.
+
+## Unified task addition — November 26, 2026
+
+Settings uses one “Ajouter une tâche” / “Add a task” menu instead of the separate
+shared catalog section. `src/catalog.ts` renders published catalog choices and
+custom creation; `src/main.ts` retains import/edit recovery and permissions.
+Already imported choices are disabled and labelled. Empty/error states retain
+custom creation and a catalog retry when needed. Site administration is retained.
+
+The shared menu in `src/style.css` opens above/below to fit the viewport, scrolls
+long lists and wraps labels. Use flat buttons, green focus and 44 px targets.
+Arrow keys, Home/End, Escape, Tab and outside dismissal are supported; closing
+custom creation returns focus to the trigger. Both locales and breakpoints share
+the same implementation. Archived prototypes and email surfaces are unchanged.
