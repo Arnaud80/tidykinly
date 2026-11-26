@@ -251,3 +251,13 @@ The custom-room fallback stays available and its Hide action is disabled.
 labels. `src/task-copy.ts` contains both locales. Store all room names/icons as
 independent household copies; escape icons as text everywhere they are rendered.
 No email presentation change is required. Earlier static prototypes stay archived.
+
+## Catalog import opens task editing — November 26, 2026
+
+“Add to household” persists the independent task copy and immediately opens the
+existing “Edit task” dialog. Use the ordinary Save/Cancel controls, not an
+association-confirmation submit label. Closing ignores unsaved edits and keeps
+the newly added task. Disable duplicate import while pending; recover a saved
+copy after a lost response and keep retry available after a failed import.
+Return keyboard focus to the newly available task-edit control when closing.
+Room-creation association suggestions retain their existing confirmation flow.

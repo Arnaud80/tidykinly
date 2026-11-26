@@ -115,13 +115,30 @@ for (const lang of ["fr", "en"] as const) {
       .click();
     await page.locator("[data-import-template=windows]").click();
     const d = page.getByRole("dialog");
-    await d
-      .getByRole("button", {
+    await expect(
+      d.getByRole("heading", {
+        name: en ? "Edit task" : "Modifier la tâche",
+        exact: true,
+      }),
+    ).toBeVisible();
+    await expect(
+      d.getByRole("button", {
         name: en ? "Confirm assignments" : "Confirmer les associations",
         exact: true,
-      })
-      .click();
+      }),
+    ).toHaveCount(0);
+    await page.screenshot({
+      path: `/tmp/tidykinly-import-edit-${lang}-${page.viewportSize()!.width}.png`,
+    });
+    await d.locator("[name=taskName]").fill("Unsaved edit");
+    await page.keyboard.press("Escape");
     await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
+    await page.reload();
+    await page.locator("[data-page=settings]").click();
+    await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
+    await expect(page.locator(".catalog-list")).not.toContainText(
+      "Unsaved edit",
+    );
     await page.locator('[data-edit-task=""]').click();
     await d
       .locator("[name=taskName]")
@@ -209,9 +226,10 @@ test("administrator publishes a template and defaults, household copies remain i
   ).data.templates.find((x: any) => x.name.en === "Acceptance template");
   try {
     await page.locator(`[data-import-template="${model.id}"]`).click();
-    await d
-      .getByRole("button", { name: "Confirmer les associations", exact: true })
-      .click();
+    await expect(
+      d.getByRole("heading", { name: "Modifier la tâche", exact: true }),
+    ).toBeVisible();
+    await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
     await page.locator(`[data-edit-template="${model.id}"]`).click();
     await d.locator("[name=fr]").fill("Modèle renommé");
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -300,4 +318,53 @@ test("concurrent room additions enforce a household-wide ten-room limit", async 
   } finally {
     for (const c of clients) await c.auth.signOut();
   }
+});
+
+test("catalog import retries errors and opens the saved copy after a lost response without duplicating it", async ({
+  page,
+}) => {
+  await page.locator("[data-page=settings]").click();
+  const endpoint = "**/rest/v1/rpc/household_action";
+  await page.route(endpoint, async (route) => {
+    if (route.request().postDataJSON().action !== "task-import")
+      return route.continue();
+    await route.fulfill({
+      status: 503,
+      json: { message: "Simulated import failure" },
+    });
+  });
+  await page.locator("[data-import-template=windows]").click();
+  await expect(page.locator(".notice")).toContainText(
+    "Impossible d’enregistrer",
+  );
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator("[data-import-template=windows]")).toBeEnabled();
+  await page.unroute(endpoint);
+  await page.route(endpoint, async (route) => {
+    if (route.request().postDataJSON().action !== "task-import")
+      return route.continue();
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.fulfill({
+      status: 503,
+      json: { message: "Simulated lost response" },
+    });
+  });
+  await page.locator("[data-import-template=windows]").click();
+  const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("heading", { name: "Modifier la tâche", exact: true }),
+  ).toBeVisible();
+  await expect(dialog.locator("[name=taskName]")).toHaveValue(
+    "Nettoyer les vitres",
+  );
+  await page.unroute(endpoint);
+  await dialog.locator("[name=taskName]").fill("Vitres adaptées");
+  await dialog.locator("[type=submit]").click();
+  await expect(
+    page
+      .locator(".catalog-list")
+      .getByRole("heading", { name: "Vitres adaptées", exact: true }),
+  ).toHaveCount(1);
+  await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
 });

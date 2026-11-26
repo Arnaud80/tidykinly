@@ -90,25 +90,18 @@ export function taskCatalog(
      : `<p role="alert">${c.loadError}</p>`
  }</section>${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${catalog?.isAdmin ? roomTypeAdministration(catalog, lang) : ""}`;
 }
-export function taskEditor(
-  state: State,
-  lang: Lang,
-  id: string,
-  model?: TaskTemplate,
-): string {
+export function taskEditor(state: State, lang: Lang, id: string): string {
   const t = messages[lang],
     c = roomCopy[lang],
     task = state.tasks.find((x) => x.id === id);
   const configs = Object.fromEntries(
     activeRooms(state).flatMap((r) => {
-      const cfg = task
-        ? configFor(task, r.id)
-        : model?.presets[r.type || "custom"];
+      const cfg = task ? configFor(task, r.id) : undefined;
       return cfg ? [[r.id, cfg]] : [];
     }),
   );
   const base = Object.values(configs)[0] || defaultTaskConfig();
-  return `<h2>${model ? c.import : id ? t.editTask : c.private}</h2><form id="task-editor-form"><label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang] ?? model?.name[lang] ?? "")}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend>${activeRooms(
+  return `<h2>${id ? t.editTask : c.private}</h2><form id="task-editor-form"><label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang] ?? "")}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend>${activeRooms(
     state,
   )
     .map(
@@ -117,7 +110,7 @@ export function taskEditor(
     )
     .join(
       "",
-    )}</fieldset><output id="catalog-points" class="preview-points"></output>${footer(lang, model ? c.confirm : t.save)}</form>`;
+    )}</fieldset><output id="catalog-points" class="preview-points"></output>${footer(lang, t.save)}</form>`;
 }
 function roomConfig(c: TaskConfig, id: string, lang: Lang) {
   return `<details><summary><span data-config-summary>${summary(c, lang)}</span><span>${roomCopy[lang].customize}</span></summary>${configFields(c, `room-${id}`, lang)}</details>`;

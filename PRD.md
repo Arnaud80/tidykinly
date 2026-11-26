@@ -676,3 +676,19 @@ locaux réussis. Mise à jour corrective Vercel Functions 3.11.4 intégrée apr�
 lecture des notes du paquet publié ; son retrait transitif de la vérification
 OIDC n’affecte aucune API utilisée par l’application. Audit npm sans vulnérabilité.
 Les captures FR/EN mobile/ordinateur du formulaire ont été inspectées.
+
+### Journal — 26 novembre 2026, ajout d’une tâche suivi de son édition
+
+Le porteur remplace la confirmation des associations lors d’un import depuis
+le catalogue par l’ouverture directe de l’édition après ajout. « Ajouter au foyer »
+crée immédiatement la copie avec les pièces compatibles et leurs réglages proposés,
+puis ouvre « Modifier la tâche » avec l’action « Enregistrer ». Fermer/annuler
+l’édition conserve la tâche ajoutée et ignore seulement les adaptations non
+enregistrées. Les autres foyers et le modèle commun restent indépendants.
+
+Empêcher les doubles clics pendant l’ajout. En cas d’échec sans création, conserver
+la possibilité de réessayer ; si une réponse perdue ou un ajout concurrent a déjà
+créé la copie, retrouver cette copie et ouvrir son édition sans doublon. La
+confirmation des associations proposée après l’ajout d’une pièce reste inchangée.
+Recette : FR/EN mobile/ordinateur, ajout puis édition/enregistrement, fermeture
+sans enregistrer, persistance après rechargement et reprise après erreur réseau.
