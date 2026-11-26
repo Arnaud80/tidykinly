@@ -82,7 +82,6 @@ document.addEventListener(
 let declarationDetails: { date?: string; performerId?: string } = {};
 let editingRoomType = "";
 let editingTemplateId = "",
-  importingTemplateId = "",
   editingRoomId = "",
   selectedRoom = "",
   editingCompletionId = "";
@@ -308,12 +307,7 @@ function dialog() {
     return "";
   let body = "";
   if (modal === "task-editor") {
-    body = taskEditor(
-      state,
-      lang,
-      editingTaskId,
-      catalog?.templates.find((x) => x.id === importingTemplateId),
-    );
+    body = taskEditor(state, lang, editingTaskId);
   } else if (modal === "room-editor") {
     body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || []);
   } else if (modal === "room-type-editor") {
@@ -529,7 +523,6 @@ function bind() {
       button.onclick = () => {
         if (!canConfigureTasks(state)) return;
         editingTaskId = button.dataset.editTask!;
-        importingTemplateId = "";
         modal = "task-editor";
         render();
       };
@@ -545,16 +538,55 @@ function bind() {
   );
   document
     .querySelectorAll<HTMLButtonElement>("[data-import-template]")
-    .forEach(
-      (button) =>
-        (button.onclick = () => {
-          if (!canConfigureTasks(state)) return;
-          importingTemplateId = button.dataset.importTemplate!;
-          editingTaskId = "";
+    .forEach((button) => {
+      button.onclick = async () => {
+        if (busy || !canConfigureTasks(state)) return;
+        const model = catalog?.templates.find(
+          (model) => model.id === button.dataset.importTemplate,
+        );
+        if (!model) return;
+        busy = true;
+        button.disabled = true;
+        let added: State | null = null;
+        try {
+          added = await mutate("task-import", {
+            templateId: model.id,
+            language: lang,
+            name: model.name[lang],
+            configs: Object.fromEntries(
+              activeRooms(state).flatMap((room) => {
+                const config = model.presets[room.type || "custom"];
+                return config ? [[room.id, config]] : [];
+              }),
+            ),
+          });
+        } catch {
+          // A lost response or a concurrent import may already have created the copy.
+          try {
+            added = await loadHousehold();
+          } catch {
+            /* Keep retry available. */
+          }
+        } finally {
+          busy = false;
+        }
+        const copy = added?.tasks.find(
+          (task) => !task.archived && task.originTemplateId === model.id,
+        );
+        if (added && copy) {
+          persist(added);
+          editingTaskId = copy.id;
           modal = "task-editor";
+          notice = "";
+          focusOrigin = { attribute: "data-edit-task", value: copy.id };
           render();
-        }),
-    );
+        } else {
+          button.disabled = false;
+          notice = roomCopy[lang].taskError;
+          render();
+        }
+      };
+    });
   document.querySelectorAll<HTMLButtonElement>("[data-edit-template]").forEach(
     (button) =>
       (button.onclick = () => {
@@ -623,14 +655,8 @@ function bind() {
     "#task-editor-form",
     async (form) => {
       const input = readTaskInput(form, editingTaskId, lang);
-      persist(
-        await mutate(importingTemplateId ? "task-import" : "task-save", {
-          ...input,
-          ...(importingTemplateId ? { templateId: importingTemplateId } : {}),
-        }),
-      );
+      persist(await mutate("task-save", input));
       modal = "";
-      importingTemplateId = "";
     },
     roomCopy[lang].taskError,
   );

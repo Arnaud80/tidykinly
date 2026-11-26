@@ -140,6 +140,11 @@ Difficulty and impact use native 1–5 sliders. Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
 
+Adding a catalog task immediately saves its suggested room configuration and
+opens the task editor. Save applies subsequent adjustments; closing the editor
+keeps the added copy and discards only unsaved edits. Failed imports can be
+retried, and lost responses recover the existing copy without duplicating it.
+
 Declarations from a room preselect it. Other task entries start with no selected
 rooms and provide **Select all**. Duration and points are computed from the
 selected room settings, then recalculated by the database; clients cannot submit
