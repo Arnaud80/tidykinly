@@ -2,6 +2,7 @@ import {
   activeRooms,
   canConfigureTasks,
   availableTasks,
+  suggestedRoomTasks,
   configFor,
   configuredRooms,
   taskTotals,
@@ -264,17 +265,10 @@ export function templateEditor(
       "",
     )}</fieldset><label class="check"><input type="checkbox" name="published" ${model?.published ? "checked" : ""}>${c.published}</label><label class="check"><input type="checkbox" name="isDefault" ${model?.isDefault ? "checked" : ""}>${c.isDefault}</label>${footer(lang)}</form>`;
 }
-export function roomSuggestions(
-  state: State,
-  catalog: Catalog | null,
-  roomId: string,
-  lang: Lang,
-) {
+export function roomSuggestions(state: State, roomId: string, lang: Lang) {
   const c = roomCopy[lang],
     r = state.rooms.find((x) => x.id === roomId)!;
-  const suggestions = availableTasks(state, lang).filter(
-    (task) =>
-      !configFor(task, roomId) && task.suggestedPresets?.[r.type || "custom"],
-  );
-  return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map((task) => `<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join("") || `<p>${c.noSuggestions}</p>`}${footer(lang, c.save)}</form>`;
+  const suggestions = suggestedRoomTasks(state, roomId, lang);
+  if (!suggestions.length) return "";
+  return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map((task) => `<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join("")}${footer(lang, c.save)}</form>`;
 }

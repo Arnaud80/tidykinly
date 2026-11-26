@@ -174,14 +174,13 @@ for (const lang of ["fr", "en"] as const) {
     await d
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
-    await expect(d).toContainText(en ? "No suggestions" : "Aucune suggestion");
-    await d
-      .getByRole("button", {
-        name: en ? "Save" : "Enregistrer",
-        exact: true,
-      })
-      .click();
+    await expect(d).toHaveCount(0);
+    await expect(page.locator("#room-suggestions-form")).toHaveCount(0);
     await expect(page.locator(".room-setting-row")).toHaveCount(7);
+    await page.locator(".room-setting-row").last().scrollIntoViewIfNeeded();
+    await page.screenshot({
+      path: `/tmp/tidykinly-room-saved-no-dialog-${lang}-${page.viewportSize()!.width}.png`,
+    });
     const last = page.locator("[data-archive-room]").last();
     page.once("dialog", (d) => d.accept());
     await last.click();

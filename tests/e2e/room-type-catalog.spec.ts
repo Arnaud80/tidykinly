@@ -66,7 +66,8 @@ for (const lang of ["fr", "en"] as const)
       await page.locator('[data-edit-room=""]').click();
       await d.locator("[name=type]").selectOption(typeId);
       await d.locator("[type=submit]").click();
-      await page.locator("#room-suggestions-form [type=submit]").click();
+      await expect(d).toHaveCount(0);
+      await expect(page.locator("#room-suggestions-form")).toHaveCount(0);
       const state = (await client.rpc("household_snapshot")).data,
         room = state.rooms.find((r: any) => r.type === typeId);
       await page.locator(`[data-edit-room-type="${typeId}"]`).click();
