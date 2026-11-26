@@ -3,6 +3,7 @@ import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import {
   taskCatalog,
+  bindTaskPicker,
   taskEditor,
   readTaskInput,
   bindConfigForm,
@@ -467,6 +468,7 @@ async function applyHouseImage(action: string, payload: unknown) {
   }
 }
 function bind() {
+  bindTaskPicker();
   document
     .querySelector("#discard-invitation")
     ?.addEventListener("click", () => {
@@ -528,6 +530,8 @@ function bind() {
       button.onclick = () => {
         if (!canConfigureTasks(state)) return;
         editingTaskId = button.dataset.editTask!;
+        if (button.closest('[role="menu"]'))
+          focusOrigin = { attribute: "id", value: "add-task-button" };
         modal = "task-editor";
         render();
       };
@@ -603,7 +607,11 @@ function bind() {
   );
   document
     .querySelector("[data-refresh-catalog]")
-    ?.addEventListener("click", () => void refreshCatalog().then(render));
+    ?.addEventListener("click", async () => {
+      await refreshCatalog();
+      render();
+      if (!modal) document.getElementById("add-task-button")?.focus();
+    });
   for (const [attribute, name] of [
     ["data-archive-room", "room-archive"],
     ["data-archive-task", "task-archive"],
@@ -1403,5 +1411,10 @@ if (failedOAuthFlow) {
 render();
 void restore();
 setInterval(() => {
-  if (authenticated && !modal) void restore();
+  if (
+    authenticated &&
+    !modal &&
+    !document.querySelector("#task-add-menu:not([hidden])")
+  )
+    void restore();
 }, 60000);
