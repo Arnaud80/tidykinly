@@ -285,16 +285,56 @@ test("names require only the input language and renaming invalidates outdated tr
   );
 });
 
-test('per-room settings determine totals, due dates and cleanliness independently', async () => {
- const {configFor,taskTotals}=await import('../src/domain.ts');
- const s=demoState(),task=s.tasks[0];
- task.configs={living:{minutes:7,difficulty:4,frequencyDays:1,factor:5},bedroom:{minutes:9,difficulty:2,frequencyDays:14,factor:1}};
- assert.deepEqual(taskTotals(s,task),{minutes:16,points:46});
- const next=declare(s,{requestId:'calculated',taskId:task.id,performerId:'lea',roomIds:['living'],performedAt:new Date().toISOString(),minutes:999});
- assert.equal(next.completions.at(-1)!.minutes,7);assert.equal(next.completions.at(-1)!.points,28);assert.equal(next.completions.at(-1)!.roomDetails![0].factor,5);
- assert.equal(configFor(task,'bedroom')!.frequencyDays,14);
- s.initial['vacuum:living']=new Date(Date.now()-3*DAY).toISOString();
- s.initial['vacuum:bedroom']=new Date(Date.now()-3*DAY).toISOString();
- assert.equal(roomScore(s,'living'),0);assert.equal(roomScore(s,'bedroom'),100);
- const before=houseScore(s);s.rooms.find(r=>r.id==='living')!.archived=true;assert.notEqual(houseScore(s),before);
+test("per-room settings determine totals, due dates and cleanliness independently", async () => {
+  const { configFor, taskTotals } = await import("../src/domain.ts");
+  const s = demoState(),
+    task = s.tasks[0];
+  task.configs = {
+    living: { minutes: 7, difficulty: 4, frequencyDays: 1, factor: 5 },
+    bedroom: { minutes: 9, difficulty: 2, frequencyDays: 14, factor: 1 },
+  };
+  assert.deepEqual(taskTotals(s, task), { minutes: 16, points: 46 });
+  const next = declare(s, {
+    requestId: "calculated",
+    taskId: task.id,
+    performerId: "lea",
+    roomIds: ["living"],
+    performedAt: new Date().toISOString(),
+    minutes: 999,
+  });
+  assert.equal(next.completions.at(-1)!.minutes, 7);
+  assert.equal(next.completions.at(-1)!.points, 28);
+  assert.equal(next.completions.at(-1)!.roomDetails![0].factor, 5);
+  assert.equal(configFor(task, "bedroom")!.frequencyDays, 14);
+  s.initial["vacuum:living"] = new Date(Date.now() - 3 * DAY).toISOString();
+  s.initial["vacuum:bedroom"] = new Date(Date.now() - 3 * DAY).toISOString();
+  assert.equal(roomScore(s, "living"), 0);
+  assert.equal(roomScore(s, "bedroom"), 100);
+  const before = houseScore(s);
+  s.rooms.find((r) => r.id === "living")!.archived = true;
+  assert.notEqual(houseScore(s), before);
+});
+
+test("room suggestions only include translated, active tasks with a copied compatible preset", async () => {
+  const { suggestedRoomTasks } = await import("../src/domain.ts");
+  const state = demoState();
+  state.rooms.push({
+    id: "bedroom-2",
+    type: "bedroom",
+    name: { fr: "Chambre 2", en: "Bedroom 2" },
+    icon: "🛏️",
+  });
+  assert.deepEqual(suggestedRoomTasks(state, "bedroom-2", "fr"), []);
+  const task = state.tasks[0];
+  task.suggestedPresets = {
+    bedroom: { minutes: 10, difficulty: 3, frequencyDays: 7, factor: 3 },
+  };
+  assert.deepEqual(
+    suggestedRoomTasks(state, "bedroom-2", "fr").map((t) => t.id),
+    [task.id],
+  );
+  delete task.name.en;
+  assert.deepEqual(suggestedRoomTasks(state, "bedroom-2", "en"), []);
+  task.archived = true;
+  assert.deepEqual(suggestedRoomTasks(state, "bedroom-2", "fr"), []);
 });

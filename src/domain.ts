@@ -507,3 +507,17 @@ export function validateConfig(c: TaskConfig) {
   )
     throw new Error("invalid_task_settings");
 }
+
+export function suggestedRoomTasks(
+  state: State,
+  roomId: string,
+  language: "fr" | "en",
+): Task[] {
+  const room = activeRooms(state).find((room) => room.id === roomId);
+  if (!room) return [];
+  return availableTasks(state, language).filter(
+    (task) =>
+      !configFor(task, roomId) &&
+      !!task.suggestedPresets?.[room.type || "custom"],
+  );
+}

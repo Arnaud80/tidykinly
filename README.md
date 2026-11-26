@@ -131,6 +131,8 @@ GitHub Actions builds its own disposable Docker stack, runs the local smoke chec
 **Settings → Rooms** supports 1–10 active rooms, repeated types and custom names.
 New households start with Bedroom, Kitchen, Bathroom and Toilet. Existing homes
 retain their rooms. Archive rooms and tasks to preserve historical references.
+After adding a room, task selection opens only when compatible household tasks
+are available in the current language; otherwise the room is simply saved.
 
 **Settings → Household tasks** lets owners and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s

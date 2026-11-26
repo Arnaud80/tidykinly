@@ -15,6 +15,7 @@ import { roomCopy } from "./task-copy.ts";
 import { taskCatalogAction } from "./api.ts";
 import {
   activeRooms,
+  suggestedRoomTasks,
   configuredRooms,
   configFor,
   taskTotals,
@@ -316,7 +317,11 @@ function dialog() {
       catalog?.roomTypes?.find((type) => type.type === editingRoomType),
     );
   } else if (modal === "room-suggestions") {
-    body = roomSuggestions(state, catalog, editingRoomId, lang);
+    if (!suggestedRoomTasks(state, editingRoomId, lang).length) {
+      modal = "";
+      return "";
+    }
+    body = roomSuggestions(state, editingRoomId, lang);
   } else if (modal === "template-editor") {
     body = templateEditor(
       lang,
@@ -747,7 +752,9 @@ function bind() {
       );
       if (!editingRoomId) {
         editingRoomId = state.rooms.find((r) => !previous.has(r.id))!.id;
-        modal = "room-suggestions";
+        modal = suggestedRoomTasks(state, editingRoomId, lang).length
+          ? "room-suggestions"
+          : "";
       } else modal = "";
     },
     roomCopy[lang].roomError,

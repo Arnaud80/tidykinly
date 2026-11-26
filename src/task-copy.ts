@@ -32,8 +32,6 @@ export const roomCopy = {
     private: "Créer une tâche privée",
     copy: "Une copie privée, librement adaptable à votre foyer.",
     suggestions: "Sélectionner les tâches à associer",
-    noSuggestions:
-      "Aucune suggestion. Vous pouvez associer les tâches manuellement.",
     review: "Vérifiez les réglages proposés.",
     needsReview: "Réglages migrés : à vérifier",
     admin: "Administration",
@@ -101,7 +99,6 @@ export const roomCopy = {
     private: "Create a private task",
     copy: "A private copy you can adapt to your household.",
     suggestions: "Select tasks to assign",
-    noSuggestions: "No suggestions. You can assign tasks manually.",
     review: "Review the suggested settings.",
     needsReview: "Migrated settings: review needed",
     admin: "Administration",

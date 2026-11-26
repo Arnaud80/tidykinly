@@ -263,6 +263,12 @@ Return keyboard focus to the newly available task-edit control when closing.
 Room-creation association suggestions retain their existing confirmation flow.
 
 Room-creation task selection uses “Sélectionner les tâches à associer” / “Select
-tasks to assign” and the shared “Enregistrer” / “Save” action. Apply to populated
-and empty selections in both locales; preserve the existing association behavior.
+tasks to assign” and the shared “Enregistrer” / “Save” action. Apply to selections with available tasks in both locales; preserve the existing
+association behavior.
 Archived prototypes retain their historical wording.
+
+After room creation, skip task selection entirely when there are no available
+compatible suggestions in the current locale. Save the room and use the ordinary
+success feedback; never show an empty selection dialog or send an empty assignment
+request. Use the same suggestion helper to decide whether to open and to render
+the dialog. Populated selections retain the approved title and Save action.

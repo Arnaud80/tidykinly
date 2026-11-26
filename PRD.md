@@ -700,3 +700,15 @@ le titre « Sélectionner les tâches à associer » et l’action « Enregistre
 Équivalents anglais : « Select tasks to assign » et « Save ». La sélection et
 l’enregistrement des associations restent inchangés, y compris en l’absence
 de suggestions. Les prototypes archivés conservent leurs libellés historiques.
+
+### Journal — 26 novembre 2026, aucune fenêtre sans tâche à associer
+
+Le porteur demande de supprimer la fenêtre de sélection lorsqu’aucune tâche
+n’est suggérée après la création d’une pièce. La pièce est enregistrée directement
+et le formulaire se ferme avec le retour de succès habituel ; aucune seconde
+confirmation ni requête d’association vide n’est nécessaire. S’il existe des
+tâches disponibles dans la langue courante et compatibles avec le type créé,
+la sélection conserve le titre « Sélectionner les tâches à associer » et le
+bouton « Enregistrer ». Le calcul de disponibilité est partagé entre le choix
+d’ouverture et le rendu pour éviter une fenêtre vide, y compris en changeant
+la langue. Les tâches archivées ou non traduites ne déclenchent pas la fenêtre.
