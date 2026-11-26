@@ -276,5 +276,5 @@ export function roomSuggestions(
     (task) =>
       !configFor(task, roomId) && task.suggestedPresets?.[r.type || "custom"],
   );
-  return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map((task) => `<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join("") || `<p>${c.noSuggestions}</p>`}${footer(lang, c.confirm)}</form>`;
+  return `<h2>${c.suggestions} · ${esc(r.name[lang])}</h2><form id="room-suggestions-form">${suggestions.map((task) => `<label class="check"><input type="checkbox" name="suggestedTasks" value="${esc(task.id)}" checked>${esc(task.name[lang])}</label>`).join("") || `<p>${c.noSuggestions}</p>`}${footer(lang, c.save)}</form>`;
 }

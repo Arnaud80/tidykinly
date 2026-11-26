@@ -261,3 +261,8 @@ the newly added task. Disable duplicate import while pending; recover a saved
 copy after a lost response and keep retry available after a failed import.
 Return keyboard focus to the newly available task-edit control when closing.
 Room-creation association suggestions retain their existing confirmation flow.
+
+Room-creation task selection uses “Sélectionner les tâches à associer” / “Select
+tasks to assign” and the shared “Enregistrer” / “Save” action. Apply to populated
+and empty selections in both locales; preserve the existing association behavior.
+Archived prototypes retain their historical wording.

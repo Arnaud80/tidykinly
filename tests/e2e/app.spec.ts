@@ -154,11 +154,17 @@ for (const lang of ["fr", "en"] as const) {
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
     await expect(d.getByRole("heading")).toContainText(
-      en ? "Suggested tasks" : "Tâches suggérées",
+      en ? "Select tasks to assign" : "Sélectionner les tâches à associer",
+    );
+    await page.screenshot({
+      path: `/tmp/tidykinly-room-assignment-${lang}-${page.viewportSize()!.width}.png`,
+    });
+    expect(await d.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
     );
     await d
       .getByRole("button", {
-        name: en ? "Confirm assignments" : "Confirmer les associations",
+        name: en ? "Save" : "Enregistrer",
         exact: true,
       })
       .click();
@@ -171,7 +177,7 @@ for (const lang of ["fr", "en"] as const) {
     await expect(d).toContainText(en ? "No suggestions" : "Aucune suggestion");
     await d
       .getByRole("button", {
-        name: en ? "Confirm assignments" : "Confirmer les associations",
+        name: en ? "Save" : "Enregistrer",
         exact: true,
       })
       .click();

@@ -692,3 +692,11 @@ créé la copie, retrouver cette copie et ouvrir son édition sans doublon. La
 confirmation des associations proposée après l’ajout d’une pièce reste inchangée.
 Recette : FR/EN mobile/ordinateur, ajout puis édition/enregistrement, fermeture
 sans enregistrer, persistance après rechargement et reprise après erreur réseau.
+
+### Journal — 26 novembre 2026, libellés après ajout d’une pièce
+
+À la demande du porteur, la sélection des tâches après ajout d’une pièce porte
+le titre « Sélectionner les tâches à associer » et l’action « Enregistrer ».
+Équivalents anglais : « Select tasks to assign » et « Save ». La sélection et
+l’enregistrement des associations restent inchangés, y compris en l’absence
+de suggestions. Les prototypes archivés conservent leurs libellés historiques.
