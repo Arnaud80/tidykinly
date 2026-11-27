@@ -314,3 +314,9 @@ sign-in email input, including invitation sign-in. Transfer only that current
 value through the DOM; never copy the password or persist an extra address.
 An empty sign-in email or expired-link entry starts with an empty field. The
 archived prototype retains its original approved behavior.
+
+The new-password dialog identifies the verified target account below its heading:
+“Compte concerné :” / “Account:”, followed by escaped email text. Use the recovery
+client's verified user, independently from the initiating form or ordinary browser
+session. Wrap long addresses at narrow widths. Do not add an address to neutral
+request confirmation or invalid-link states. Archived mockups stay unchanged.

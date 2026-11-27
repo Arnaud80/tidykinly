@@ -51,7 +51,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Depuis la connexion ordinaire ou liée à une invitation, « Mot de passe oublié ? » ouvre une demande par e-mail, préremplie avec l’adresse actuellement saisie dans la connexion et toujours modifiable. Aucun accès depuis l’inscription. L’envoi réussi affiche une confirmation neutre, sans révéler l’existence d’un compte, et uniquement « Retour à la connexion ».
 - Supabase envoie le lien de récupération, à usage unique et soumis à son expiration et ses limites d’envoi. L’e-mail réutilise l’identité et la langue du compte (français par défaut) ; le retour web conserve la langue de la demande.
-- Un lien valide ouvre deux champs : nouveau mot de passe (minimum huit caractères) et confirmation. Réutiliser les pictogrammes œil, l’autocomplétion de nouveau mot de passe, le focus vert et des erreurs localisées permettant de réessayer sans détacher les champs.
+- Un lien valide rappelle l’adresse e-mail du compte vérifié par Supabase, puis ouvre deux champs : nouveau mot de passe (minimum huit caractères) et confirmation. Réutiliser les pictogrammes œil, l’autocomplétion de nouveau mot de passe, le focus vert et des erreurs localisées permettant de réessayer sans détacher les champs.
 - Un lien invalide, expiré ou utilisé permet de demander un nouveau lien. La réussite annonce le changement et propose une connexion explicite ; aucune adhésion automatique au foyer. Les invitations en attente restent conservées.
 - La session temporaire de récupération reste uniquement en mémoire et ne remplace pas un autre compte déjà connecté. Nettoyer les jetons et les erreurs de l’URL ; aucune donnée de foyer n’est chargée dans ce parcours. Fermer termine la session temporaire. Recharger après consommation du lien interrompt le parcours : demander un nouveau lien, sans conserver de jeton de récupération supplémentaire dans le navigateur.
 - Décliner les états attente, envoi en cours, succès, erreur/réessai et lien expiré en FR/EN sur mobile/ordinateur. Aucun changement du périmètre V2 ni des droits des foyers.
@@ -797,3 +797,17 @@ connexions ordinaires et par invitation, FR/EN, mobile/ordinateur.
 Validation de la correction : build et 12 tests navigateur de récupération
 réussis, couvrant la reprise/modification de l’adresse, l’absence de mot de passe
 transféré, l’adresse vide et le parcours d’invitation avec envoi réel local.
+
+### Journal — 27 novembre 2026, compte concerné par le nouveau mot de passe
+
+Le porteur demande de rappeler l’adresse du compte dans « Choisir un nouveau
+mot de passe ». Afficher « Compte concerné : adresse » / « Account: address »
+sous le titre, uniquement après vérification de l’utilisateur du lien par
+Supabase. Ne pas utiliser la saisie de connexion ni l’identité d’une autre
+session du navigateur comme source. Échapper l’adresse et permettre son retour
+à la ligne sur mobile. Les confirmations neutres et liens invalides ne révèlent
+pas d’adresse. L’archive de prototype conserve son rendu approuvé initial.
+
+Validation du rappel : 56 tests techniques, build et 12 parcours navigateur de
+récupération réussis ; captures FR mobile et EN ordinateur inspectées, avec
+une adresse longue et une autre session présente sur ordinateur.

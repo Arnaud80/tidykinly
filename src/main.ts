@@ -56,6 +56,7 @@ const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
 let recoveryActive = recoveryReturn.active;
 let recoveryReady = false;
+let recoveryAccountEmail = "";
 let recoveryPending = false;
 if (recoveryActive) {
   lang = recoveryReturn.language;
@@ -326,7 +327,7 @@ function dialog() {
     else if (modal === "recovery-sent")
       body = `<h2>${t("recoverySent")}</h2><p role="status">${t("recoverySentHelp")}</p>${back}`;
     else if (modal === "recovery-reset")
-      body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
+      body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<p class="recovery-account">${t("recoveryAccount")} <strong>${esc(recoveryAccountEmail)}</strong></p><form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
     else if (modal === "recovery-success")
       body = `<h2>${t("recoverySuccess")}</h2><p role="status">${t("recoverySuccessHelp")}</p><button class="primary" data-recovery-back>${t("connect")}</button>`;
     else body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
@@ -537,6 +538,7 @@ function bind() {
         // Drop the temporary recovery session. The ordinary account session is untouched.
         await recoveryAuth.signOut({ scope: "local" });
         recoveryReady = false;
+        recoveryAccountEmail = "";
         modal = "recovery-success";
       } else {
         const { error } = await supabase!.auth.resetPasswordForEmail(String(fields.get("email")).trim(), {
@@ -1417,7 +1419,8 @@ async function initializeRecovery() {
     const { data, error } = await recoveryAuth.setSession({ access_token: recoveryReturn.accessToken, refresh_token: recoveryReturn.refreshToken });
     if (error || !data.session) throw error || new Error("recovery_expired");
     const verified = await recoveryAuth.getUser();
-    if (verified.error || !verified.data.user) throw new Error("recovery_expired");
+    if (verified.error || !verified.data.user?.email) throw new Error("recovery_expired");
+    recoveryAccountEmail = verified.data.user.email;
     recoveryReady = true;
     modal = "recovery-reset";
   } catch {
@@ -1433,6 +1436,7 @@ async function leaveRecovery(signIn: boolean) {
   if (recoveryPending) return;
   if (recoveryAuth) await recoveryAuth.signOut({ scope: "local" });
   recoveryReady = false;
+  recoveryAccountEmail = "";
   recoveryActive = false;
   modal = signIn ? "auth" : "";
   notice = "";

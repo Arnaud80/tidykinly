@@ -109,6 +109,8 @@ for (const language of ['fr', 'en']) {
    }
    await reset.goto(link!);
    await expect(reset.locator('#recovery-password')).toBeVisible();
+   await expect(reset.locator('.recovery-account')).toHaveText(`${fr ? 'Compte concerné :' : 'Account:'} ${email}`);
+   await expect(reset.locator('.recovery-account')).not.toContainText(other.data.user!.email!);
    expect(reset.url()).not.toMatch(/access_token|refresh_token|flow=recovery/);
    const storedAccount=await reset.evaluate(()=>{
     const key=Object.keys(localStorage).find(k=>k.includes('auth-token'));
@@ -147,7 +149,7 @@ for (const language of ['fr', 'en']) {
    expect(await reset.evaluate(()=>(window as any).recoveryRemoved)).toBe(false);
    await reset.unroute('**/auth/v1/user');
    expect(await reset.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-   await reset.screenshot({path:`test-results/recovery-reset-${language}-${info.project.name}.png`,fullPage:true});
+   await reset.getByRole('dialog').screenshot({path:`test-results/recovery-reset-${language}-${info.project.name}.png`});
    await reset.locator('#recovery-form [type=submit]').click();
    await expect(reset.getByRole('dialog')).toContainText(fr?'Mot de passe modifié':'Password changed');
    await expect(reset.locator('#setup-form')).toHaveCount(0);

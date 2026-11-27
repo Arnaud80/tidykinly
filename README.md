@@ -98,7 +98,7 @@ npm run preprod:seed   # Add missing local fixtures without resetting existing r
 Sign in exposes **Forgot your password?** in both languages. The recovery form
 prefills the current sign-in email and keeps it editable; no password is copied. Successful requests
 show the same neutral confirmation for known and unknown addresses. Local Auth
-emails are captured at http://127.0.0.1:55324. Open the reset link, enter and confirm
+emails are captured at http://127.0.0.1:55324. Open the reset link, check the verified account email shown in the dialog, enter and confirm
 a password of at least eight characters, then sign in explicitly. Requests use
 the interface language for the return page and the account language for email.
 
