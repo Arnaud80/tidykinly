@@ -1244,3 +1244,5 @@ body:has(dialog) {
 
 /* Shared account navigation keeps a visible keyboard focus and 44 px target. */
 .recovery-back { display: block; min-height: 44px; margin: 12px auto 0; text-decoration: underline; }
+
+.recovery-account { overflow-wrap: anywhere; }
