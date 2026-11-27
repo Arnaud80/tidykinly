@@ -1241,3 +1241,8 @@ body:has(dialog) {
 .task-add-menu [role=menuitem]:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
 .task-add-menu small { color: inherit; }
 .task-add-separator { margin: 6px 0; border-top: 1px solid #dfe4d8; }
+
+/* Shared account navigation keeps a visible keyboard focus and 44 px target. */
+.recovery-back { display: block; min-height: 44px; margin: 12px auto 0; text-decoration: underline; }
+
+.recovery-account { overflow-wrap: anywhere; }
