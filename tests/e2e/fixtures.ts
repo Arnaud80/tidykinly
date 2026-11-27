@@ -8,6 +8,8 @@ import { requireLocalSupabase } from "../../scripts/local-target.mjs";
 if (existsSync(".env.local")) process.loadEnvFile(".env.local");
 
 export async function signIn(page: Page, email: string, password: string) {
+  // Do not navigate away while a previous account's sign-out is still pending.
+  await expect(page.locator("#logout")).toHaveCount(0);
   await page.goto("/");
   await page.getByRole("button", { name: "Se connecter", exact: true }).click();
   await page.locator("#auth-form").getByLabel("Adresse e-mail").fill(email);

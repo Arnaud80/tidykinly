@@ -811,3 +811,17 @@ pas d’adresse. L’archive de prototype conserve son rendu approuvé initial.
 Validation du rappel : 56 tests techniques, build et 12 parcours navigateur de
 récupération réussis ; captures FR mobile et EN ordinateur inspectées, avec
 une adresse longue et une autre session présente sur ordinateur.
+
+### Journal — 27 novembre 2026, fiabilisation de la recette CI
+
+La CI de la révision du rappel a réussi 113 parcours sur 114 ; le test existant
+de passage du responsable à un adulte a expiré lors de la reconnexion. Son aide
+rechargeait la page immédiatement après le clic de déconnexion, avant d’attendre
+la fin de l’action asynchrone. Attendre la disparition de la commande de compte
+connecté avant toute navigation dans l’aide de connexion. Aucun changement du
+comportement produit ni des droits ; le parcours de récupération et son rappel
+d’adresse ont réussi dans cette même CI.
+
+Le scénario en échec est rejoué cinq fois sur ordinateur et cinq fois sur
+mobile après correction : dix réussites. La suite navigateur complète est
+relancée sur cette aide partagée.
