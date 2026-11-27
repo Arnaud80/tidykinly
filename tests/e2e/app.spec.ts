@@ -228,6 +228,7 @@ test("administrator publishes a template and defaults, household copies remain i
   await d.locator("[name=published]").check();
   await d.locator("[name=isDefault]").check();
   await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(d).not.toBeVisible();
   const model = (
     await client.rpc("task_catalog", { action: "list", payload: {} })
   ).data.templates.find((x: any) => x.name.en === "Acceptance template");
@@ -241,6 +242,7 @@ test("administrator publishes a template and defaults, household copies remain i
     await page.locator(`[data-edit-template="${model.id}"]`).click();
     await d.locator("[name=fr]").fill("Modèle renommé");
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(d).not.toBeVisible();
     const household = (await client.rpc("household_snapshot")).data;
     expect(
       household.tasks.find((x: any) => x.originTemplateId === model.id).name.fr,
