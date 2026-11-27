@@ -1,4 +1,5 @@
 import "./style.css";
+import { cleanRecoveryReturn, recoveryRedirect } from "./password-recovery.ts";
 import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import {
@@ -37,6 +38,8 @@ import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
 import { houseImageSettings, houseImageCopy } from "./house-images.ts";
 import { messages, type Lang } from "./i18n.ts";
 import {
+  recoveryAuth,
+  recoveryReturn,
   environment,
   loadHousehold,
   mutate,
@@ -51,6 +54,15 @@ import {
 } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
+let recoveryActive = recoveryReturn.active;
+let recoveryReady = false;
+let recoveryAccountEmail = "";
+let recoveryPending = false;
+if (recoveryActive) {
+  lang = recoveryReturn.language;
+  localStorage.setItem("tidykinly.lang", lang);
+  window.history.replaceState(null, "", cleanRecoveryReturn(new URL(location.href)));
+}
 let authenticated = false;
 let householdFailed = false;
 let invitations: Invitation[] = [];
@@ -296,19 +308,30 @@ function passwordVisibilityIcon(visible: boolean) {
 function passwordField(
   id: string,
   name: string,
-  labelKey: "password" | "confirmPassword",
+  labelKey: "password" | "confirmPassword" | "newPassword",
   signup: boolean,
 ) {
-  return `<div class="password-field"><label for="${id}">${t(labelKey)}</label><div class="password-control"><input id="${id}" type="password" name="${name}" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"${labelKey === "confirmPassword" ? ' aria-describedby="password-error"' : ""}><button type="button" class="password-toggle" data-password-toggle aria-controls="${id}" aria-pressed="false" aria-label="${t("show")}: ${t(labelKey)}">${passwordVisibilityIcon(false)}</button></div></div>`;
+  return `<div class="password-field"><label for="${id}">${t(labelKey)}</label><div class="password-control"><input id="${id}" type="password" name="${name}" minlength="8" required autocomplete="${signup ? "new-password" : "current-password"}"${id.startsWith("recovery-") ? ' aria-describedby="recovery-help password-error"' : labelKey === "confirmPassword" ? ' aria-describedby="password-error"' : ""}><button type="button" class="password-toggle" data-password-toggle aria-controls="${id}" aria-pressed="false" aria-label="${t("show")}: ${t(labelKey)}">${passwordVisibilityIcon(false)}</button></div></div>`;
 }
 function dialog() {
   if (
     !modal ||
-    (!live && !["auth", "signup", "invitation-auth", "setup"].includes(modal))
+    (!live && !["auth", "signup", "invitation-auth", "setup", "recovery-request", "recovery-sent", "recovery-reset", "recovery-expired", "recovery-success"].includes(modal))
   )
     return "";
   let body = "";
-  if (modal === "task-editor") {
+  if (modal.startsWith("recovery-")) {
+    const back = `<button type="button" class="text-button recovery-back" data-recovery-back>${t("recoveryBack")}</button>`;
+    if (modal === "recovery-request")
+      body = `<h2>${t("forgotPassword")}</h2>${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="recovery-form" data-intent="recovery-request" data-language="${lang}"><label for="recovery-email">${t("email")}<input id="recovery-email" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><p id="recovery-error" role="alert" class="form-error"></p><div class="dialog-actions"><button type="submit" class="primary">${t("recoverySend")}</button></div></form>`}${back}`;
+    else if (modal === "recovery-sent")
+      body = `<h2>${t("recoverySent")}</h2><p role="status">${t("recoverySentHelp")}</p>${back}`;
+    else if (modal === "recovery-reset")
+      body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<p class="recovery-account">${t("recoveryAccount")} <strong>${esc(recoveryAccountEmail)}</strong></p><form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
+    else if (modal === "recovery-success")
+      body = `<h2>${t("recoverySuccess")}</h2><p role="status">${t("recoverySuccessHelp")}</p><button class="primary" data-recovery-back>${t("connect")}</button>`;
+    else body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
+  } else if (modal === "task-editor") {
     body = taskEditor(state, lang, editingTaskId);
   } else if (modal === "room-editor") {
     body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || []);
@@ -361,7 +384,7 @@ function dialog() {
     body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "auth" || modal === "signup") {
     const signup = modal === "signup";
-    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t(pendingInvite && invitedEmail && invitationCanConfirm ? "invitedSignupHelp" : "signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${!signup && (pendingInvite || wantsInvitation) ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required value="${esc(pendingInvite ? invitedEmail : "")}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${pendingInvite && invitedEmail ? `<label for="auth-name">${t("yourName")}<input id="auth-name" name="memberName" maxlength="60" autocomplete="given-name" required></label>` : ""}${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(pendingInvite && invitedEmail ? (signup ? "signupJoin" : "signinJoin") : signup ? "signup" : "connect")}</button></div></form><p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
+    body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t(pendingInvite && invitedEmail && invitationCanConfirm ? "invitedSignupHelp" : "signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${!signup && (pendingInvite || wantsInvitation) ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required value="${esc(pendingInvite ? invitedEmail : "")}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${pendingInvite && invitedEmail ? `<label for="auth-name">${t("yourName")}<input id="auth-name" name="memberName" maxlength="60" autocomplete="given-name" required></label>` : ""}${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(pendingInvite && invitedEmail ? (signup ? "signupJoin" : "signinJoin") : signup ? "signup" : "connect")}</button></div></form>${!signup ? `<button type="button" class="text-button recovery-back" data-recovery-request>${t("forgotPassword")}</button>` : ""}<p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
     body = setupBody();
   } else if (modal.startsWith("room:")) {
@@ -383,9 +406,9 @@ function dialog() {
   return `<dialog open aria-modal="true" aria-labelledby="dialog-title"><button class="close" data-close aria-label="${t("back")}">×</button><div>${body.replace("<h2>", '<h2 id="dialog-title">')}</div></dialog><div class="backdrop"></div>`;
 }
 function render() {
-  const currentForm = document.querySelector<HTMLFormElement>("#auth-form");
+  const currentForm = document.querySelector<HTMLFormElement>("#auth-form, #recovery-form");
   const intent =
-    modal === "signup" ? "signup" : modal === "auth" ? "login" : null;
+    modal === "signup" ? "signup" : modal === "auth" ? "login" : ["recovery-request", "recovery-reset"].includes(modal) ? modal : null;
   // Generated-password tracking depends on continuous DOM attachment, not only
   // node identity or retained values. Do not rebuild an open account dialog.
   if (
@@ -420,7 +443,7 @@ function render() {
   if (!live || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.11.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.12.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -449,6 +472,8 @@ function render() {
   }
 }
 function close() {
+  if (recoveryPending) return;
+  if (recoveryActive) { void leaveRecovery(false); return; }
   modal = "";
   duplicate = false;
   render();
@@ -468,6 +493,70 @@ async function applyHouseImage(action: string, payload: unknown) {
   }
 }
 function bind() {
+  document.querySelectorAll<HTMLButtonElement>("[data-recovery-request]").forEach(button => {
+    button.onclick = () => {
+      if (busy || recoveryPending) return;
+      const email = document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
+      modal = "recovery-request";
+      notice = "";
+      render();
+      const recoveryEmail = document.querySelector<HTMLInputElement>("#recovery-email");
+      if (recoveryEmail) recoveryEmail.value = email;
+    };
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-recovery-back]").forEach(button => {
+    button.onclick = () => { if (!recoveryPending) void leaveRecovery(true); };
+  });
+  const recoveryForm = document.querySelector<HTMLFormElement>("#recovery-form");
+  if (recoveryForm) recoveryForm.onsubmit = async event => {
+    event.preventDefault();
+    if (busy || recoveryPending) return;
+    const resetting = recoveryForm.dataset.intent === "recovery-reset";
+    const fields = new FormData(recoveryForm);
+    const errorNode = recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
+    errorNode.textContent = "";
+    if (resetting && fields.get("password") !== fields.get("confirmPassword")) {
+      errorNode.textContent = t("passwordMismatch");
+      recoveryForm.querySelector<HTMLInputElement>("[name=confirmPassword]")!.focus();
+      return;
+    }
+    recoveryPending = true;
+    const controls = document.querySelectorAll<HTMLButtonElement>("dialog button, #language, .public-header button");
+    controls.forEach(button => button.disabled = true);
+    recoveryForm.setAttribute("aria-busy", "true");
+    try {
+      if (resetting) {
+        if (!recoveryReady || !recoveryAuth) throw new Error("recovery_expired");
+        const { error } = await recoveryAuth.updateUser({ password: String(fields.get("password")) });
+        if (error) {
+          if ([401, 403].includes(error.status || 0) || ["session_not_found", "refresh_token_not_found"].includes(error.code || "")) {
+            recoveryReady = false;
+            modal = "recovery-expired";
+          }
+          throw error;
+        }
+        // Drop the temporary recovery session. The ordinary account session is untouched.
+        await recoveryAuth.signOut({ scope: "local" });
+        recoveryReady = false;
+        recoveryAccountEmail = "";
+        modal = "recovery-success";
+      } else {
+        const { error } = await supabase!.auth.resetPasswordForEmail(String(fields.get("email")).trim(), {
+          redirectTo: recoveryRedirect(location.origin, lang),
+        });
+        if (error) throw error;
+        modal = "recovery-sent";
+      }
+      render();
+    } catch {
+      if (modal === "recovery-expired") render();
+      else errorNode.textContent = t(resetting ? "recoveryUpdateError" : "recoveryRequestError");
+    } finally {
+      recoveryPending = false;
+      recoveryForm.removeAttribute("aria-busy");
+      controls.forEach(button => button.disabled = false);
+    }
+  };
   bindTaskPicker();
   document
     .querySelector("#discard-invitation")
@@ -810,6 +899,7 @@ function bind() {
       }),
   );
   document.querySelector("#language")?.addEventListener("click", () => {
+    if (recoveryPending) return;
     lang = lang === "fr" ? "en" : "fr";
     localStorage.setItem("tidykinly.lang", lang);
     render();
@@ -821,6 +911,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
       (b.onclick = async () => {
+        if (busy || recoveryActive || recoveryPending) return;
         wantsInvitation = b.hasAttribute("data-auth-invitation");
         if (pendingInvite && ["signup", "auth"].includes(b.dataset.open!))
           await resolveInvitation();
@@ -1013,8 +1104,7 @@ function bind() {
         // Change the existing input in place: browser-managed fields stay attached.
         input.type = visible ? "text" : "password";
         button.setAttribute("aria-pressed", String(visible));
-        const labelKey =
-          input.name === "confirmPassword" ? "confirmPassword" : "password";
+        const labelKey = input.name === "confirmPassword" ? "confirmPassword" : input.id === "recovery-password" ? "newPassword" : "password";
         button.setAttribute(
           "aria-label",
           `${t(visible ? "hide" : "show")}: ${t(labelKey)}`,
@@ -1133,7 +1223,7 @@ function bind() {
         const flow = modal === "signup" ? "signup" : "auth";
         rememberOAuthFlow(sessionStorage, flow);
         const controls = document.querySelectorAll<HTMLButtonElement>(
-          "#auth-form button,[data-provider]",
+          "#auth-form button,[data-provider],[data-recovery-request]",
         );
         controls.forEach((button) => (button.disabled = true));
         try {
@@ -1322,7 +1412,40 @@ async function acceptPendingInvitation(name: string) {
   page = "home";
   await Promise.all([refreshCatalog(), refreshHouseImage()]);
 }
+async function initializeRecovery() {
+  recoveryPending = true;
+  try {
+    if (!recoveryAuth || recoveryReturn.failed || !recoveryReturn.accessToken || !recoveryReturn.refreshToken) throw new Error("recovery_expired");
+    const { data, error } = await recoveryAuth.setSession({ access_token: recoveryReturn.accessToken, refresh_token: recoveryReturn.refreshToken });
+    if (error || !data.session) throw error || new Error("recovery_expired");
+    const verified = await recoveryAuth.getUser();
+    if (verified.error || !verified.data.user?.email) throw new Error("recovery_expired");
+    recoveryAccountEmail = verified.data.user.email;
+    recoveryReady = true;
+    modal = "recovery-reset";
+  } catch {
+    modal = "recovery-expired";
+  } finally {
+    recoveryPending = false;
+    recoveryReturn.accessToken = "";
+    recoveryReturn.refreshToken = "";
+    render();
+  }
+}
+async function leaveRecovery(signIn: boolean) {
+  if (recoveryPending) return;
+  if (recoveryAuth) await recoveryAuth.signOut({ scope: "local" });
+  recoveryReady = false;
+  recoveryAccountEmail = "";
+  recoveryActive = false;
+  modal = signIn ? "auth" : "";
+  notice = "";
+  if (signIn) await resolveInvitation();
+  // Keep the explicit sign-in action; do not accept an invitation here.
+  render();
+}
 async function restore() {
+  if (recoveryActive) return;
   if (!supabase) return;
   const {
     data: { session },
@@ -1381,6 +1504,7 @@ if (
 )
   enableSignupTrace();
 window.addEventListener("hashchange", () => {
+  if (recoveryActive) return;
   const token = new URLSearchParams(location.hash.slice(1)).get("invite");
   if (token && /^[a-f0-9]{32}$/i.test(token)) {
     modal = "";
@@ -1398,7 +1522,7 @@ window.addEventListener("hashchange", () => {
   }
 });
 const callbackUrl = new URL(location.href);
-const failedOAuthFlow = consumeOAuthReturn(callbackUrl, sessionStorage);
+const failedOAuthFlow = recoveryActive ? null : consumeOAuthReturn(callbackUrl, sessionStorage);
 if (failedOAuthFlow) {
   window.history.replaceState(
     null,
@@ -1408,8 +1532,14 @@ if (failedOAuthFlow) {
   modal = failedOAuthFlow;
   notice = t("oauthError");
 }
-render();
-void restore();
+if (recoveryActive) {
+  modal = "recovery-reset";
+  render();
+  void initializeRecovery();
+} else {
+  render();
+  void restore();
+}
 setInterval(() => {
   if (
     authenticated &&
