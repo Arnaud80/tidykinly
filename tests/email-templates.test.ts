@@ -62,6 +62,10 @@ test('Auth subjects use the same language selection and copy as their bodies', a
   const subject = `{{ if eq .Data.language "en" }}Tidykinly — ${notificationEmail({kind,language:'en',origin}).subject}{{ else }}Tidykinly — ${notificationEmail({kind,language:'fr',origin}).subject}{{ end }}`;
   const block = `[auth.email.template.${kind}]\nsubject = ${JSON.stringify(subject)}`;
   assert.ok(local.includes(block));
-  if (kind === 'confirmation') assert.ok(production.includes(block));
+  if (['confirmation', 'recovery'].includes(kind)) assert.ok(production.includes(block));
  }
+});
+
+test("production recovery template matches the shared export", async () => {
+ assert.equal(await readFile("infrastructure/production/supabase/templates/recovery.html", "utf8"), await readFile("supabase/templates/recovery.html", "utf8"));
 });
