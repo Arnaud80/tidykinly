@@ -27,3 +27,7 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_X_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_X_SECRET)"
 email_optional = false
+
+[auth.email.template.recovery]
+subject = "{{ if eq .Data.language \"en\" }}Tidykinly — Reset your password{{ else }}Tidykinly — Réinitialisez votre mot de passe{{ end }}"
+content_path = "./supabase/templates/recovery.html"

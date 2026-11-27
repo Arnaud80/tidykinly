@@ -1,4 +1,4 @@
-# Tidykinly — 0.11.0
+# Tidykinly — 0.12.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -92,6 +92,26 @@ npm run preprod:seed   # Add missing local fixtures without resetting existing r
 ```
 
 `preprod:check` verifies fixture login, household isolation and that reseeding leaves snapshots unchanged. Browser tests create disposable authenticated households in the local database; they no longer exercise a browser-only demo.
+
+## Password recovery
+
+Sign in exposes **Forgot your password?** in both languages. Successful requests
+show the same neutral confirmation for known and unknown addresses. Local Auth
+emails are captured at http://127.0.0.1:55324. Open the reset link, enter and confirm
+a password of at least eight characters, then sign in explicitly. Requests use
+the interface language for the return page and the account language for email.
+
+Recovery callbacks use a separate, non-persistent Supabase client, validate the
+user with Auth and remove callback tokens/errors from the URL. They do not load
+household data, overwrite an existing account session or accept invitations.
+Closing or reloading interrupts the temporary flow; request a new link if needed.
+Used and expired links show the retry screen. Password updates are authorized by
+Supabase using the recovery session, with no service-role key in the browser.
+
+The local redirect allowlist covers app port 5173 and browser-test port 4173.
+The versioned production recovery template/subject are release candidates only;
+applying hosted Auth settings still requires approval of that release. Existing
+Supabase password-change policy and rate limits remain in effect.
 
 ## Database and production configuration
 

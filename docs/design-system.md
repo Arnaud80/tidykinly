@@ -286,3 +286,25 @@ long lists and wraps labels. Use flat buttons, green focus and 44 px targets.
 Arrow keys, Home/End, Escape, Tab and outside dismissal are supported; closing
 custom creation returns focus to the trigger. Both locales and breakpoints share
 the same implementation. Archived prototypes and email surfaces are unchanged.
+
+## Approved password recovery — November 26, 2026
+
+`maquettes/password-recovery/` is the approved archived FR/EN prototype. Reuse account surfaces, flat green actions, visible green focus,
+labelled email/new-password inputs and field-specific visibility toggles. Impact:
+sign-in entry, recovery request/result, reset form, expired-link retry, success,
+auth callback/session handling, pending invitations, localized recovery emails
+and corresponding technical/browser checks. Implementation reuses `src/main.ts`,
+`src/i18n.ts`, shared password fields and the shared recovery email export.
+
+Recovery-request confirmation keeps only the neutral message and Back to sign in.
+The owner removed Use another email address in both locales from the prototype.
+
+The recovery prototype reuses the application eye/struck-eye SVG for both new
+password fields, with localized accessible labels and 44 px icon controls.
+
+Recovery uses independent request, neutral confirmation, new-password, expired-link
+and success dialogs. Keep only Back to sign in on request confirmation. Credentials
+stay in stable inputs through errors and visibility toggles; disable competing
+controls during requests. Temporary recovery sessions never load household data,
+replace another account session or accept a pending invitation. Supabase callback
+credentials and errors are removed from the address bar before rendering.
