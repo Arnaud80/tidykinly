@@ -47,6 +47,15 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Les invitations e-mail sont utilisables une seule fois, par le compte dont l’adresse confirmée correspond au destinataire. Elles expirent après sept jours. Les codes partagés sont supprimés, y compris pour les anciens codes encore valides. La saisie et l’acceptation sont explicites, sans adhésion automatique au clic du lien.
 - Les secrets d’invitation ne figurent pas dans l’état partagé du foyer et sont conservés sous forme de condensats côté base. Les tentatives d’adhésion et les créations d’invitations sont limitées côté serveur. La préproduction capture les e-mails localement ; l’envoi externe nécessite une configuration serveur de messagerie.
 
+### Mot de passe oublié — parcours approuvé le 26 novembre 2026
+
+- Depuis la connexion ordinaire ou liée à une invitation, « Mot de passe oublié ? » ouvre une demande par e-mail, préremplie avec l’adresse actuellement saisie dans la connexion et toujours modifiable. Aucun accès depuis l’inscription. L’envoi réussi affiche une confirmation neutre, sans révéler l’existence d’un compte, et uniquement « Retour à la connexion ».
+- Supabase envoie le lien de récupération, à usage unique et soumis à son expiration et ses limites d’envoi. L’e-mail réutilise l’identité et la langue du compte (français par défaut) ; le retour web conserve la langue de la demande.
+- Un lien valide rappelle l’adresse e-mail du compte vérifié par Supabase, puis ouvre deux champs : nouveau mot de passe (minimum huit caractères) et confirmation. Réutiliser les pictogrammes œil, l’autocomplétion de nouveau mot de passe, le focus vert et des erreurs localisées permettant de réessayer sans détacher les champs.
+- Un lien invalide, expiré ou utilisé permet de demander un nouveau lien. La réussite annonce le changement et propose une connexion explicite ; aucune adhésion automatique au foyer. Les invitations en attente restent conservées.
+- La session temporaire de récupération reste uniquement en mémoire et ne remplace pas un autre compte déjà connecté. Nettoyer les jetons et les erreurs de l’URL ; aucune donnée de foyer n’est chargée dans ce parcours. Fermer termine la session temporaire. Recharger après consommation du lien interrompt le parcours : demander un nouveau lien, sans conserver de jeton de récupération supplémentaire dans le navigateur.
+- Décliner les états attente, envoi en cours, succès, erreur/réessai et lien expiré en FR/EN sur mobile/ordinateur. Aucun changement du périmètre V2 ni des droits des foyers.
+
 ### Foyer et habilitations
 
 - Le créateur est le responsable du foyer. Il gère les invitations, les comptes des enfants et les habilitations de validation. Il peut déléguer la configuration des pièces et des tâches.
@@ -106,6 +115,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Intégrer à chaque fonctionnalité les mises à jour disponibles des composants et bibliothèques. Une GitHub Action quotidienne détecte les vulnérabilités et alerte l'administrateur.
 
 ## Scénarios d'acceptation
+
+- Depuis la connexion, demander une récupération, recevoir l’e-mail dans la boîte locale et ouvrir son lien dans un autre navigateur. Après confirmation du nouveau mot de passe, l’ancien est refusé et le nouveau permet la connexion. Vérifier les deux langues, les pictogrammes/clavier, les erreurs réseau sans perte des champs, les doubles soumissions, les liens expirés/réutilisés, une session ordinaire préexistante et la conservation des invitations sans adhésion automatique.
 
 - Depuis « Créer mon compte », en français comme en anglais et sur mobile comme sur ordinateur, une personne voit uniquement le formulaire d’inscription, sans titre, bouton, onglet ni texte de connexion. Le mot de passe utilise l’autocomplétion de nouveau mot de passe. L’envoi crée le compte et annonce la confirmation e-mail dans le parcours ordinaire ; depuis une nouvelle invitation valide, l’adresse conservée est déjà confirmée et l’action explicite d’inscription/adhésion mène directement au foyer.
 - Depuis l’entrée de connexion de l’accueil, une personne voit uniquement le formulaire de connexion, avec autocomplétion de mot de passe existant. L’envoi appelle uniquement la connexion ; aucun compte n’est créé implicitement par ce formulaire e-mail/mot de passe.
@@ -311,6 +322,8 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 - Prototype FR/EN : `maquettes/settings-invitations/index.html`. Les deux illustrations révisées sont approuvées et intégrées en préproduction locale 0.10.0. Ce prototype utilise uniquement des données fictives, sans envoi ni écriture métier.
 
 ## Décisions ouvertes
+
+- **Livraison 0.12.0 — autorisation de production du 27 novembre 2026.** Après recette locale, le porteur demande explicitement « Pousse en prod ». La promotion de la version validée, y compris le préremplissage de l’adresse et le rappel du compte vérifié, ainsi que l’activation du modèle de récupération Supabase hébergé, sont autorisées. Appliquer le circuit PR vers develop, promotion develop → main avec CI, vérification du déploiement et du domaine, puis synchronisation des branches. Cette approbation reste propre à la 0.12.0.
 
 - **Livraison 0.10.0 — 24 novembre 2026.** Le prototype révisé est approuvé pour intégration. La livraison reste limitée à la préproduction locale et à la PR vers develop, en attente d’accord distinct pour la production.
 
@@ -729,3 +742,100 @@ réessayer après erreur. Le catalogue vide conserve le choix personnalisé. Vé
 les menus défilants FR/EN sur mobile et ordinateur ; un rafraîchissement périodique
 ne doit pas fermer un menu ouvert. Les membres non habilités voient uniquement
 les tâches du foyer sans commande de configuration.
+
+### Journal — 26 novembre 2026, demande de récupération de mot de passe
+
+Le porteur demande une gestion du mot de passe oublié. Un prototype isolé est
+préparé pour approbation, conformément au cycle de conception. Il ne déclenche
+aucun envoi et ne modifie aucun compte. Le parcours et ses arbitrages restent
+dans les décisions ouvertes jusqu’à validation.
+
+### Journal — 26 novembre 2026, confirmation de demande de récupération
+
+À la demande du porteur, supprimer « Utiliser une autre adresse » / « Use another
+email address » de l’écran « Vérifiez votre messagerie » du prototype. Celui-ci
+conserve la confirmation neutre et uniquement le retour à la connexion. Cette
+correction ne vaut pas approbation de l’ensemble du parcours pour implémentation.
+
+Le porteur demande également de reprendre les pictogrammes œil existants à la
+place des textes visibles Afficher/Masquer sur les deux champs du nouveau mot
+de passe. Conserver les libellés accessibles localisés, l’état pressé et les
+cibles de 44 px ; basculer le type sans remplacer les champs.
+
+### Journal — 27 novembre 2026, implémentation de la récupération
+
+Le porteur a approuvé le prototype corrigé et autorisé son implémentation.
+Le formulaire de connexion expose le lien de récupération ; les états approuvés
+réutilisent les composants de compte. Une session Supabase distincte, conservée
+en mémoire, reçoit les jetons du lien et vérifie l’utilisateur côté Auth avant
+la modification. Cela permet l’ouverture dans un autre navigateur et protège
+la session d’un autre compte présent dans le navigateur. Une actualisation
+interrompt volontairement ce parcours plutôt que de persister ses jetons.
+Le modèle de récupération et son sujet localisés sont préparés dans la
+configuration de production versionnée, sans application hébergée.
+La préproduction et les tests ont des retours autorisés explicites sur les ports
+5173 et 4173 ; les activations OAuth locales préexistantes restent hors livraison.
+La version devient 0.12.0. Vite 8.4.0 est intégré après lecture de ses notes ;
+l’alerte quotidienne de vulnérabilités existante est conservée.
+
+Validation locale de la 0.12.0 : 56 tests techniques, 114 parcours navigateur
+FR/EN mobile/ordinateur, build et smoke Supabase avec isolation réussis.
+Audit npm sans vulnérabilité. Captures FR mobile et EN ordinateur inspectées ;
+la proposition native d’enregistrement du mot de passe reste à vérifier
+manuellement dans le navigateur de l’utilisateur.
+
+### Journal — 27 novembre 2026, adresse préremplie pour la récupération
+
+À la demande du porteur, reprendre par défaut l’adresse du formulaire de
+connexion au clic sur « Mot de passe oublié ? ». Lire uniquement l’adresse
+courante et l’affecter au nouveau champ, sans transférer le mot de passe ni
+ajouter de stockage persistant. Conserver la modification de l’adresse et
+la reprise après erreur. Sans adresse saisie, le champ reste vide ; une demande
+depuis un lien expiré ne réutilise pas une ancienne saisie. Appliquer aux
+connexions ordinaires et par invitation, FR/EN, mobile/ordinateur.
+
+Validation de la correction : build et 12 tests navigateur de récupération
+réussis, couvrant la reprise/modification de l’adresse, l’absence de mot de passe
+transféré, l’adresse vide et le parcours d’invitation avec envoi réel local.
+
+### Journal — 27 novembre 2026, compte concerné par le nouveau mot de passe
+
+Le porteur demande de rappeler l’adresse du compte dans « Choisir un nouveau
+mot de passe ». Afficher « Compte concerné : adresse » / « Account: address »
+sous le titre, uniquement après vérification de l’utilisateur du lien par
+Supabase. Ne pas utiliser la saisie de connexion ni l’identité d’une autre
+session du navigateur comme source. Échapper l’adresse et permettre son retour
+à la ligne sur mobile. Les confirmations neutres et liens invalides ne révèlent
+pas d’adresse. L’archive de prototype conserve son rendu approuvé initial.
+
+Validation du rappel : 56 tests techniques, build et 12 parcours navigateur de
+récupération réussis ; captures FR mobile et EN ordinateur inspectées, avec
+une adresse longue et une autre session présente sur ordinateur.
+
+### Journal — 27 novembre 2026, fiabilisation de la recette CI
+
+La CI de la révision du rappel a réussi 113 parcours sur 114 ; le test existant
+de passage du responsable à un adulte a expiré lors de la reconnexion. Son aide
+rechargeait la page immédiatement après le clic de déconnexion, avant d’attendre
+la fin de l’action asynchrone. Attendre la disparition de la commande de compte
+connecté avant toute navigation dans l’aide de connexion. Aucun changement du
+comportement produit ni des droits ; le parcours de récupération et son rappel
+d’adresse ont réussi dans cette même CI.
+
+Le scénario en échec est rejoué cinq fois sur ordinateur et cinq fois sur
+mobile après correction : dix réussites. La suite navigateur complète est
+relancée sur cette aide partagée.
+
+### Journal — 27 novembre 2026, autorisation de publication de la 0.12.0
+
+Le porteur demande explicitement la mise en production du parcours validé.
+La PR #19 contient l’implémentation et les corrections de recette ; les 114
+parcours navigateur et 56 tests techniques ont réussi localement, et la CI
+est verte après une relance du même commit pour un délai non reproduit dans
+le test d’invitation existant. Publier par la promotion develop → main avec
+commit de fusion, activer uniquement les écarts Auth nécessaires au modèle
+et au sujet de récupération, vérifier le commit Vercel Ready, le domaine et
+les parcours publics avant synchronisation et nettoyage des branches livrées.
+Aucune migration de données ni génération/envoi vers des comptes de test en
+production n’est nécessaire. Les réglages OAuth locaux préexistants restent
+hors livraison et la préproduction locale conserve ses données.
