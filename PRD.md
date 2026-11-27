@@ -323,7 +323,7 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 
 ## Décisions ouvertes
 
-- **Livraison 0.12.0 — récupération du mot de passe.** Prototype approuvé pour implémentation le 26 novembre 2026, y compris le lien depuis la connexion, les pictogrammes œil et la suppression de « Utiliser une autre adresse ». La livraison s’arrête à la préproduction locale et à la PR vers develop ; publication et configuration Auth hébergée en attente d’accord distinct.
+- **Livraison 0.12.0 — autorisation de production du 27 novembre 2026.** Après recette locale, le porteur demande explicitement « Pousse en prod ». La promotion de la version validée, y compris le préremplissage de l’adresse et le rappel du compte vérifié, ainsi que l’activation du modèle de récupération Supabase hébergé, sont autorisées. Appliquer le circuit PR vers develop, promotion develop → main avec CI, vérification du déploiement et du domaine, puis synchronisation des branches. Cette approbation reste propre à la 0.12.0.
 
 - **Livraison 0.10.0 — 24 novembre 2026.** Le prototype révisé est approuvé pour intégration. La livraison reste limitée à la préproduction locale et à la PR vers develop, en attente d’accord distinct pour la production.
 
@@ -825,3 +825,17 @@ d’adresse ont réussi dans cette même CI.
 Le scénario en échec est rejoué cinq fois sur ordinateur et cinq fois sur
 mobile après correction : dix réussites. La suite navigateur complète est
 relancée sur cette aide partagée.
+
+### Journal — 27 novembre 2026, autorisation de publication de la 0.12.0
+
+Le porteur demande explicitement la mise en production du parcours validé.
+La PR #19 contient l’implémentation et les corrections de recette ; les 114
+parcours navigateur et 56 tests techniques ont réussi localement, et la CI
+est verte après une relance du même commit pour un délai non reproduit dans
+le test d’invitation existant. Publier par la promotion develop → main avec
+commit de fusion, activer uniquement les écarts Auth nécessaires au modèle
+et au sujet de récupération, vérifier le commit Vercel Ready, le domaine et
+les parcours publics avant synchronisation et nettoyage des branches livrées.
+Aucune migration de données ni génération/envoi vers des comptes de test en
+production n’est nécessaire. Les réglages OAuth locaux préexistants restent
+hors livraison et la préproduction locale conserve ses données.
