@@ -839,3 +839,14 @@ les parcours publics avant synchronisation et nettoyage des branches livrées.
 Aucune migration de données ni génération/envoi vers des comptes de test en
 production n’est nécessaire. Les réglages OAuth locaux préexistants restent
 hors livraison et la préproduction locale conserve ses données.
+
+### Journal — 27 novembre 2026, attente d’enregistrement dans la recette du catalogue
+
+Pendant la promotion autorisée, le contrôle develop du scénario administratif
+interroge le catalogue avant la fin de l’enregistrement et ne trouve pas encore
+le modèle créé. Attendre la fermeture effective du formulaire après création
+et renommage avant les lectures de vérification. La correction reste limitée
+au test ; les droits, le catalogue et le parcours de récupération sont inchangés.
+
+Validation ciblée de cette attente : cinq passages ordinateur et cinq passages
+mobile réussis, sans modification du code de l’application.
