@@ -495,9 +495,12 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-recovery-request]").forEach(button => {
     button.onclick = () => {
       if (busy || recoveryPending) return;
+      const email = document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
       modal = "recovery-request";
       notice = "";
       render();
+      const recoveryEmail = document.querySelector<HTMLInputElement>("#recovery-email");
+      if (recoveryEmail) recoveryEmail.value = email;
     };
   });
   document.querySelectorAll<HTMLButtonElement>("[data-recovery-back]").forEach(button => {

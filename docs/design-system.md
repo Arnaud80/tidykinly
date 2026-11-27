@@ -308,3 +308,9 @@ stay in stable inputs through errors and visibility toggles; disable competing
 controls during requests. Temporary recovery sessions never load household data,
 replace another account session or accept a pending invitation. Supabase callback
 credentials and errors are removed from the address bar before rendering.
+
+On Forgot your password, prefill the editable recovery email from the current
+sign-in email input, including invitation sign-in. Transfer only that current
+value through the DOM; never copy the password or persist an extra address.
+An empty sign-in email or expired-link entry starts with an empty field. The
+archived prototype retains its original approved behavior.

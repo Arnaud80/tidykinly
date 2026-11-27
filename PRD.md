@@ -49,7 +49,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Mot de passe oublié — parcours approuvé le 26 novembre 2026
 
-- Depuis la connexion ordinaire ou liée à une invitation, « Mot de passe oublié ? » ouvre une demande par e-mail. Aucun accès depuis l’inscription. L’envoi réussi affiche une confirmation neutre, sans révéler l’existence d’un compte, et uniquement « Retour à la connexion ».
+- Depuis la connexion ordinaire ou liée à une invitation, « Mot de passe oublié ? » ouvre une demande par e-mail, préremplie avec l’adresse actuellement saisie dans la connexion et toujours modifiable. Aucun accès depuis l’inscription. L’envoi réussi affiche une confirmation neutre, sans révéler l’existence d’un compte, et uniquement « Retour à la connexion ».
 - Supabase envoie le lien de récupération, à usage unique et soumis à son expiration et ses limites d’envoi. L’e-mail réutilise l’identité et la langue du compte (français par défaut) ; le retour web conserve la langue de la demande.
 - Un lien valide ouvre deux champs : nouveau mot de passe (minimum huit caractères) et confirmation. Réutiliser les pictogrammes œil, l’autocomplétion de nouveau mot de passe, le focus vert et des erreurs localisées permettant de réessayer sans détacher les champs.
 - Un lien invalide, expiré ou utilisé permet de demander un nouveau lien. La réussite annonce le changement et propose une connexion explicite ; aucune adhésion automatique au foyer. Les invitations en attente restent conservées.
@@ -783,3 +783,17 @@ FR/EN mobile/ordinateur, build et smoke Supabase avec isolation réussis.
 Audit npm sans vulnérabilité. Captures FR mobile et EN ordinateur inspectées ;
 la proposition native d’enregistrement du mot de passe reste à vérifier
 manuellement dans le navigateur de l’utilisateur.
+
+### Journal — 27 novembre 2026, adresse préremplie pour la récupération
+
+À la demande du porteur, reprendre par défaut l’adresse du formulaire de
+connexion au clic sur « Mot de passe oublié ? ». Lire uniquement l’adresse
+courante et l’affecter au nouveau champ, sans transférer le mot de passe ni
+ajouter de stockage persistant. Conserver la modification de l’adresse et
+la reprise après erreur. Sans adresse saisie, le champ reste vide ; une demande
+depuis un lien expiré ne réutilise pas une ancienne saisie. Appliquer aux
+connexions ordinaires et par invitation, FR/EN, mobile/ordinateur.
+
+Validation de la correction : build et 12 tests navigateur de récupération
+réussis, couvrant la reprise/modification de l’adresse, l’absence de mot de passe
+transféré, l’adresse vide et le parcours d’invitation avec envoi réel local.

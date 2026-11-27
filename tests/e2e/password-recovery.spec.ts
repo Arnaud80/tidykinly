@@ -14,8 +14,13 @@ for (const language of ['fr', 'en']) {
   await expect(page.locator('[data-recovery-request]')).toHaveCount(0);
   await page.locator('[data-close]').click();
   await page.locator('[data-open=auth]').first().click();
+  await page.locator('#auth-email').fill('prefilled@example.test');
+  await page.locator('#auth-password').fill('Never.Transfer.This.Password!42');
   await page.locator('[data-recovery-request]').click();
   const form = page.locator('#recovery-form');
+  await expect(form.locator('[name=email]')).toHaveValue('prefilled@example.test');
+  await expect(form.locator('[name=password]')).toHaveCount(0);
+  // The suggested address stays editable before submitting or retrying.
   await form.locator('[name=email]').fill('unknown@example.test');
   const input = await form.locator('[name=email]').elementHandle();
   let calls = 0;
@@ -43,6 +48,8 @@ for (const language of ['fr', 'en']) {
   await page.locator('[data-recovery-back]').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#auth-form')).toBeVisible();
+  await page.locator('[data-recovery-request]').click();
+  await expect(page.locator('#recovery-email')).toHaveValue('');
  });
 
  test(`invalid or expired recovery never uses an ordinary session (${language})`, async ({page}) => {
@@ -75,8 +82,9 @@ for (const language of ['fr', 'en']) {
    await page.goto('/');
    // Pending invitation choice retains access to ordinary sign-in and recovery.
    await page.locator('dialog [data-open=auth]').click();
+   await page.locator('#auth-email').fill(email);
    await page.locator('[data-recovery-request]').click();
-   await page.locator('#recovery-email').fill(email);
+   await expect(page.locator('#recovery-email')).toHaveValue(email);
    await page.locator('#recovery-form [type=submit]').click();
    await expect(page.getByRole('dialog')).toContainText(fr?'Vérifiez votre messagerie':'Check your inbox');
    let messageId='';
