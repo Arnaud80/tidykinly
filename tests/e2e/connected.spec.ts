@@ -29,7 +29,7 @@ test("signed-out users see no household and new household data survives reload",
   try {
     await page.goto("/");
     await expect(page.locator("footer .preprod")).toBeVisible();
-    await expect(page.locator(".household,.house-panel,.task-card,.demo-banner")).toHaveCount(0);
+    await expect(page.locator(".household,.companion-card,.task-card,.demo-banner")).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Déclarer une tâche/ })).toHaveCount(0);
     await page
       .getByRole("button", { name: "Se connecter", exact: true })
@@ -63,7 +63,7 @@ test("signed-out users see no household and new household data survives reload",
     await page
       .getByRole("button", { name: "Se déconnecter", exact: true })
       .click();
-    await expect(page.locator(".demo-banner,.household,.house-panel")).toHaveCount(0);
+    await expect(page.locator(".demo-banner,.household,.companion-card")).toHaveCount(0);
     await expect(page.getByRole("heading", { name: "Une maison entretenue ensemble, des efforts reconnus pour chacun." })).toBeVisible();
   } finally {
     if (!/^[a-f0-9-]{36}$/.test(id))

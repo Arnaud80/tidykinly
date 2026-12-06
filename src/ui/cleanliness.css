@@ -1,0 +1,161 @@
+.card.companion-card {
+  background: var(--color-sage);
+  margin-bottom: 24px;
+}
+.companion-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(130px, 0.8fr);
+  gap: 20px;
+  align-items: center;
+}
+.companion-layout h2 {
+  margin: 0 0 16px;
+}
+.companion-layout .mascot {
+  justify-self: center;
+}
+.cleanliness-score {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 12px 0;
+}
+.cleanliness-score strong {
+  font-size: clamp(2.5rem, 5vw, 4rem);
+  line-height: 1.1;
+}
+.coverage {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+.cleanliness-rooms {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0 24px;
+}
+.cleanliness-room {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+.cleanliness-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  background: var(--color-sage);
+  border-radius: 12px;
+  font-size: 1.3rem;
+}
+.cleanliness-room-name {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+  overflow-wrap: anywhere;
+}
+.cleanliness-room-name small {
+  color: var(--color-muted);
+}
+.room-action {
+  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+}
+.meter {
+  display: block;
+  width: 100%;
+  height: 10px;
+  border: 0;
+  border-radius: 10px;
+  overflow: hidden;
+  appearance: none;
+  background: #e3e7dd;
+}
+.meter::-webkit-meter-bar {
+  border: 0;
+  border-radius: 10px;
+  background: #e3e7dd;
+  box-shadow: none;
+}
+.meter.clean {
+  --state-color: var(--color-clean);
+}
+.meter.care {
+  --state-color: var(--color-care);
+}
+.meter.dirty {
+  --state-color: var(--color-dirty);
+}
+.meter.late {
+  --state-color: var(--color-late);
+}
+.meter::-webkit-meter-optimum-value,
+.meter::-webkit-meter-suboptimum-value,
+.meter::-webkit-meter-even-less-good-value {
+  background: var(--state-color);
+  border-radius: 10px;
+}
+.meter::-moz-meter-bar {
+  background: var(--state-color);
+  border-radius: 10px;
+}
+.unknown-rail {
+  width: 100%;
+  height: 10px;
+  border: 1px dashed var(--color-unknown);
+  border-radius: 10px;
+  background: repeating-linear-gradient(
+    120deg,
+    #e3e7dd 0 8px,
+    transparent 8px 16px
+  );
+}
+.motion-control {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 44px;
+}
+.landing-art .mascot {
+  max-width: 360px;
+  margin: auto;
+}
+@media (max-width: 600px) {
+  .cleanliness-room {
+    padding: 14px;
+    gap: 10px;
+  }
+  .companion-layout {
+    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) minmax(100px, 0.75fr);
+  }
+  .companion-layout h2 {
+    font-size: 1.1rem;
+  }
+  .motion-control span:last-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+
+.room-setting-score {
+  flex: 1;
+  min-width: min(100%, 180px);
+}
+.room-setting-score .meter,
+.room-setting-score .unknown-rail {
+  margin-top: 8px;
+}
+
+.cleanliness-indicator { margin: 8px 0 16px; }
+.cleanliness-indicator small { display: block; color: var(--color-muted); margin-bottom: 6px; }
