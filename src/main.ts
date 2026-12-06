@@ -1,3 +1,4 @@
+import { appVersion } from "./version.ts";
 import "./style.css";
 import { cleanRecoveryReturn, recoveryRedirect } from "./password-recovery.ts";
 import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
@@ -32,10 +33,15 @@ import {
   trophies,
   DAY,
   type State,
-  type Theme,
 } from "./domain.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
-import { houseImageSettings, houseImageCopy } from "./house-images.ts";
+import {
+  companion,
+  roomCleanliness,
+  cleanlinessIndicator,
+  motionButton,
+} from "./ui/cleanliness.ts";
+import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
 import { messages, type Lang } from "./i18n.ts";
 import {
   recoveryAuth,
@@ -48,9 +54,6 @@ import {
   invitationRecipient,
   sendInvitation,
   type Invitation,
-  houseImageRequest,
-  houseImageAction,
-  type HouseImageStatus,
 } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
@@ -61,7 +64,11 @@ let recoveryPending = false;
 if (recoveryActive) {
   lang = recoveryReturn.language;
   localStorage.setItem("tidykinly.lang", lang);
-  window.history.replaceState(null, "", cleanRecoveryReturn(new URL(location.href)));
+  window.history.replaceState(
+    null,
+    "",
+    cleanRecoveryReturn(new URL(location.href)),
+  );
 }
 let authenticated = false;
 let householdFailed = false;
@@ -106,19 +113,9 @@ async function refreshCatalog() {
     catalog = null;
   }
 }
-let houseImage: HouseImageStatus | null = null;
-let houseImageError = "";
-let generatingHouse = false;
 let wantsInvitation = false;
-async function refreshHouseImage() {
-  if (!live) return;
-  try {
-    houseImage = await houseImageRequest();
-  } catch {
-    houseImage = null;
-    catalog = null;
-  }
-}
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let motionPaused = reducedMotion.matches;
 let invitedEmail = "";
 let invitationName = "";
 let invitationCanConfirm = false;
@@ -149,7 +146,6 @@ function emptyState(): State {
     householdId: "",
     name: "",
     timezone: "Europe/Paris",
-    theme: "warm",
     currentMemberId: "",
     members: [],
     rooms: [],
@@ -241,23 +237,11 @@ function tasks() {
     })
     .join("");
 }
-const themeImage = (theme: Theme) =>
-  theme === "warm" ? "/house.png" : `/houses/${theme}.png`;
 function home() {
-  const score = houseScore(state),
-    known = activeRooms(state).filter(
-      (r) => roomScore(state, r.id) !== null,
-    ).length;
-  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${activeRooms(state).length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme} ${!houseImage?.activeUrl ? "builtin-house" : ""}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || themeImage(state.theme))}" alt=""></div><div class="room-grid">${activeRooms(
-    state,
-  )
-    .map(
-      (r) =>
-        `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${esc(r.icon)} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`,
-    )
-    .join(
-      "",
-    )}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+  const rooms = activeRooms(state),
+    score = houseScore(state),
+    known = rooms.filter((r) => roomScore(state, r.id) !== null).length;
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")}</h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
 }
 function history() {
   return `<h1>${t("history")}</h1><div class="history-list">${
@@ -291,7 +275,7 @@ function setupBody() {
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" aria-label="${t(theme)}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><img src="${themeImage(theme)}" alt=""><span>${t(theme)}</span></button>`).join("")}</div></section>${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -316,7 +300,18 @@ function passwordField(
 function dialog() {
   if (
     !modal ||
-    (!live && !["auth", "signup", "invitation-auth", "setup", "recovery-request", "recovery-sent", "recovery-reset", "recovery-expired", "recovery-success"].includes(modal))
+    (!live &&
+      ![
+        "auth",
+        "signup",
+        "invitation-auth",
+        "setup",
+        "recovery-request",
+        "recovery-sent",
+        "recovery-reset",
+        "recovery-expired",
+        "recovery-success",
+      ].includes(modal))
   )
     return "";
   let body = "";
@@ -330,7 +325,8 @@ function dialog() {
       body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<p class="recovery-account">${t("recoveryAccount")} <strong>${esc(recoveryAccountEmail)}</strong></p><form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
     else if (modal === "recovery-success")
       body = `<h2>${t("recoverySuccess")}</h2><p role="status">${t("recoverySuccessHelp")}</p><button class="primary" data-recovery-back>${t("connect")}</button>`;
-    else body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
+    else
+      body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
   } else if (modal === "task-editor") {
     body = taskEditor(state, lang, editingTaskId);
   } else if (modal === "room-editor") {
@@ -390,7 +386,7 @@ function dialog() {
   } else if (modal.startsWith("room:")) {
     const id = modal.split(":")[1],
       r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${status(roomScore(state, id))}<ul class="room-tasks">${availableTasks(
+    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${cleanlinessIndicator(roomScore(state, id), r.name[lang] || t("unknown"), lang)}<ul class="room-tasks">${availableTasks(
       state,
       lang,
     )
@@ -406,9 +402,17 @@ function dialog() {
   return `<dialog open aria-modal="true" aria-labelledby="dialog-title"><button class="close" data-close aria-label="${t("back")}">×</button><div>${body.replace("<h2>", '<h2 id="dialog-title">')}</div></dialog><div class="backdrop"></div>`;
 }
 function render() {
-  const currentForm = document.querySelector<HTMLFormElement>("#auth-form, #recovery-form");
+  const currentForm = document.querySelector<HTMLFormElement>(
+    "#auth-form, #recovery-form",
+  );
   const intent =
-    modal === "signup" ? "signup" : modal === "auth" ? "login" : ["recovery-request", "recovery-reset"].includes(modal) ? modal : null;
+    modal === "signup"
+      ? "signup"
+      : modal === "auth"
+        ? "login"
+        : ["recovery-request", "recovery-reset"].includes(modal)
+          ? modal
+          : null;
   // Generated-password tracking depends on continuous DOM attachment, not only
   // node identity or retained values. Do not rebuild an open account dialog.
   if (
@@ -432,18 +436,27 @@ function render() {
     return;
   }
   document.documentElement.lang = lang;
+  document.body.classList.toggle(
+    "paused",
+    motionPaused || reducedMotion.matches,
+  );
   const route = location.hash.slice(1);
   const legal = isLegalPage(route);
   const footer = legalFooter(lang, environment);
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
+  const motionControl = motionButton(
+    lang,
+    motionPaused || reducedMotion.matches,
+    reducedMotion.matches,
+  );
   const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
   const feedback = notice
     ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>`
     : "";
   if (!live || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.12.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -473,90 +486,142 @@ function render() {
 }
 function close() {
   if (recoveryPending) return;
-  if (recoveryActive) { void leaveRecovery(false); return; }
+  if (recoveryActive) {
+    void leaveRecovery(false);
+    return;
+  }
   modal = "";
   duplicate = false;
   render();
 }
-async function applyHouseImage(action: string, payload: unknown) {
-  if (busy) return;
-  busy = true;
-  try {
-    persist(await houseImageAction(action, payload));
-    await refreshHouseImage();
-    notice = t("saved");
-  } catch {
-    notice = t("error");
-  } finally {
-    busy = false;
-    render();
-  }
-}
 function bind() {
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-request]").forEach(button => {
-    button.onclick = () => {
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-motion]")
+    .forEach((button) => {
+      button.onclick = () => {
+        motionPaused = !motionPaused;
+        document.body.classList.toggle(
+          "paused",
+          motionPaused || reducedMotion.matches,
+        );
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-motion]")
+          .forEach((control) => {
+            const template = document.createElement("template");
+            template.innerHTML = motionButton(
+              lang,
+              motionPaused || reducedMotion.matches,
+              reducedMotion.matches,
+            );
+            const next = template.content.firstElementChild!;
+            control.innerHTML = next.innerHTML;
+            control.setAttribute(
+              "aria-label",
+              next.getAttribute("aria-label")!,
+            );
+            control.setAttribute(
+              "aria-pressed",
+              next.getAttribute("aria-pressed")!,
+            );
+          });
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-request]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (busy || recoveryPending) return;
+        const email =
+          document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
+        modal = "recovery-request";
+        notice = "";
+        render();
+        const recoveryEmail =
+          document.querySelector<HTMLInputElement>("#recovery-email");
+        if (recoveryEmail) recoveryEmail.value = email;
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-back]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (!recoveryPending) void leaveRecovery(true);
+      };
+    });
+  const recoveryForm =
+    document.querySelector<HTMLFormElement>("#recovery-form");
+  if (recoveryForm)
+    recoveryForm.onsubmit = async (event) => {
+      event.preventDefault();
       if (busy || recoveryPending) return;
-      const email = document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
-      modal = "recovery-request";
-      notice = "";
-      render();
-      const recoveryEmail = document.querySelector<HTMLInputElement>("#recovery-email");
-      if (recoveryEmail) recoveryEmail.value = email;
-    };
-  });
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-back]").forEach(button => {
-    button.onclick = () => { if (!recoveryPending) void leaveRecovery(true); };
-  });
-  const recoveryForm = document.querySelector<HTMLFormElement>("#recovery-form");
-  if (recoveryForm) recoveryForm.onsubmit = async event => {
-    event.preventDefault();
-    if (busy || recoveryPending) return;
-    const resetting = recoveryForm.dataset.intent === "recovery-reset";
-    const fields = new FormData(recoveryForm);
-    const errorNode = recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
-    errorNode.textContent = "";
-    if (resetting && fields.get("password") !== fields.get("confirmPassword")) {
-      errorNode.textContent = t("passwordMismatch");
-      recoveryForm.querySelector<HTMLInputElement>("[name=confirmPassword]")!.focus();
-      return;
-    }
-    recoveryPending = true;
-    const controls = document.querySelectorAll<HTMLButtonElement>("dialog button, #language, .public-header button");
-    controls.forEach(button => button.disabled = true);
-    recoveryForm.setAttribute("aria-busy", "true");
-    try {
-      if (resetting) {
-        if (!recoveryReady || !recoveryAuth) throw new Error("recovery_expired");
-        const { error } = await recoveryAuth.updateUser({ password: String(fields.get("password")) });
-        if (error) {
-          if ([401, 403].includes(error.status || 0) || ["session_not_found", "refresh_token_not_found"].includes(error.code || "")) {
-            recoveryReady = false;
-            modal = "recovery-expired";
-          }
-          throw error;
-        }
-        // Drop the temporary recovery session. The ordinary account session is untouched.
-        await recoveryAuth.signOut({ scope: "local" });
-        recoveryReady = false;
-        recoveryAccountEmail = "";
-        modal = "recovery-success";
-      } else {
-        const { error } = await supabase!.auth.resetPasswordForEmail(String(fields.get("email")).trim(), {
-          redirectTo: recoveryRedirect(location.origin, lang),
-        });
-        if (error) throw error;
-        modal = "recovery-sent";
+      const resetting = recoveryForm.dataset.intent === "recovery-reset";
+      const fields = new FormData(recoveryForm);
+      const errorNode =
+        recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
+      errorNode.textContent = "";
+      if (
+        resetting &&
+        fields.get("password") !== fields.get("confirmPassword")
+      ) {
+        errorNode.textContent = t("passwordMismatch");
+        recoveryForm
+          .querySelector<HTMLInputElement>("[name=confirmPassword]")!
+          .focus();
+        return;
       }
-      render();
-    } catch {
-      if (modal === "recovery-expired") render();
-      else errorNode.textContent = t(resetting ? "recoveryUpdateError" : "recoveryRequestError");
-    } finally {
-      recoveryPending = false;
-      recoveryForm.removeAttribute("aria-busy");
-      controls.forEach(button => button.disabled = false);
-    }
-  };
+      recoveryPending = true;
+      const controls = document.querySelectorAll<HTMLButtonElement>(
+        "dialog button, #language, .public-header button",
+      );
+      controls.forEach((button) => (button.disabled = true));
+      recoveryForm.setAttribute("aria-busy", "true");
+      try {
+        if (resetting) {
+          if (!recoveryReady || !recoveryAuth)
+            throw new Error("recovery_expired");
+          const { error } = await recoveryAuth.updateUser({
+            password: String(fields.get("password")),
+          });
+          if (error) {
+            if (
+              [401, 403].includes(error.status || 0) ||
+              ["session_not_found", "refresh_token_not_found"].includes(
+                error.code || "",
+              )
+            ) {
+              recoveryReady = false;
+              modal = "recovery-expired";
+            }
+            throw error;
+          }
+          // Drop the temporary recovery session. The ordinary account session is untouched.
+          await recoveryAuth.signOut({ scope: "local" });
+          recoveryReady = false;
+          recoveryAccountEmail = "";
+          modal = "recovery-success";
+        } else {
+          const { error } = await supabase!.auth.resetPasswordForEmail(
+            String(fields.get("email")).trim(),
+            {
+              redirectTo: recoveryRedirect(location.origin, lang),
+            },
+          );
+          if (error) throw error;
+          modal = "recovery-sent";
+        }
+        render();
+      } catch {
+        if (modal === "recovery-expired") render();
+        else
+          errorNode.textContent = t(
+            resetting ? "recoveryUpdateError" : "recoveryRequestError",
+          );
+      } finally {
+        recoveryPending = false;
+        recoveryForm.removeAttribute("aria-busy");
+        controls.forEach((button) => (button.disabled = false));
+      }
+    };
   bindTaskPicker();
   document
     .querySelector("#discard-invitation")
@@ -569,46 +634,6 @@ function bind() {
       invitationError = "";
       localStorage.removeItem("tidykinly.invitation");
       render();
-    });
-  document
-    .querySelector<HTMLFormElement>("#house-image-form")
-    ?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (generatingHouse || busy) return;
-      const form = event.target as HTMLFormElement;
-      const fields = new FormData(form);
-      generatingHouse = true;
-      houseImageError = "";
-      const description = String(fields.get("description"));
-      render();
-      try {
-        await houseImageRequest({
-          description,
-          confirmed: fields.get("consent") === "on",
-          requestId: crypto.randomUUID(),
-        });
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } catch (error) {
-        const code =
-          error instanceof Error ? error.message : "generation_failed";
-        houseImageError =
-          houseImageCopy[lang][code as keyof typeof houseImageCopy.fr] ||
-          houseImageCopy[lang].generation_failed;
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } finally {
-        generatingHouse = false;
-        render();
-      }
-    });
-  document
-    .querySelector("#refresh-house-image")
-    ?.addEventListener("click", () => void refreshHouseImage().then(render));
-  document
-    .querySelector<HTMLButtonElement>("#apply-house-image")
-    ?.addEventListener("click", (event) => {
-      void applyHouseImage("apply", {
-        id: (event.currentTarget as HTMLButtonElement).dataset.imageId,
-      });
     });
   document
     .querySelector("#retry-household")
@@ -888,10 +913,7 @@ function bind() {
     (b) =>
       (b.onclick = () => {
         page = b.dataset.page!;
-        if (page === "settings" && live)
-          void Promise.all([refreshInvitations(), refreshHouseImage()]).then(
-            render,
-          );
+        if (page === "settings" && live) void refreshInvitations().then(render);
         modal = "";
         notice = "";
         render();
@@ -952,12 +974,6 @@ function bind() {
       (b.onclick = async () => {
         period = b.dataset.period as typeof period;
         render();
-      }),
-  );
-  document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
-    (b) =>
-      (b.onclick = async () => {
-        void applyHouseImage("builtin", { theme: b.dataset.theme });
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-initialize]").forEach(
@@ -1104,7 +1120,12 @@ function bind() {
         // Change the existing input in place: browser-managed fields stay attached.
         input.type = visible ? "text" : "password";
         button.setAttribute("aria-pressed", String(visible));
-        const labelKey = input.name === "confirmPassword" ? "confirmPassword" : input.id === "recovery-password" ? "newPassword" : "password";
+        const labelKey =
+          input.name === "confirmPassword"
+            ? "confirmPassword"
+            : input.id === "recovery-password"
+              ? "newPassword"
+              : "password";
         button.setAttribute(
           "aria-label",
           `${t(visible ? "hide" : "show")}: ${t(labelKey)}`,
@@ -1255,7 +1276,6 @@ function bind() {
     live = false;
     authenticated = false;
     invitations = [];
-    houseImage = null;
     catalog = null;
     state = emptyState();
     page = "home";
@@ -1279,7 +1299,7 @@ function bind() {
         localStorage.removeItem("tidykinly.invitation");
         pendingInvite = "";
         persist(created);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         modal = "";
         render();
       } catch {
@@ -1313,7 +1333,7 @@ function bind() {
         });
         live = true;
         persist(joined);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         pendingInvite = "";
         invitedEmail = "";
         invitationName = "";
@@ -1410,16 +1430,26 @@ async function acceptPendingInvitation(name: string) {
   invitationError = "";
   modal = "";
   page = "home";
-  await Promise.all([refreshCatalog(), refreshHouseImage()]);
+  await refreshCatalog();
 }
 async function initializeRecovery() {
   recoveryPending = true;
   try {
-    if (!recoveryAuth || recoveryReturn.failed || !recoveryReturn.accessToken || !recoveryReturn.refreshToken) throw new Error("recovery_expired");
-    const { data, error } = await recoveryAuth.setSession({ access_token: recoveryReturn.accessToken, refresh_token: recoveryReturn.refreshToken });
+    if (
+      !recoveryAuth ||
+      recoveryReturn.failed ||
+      !recoveryReturn.accessToken ||
+      !recoveryReturn.refreshToken
+    )
+      throw new Error("recovery_expired");
+    const { data, error } = await recoveryAuth.setSession({
+      access_token: recoveryReturn.accessToken,
+      refresh_token: recoveryReturn.refreshToken,
+    });
     if (error || !data.session) throw error || new Error("recovery_expired");
     const verified = await recoveryAuth.getUser();
-    if (verified.error || !verified.data.user?.email) throw new Error("recovery_expired");
+    if (verified.error || !verified.data.user?.email)
+      throw new Error("recovery_expired");
     recoveryAccountEmail = verified.data.user.email;
     recoveryReady = true;
     modal = "recovery-reset";
@@ -1468,7 +1498,7 @@ async function restore() {
     if (loaded) {
       state = loaded;
       live = true;
-      await Promise.all([refreshHouseImage(), refreshCatalog()]);
+      await refreshCatalog();
       modal = "";
     } else {
       live = false;
@@ -1491,7 +1521,6 @@ supabase?.auth.onAuthStateChange((event) => {
     householdFailed = false;
     state = emptyState();
     invitations = [];
-    houseImage = null;
     catalog = null;
     modal = "";
     notice = "";
@@ -1522,7 +1551,9 @@ window.addEventListener("hashchange", () => {
   }
 });
 const callbackUrl = new URL(location.href);
-const failedOAuthFlow = recoveryActive ? null : consumeOAuthReturn(callbackUrl, sessionStorage);
+const failedOAuthFlow = recoveryActive
+  ? null
+  : consumeOAuthReturn(callbackUrl, sessionStorage);
 if (failedOAuthFlow) {
   window.history.replaceState(
     null,
@@ -1548,3 +1579,8 @@ setInterval(() => {
   )
     void restore();
 }, 60000);
+
+reducedMotion.addEventListener("change", () => {
+  motionPaused = reducedMotion.matches;
+  render();
+});

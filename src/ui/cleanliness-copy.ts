@@ -1,0 +1,56 @@
+export const cleanlinessCopy = {
+  fr: {
+    title: "Propreté du foyer",
+    rooms: "Les pièces",
+    open: "Ouvrir",
+    unknownHelp: "Renseignez une pièce pour découvrir l’état du foyer.",
+    partial: "Les pièces non renseignées sont exclues de la moyenne.",
+    coverage: (known: number, total: number) =>
+      `${known} pièces renseignées sur ${total}`,
+    states: {
+      late: "Très en retard",
+      dirty: "À nettoyer",
+      care: "À entretenir",
+      clean: "Propre",
+      unknown: "À renseigner",
+    },
+    moods: {
+      late: "Triste et encrassé",
+      dirty: "Fatigué et poussiéreux",
+      care: "Un peu chiffonné",
+      clean: "Heureux et pimpant",
+      unknown: "Neutre, en attente de données",
+    },
+    pause: "Mettre les animations en pause",
+    resume: "Reprendre les animations",
+    reduced: "Animations réduites",
+    system: "Design System",
+  },
+  en: {
+    title: "Household cleanliness",
+    rooms: "Rooms",
+    open: "Open",
+    unknownHelp: "Assess a room to discover how your household is doing.",
+    partial: "Unassessed rooms are excluded from the average.",
+    coverage: (known: number, total: number) =>
+      `${known} of ${total} rooms assessed`,
+    states: {
+      late: "Very overdue",
+      dirty: "Needs cleaning",
+      care: "Needs care",
+      clean: "Clean",
+      unknown: "Not assessed",
+    },
+    moods: {
+      late: "Sad and grimy",
+      dirty: "Tired and dusty",
+      care: "A little ruffled",
+      clean: "Happy and bright",
+      unknown: "Neutral, awaiting data",
+    },
+    pause: "Pause animations",
+    resume: "Resume animations",
+    reduced: "Reduced motion",
+    system: "Design System",
+  },
+};

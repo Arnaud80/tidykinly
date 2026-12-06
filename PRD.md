@@ -1,6 +1,6 @@
-# Tidykinly — PRD v0.21
+# Tidykinly — PRD v0.22
 
-**Statut** — Validé le 21 novembre 2026 ; maquette illustrée Maison vivante validée ; jardin et choix de trois thèmes ajoutés à la V1. Ce document évolue au fil des itérations.
+**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.13.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
 
 ## Objectif et public
 
@@ -29,12 +29,18 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Créer trois maquettes distinctes, ordinateur et mobile, dans la direction « Maison vivante ». Elles utilisent une illustration générique du concept, sans données d’un foyer, statistiques inventées, témoignages fictifs ni promesse de tarif.
 - Le porteur a approuvé ce cadrage et demandé les trois maquettes. La maquette **Maison ensemble** est choisie et approuvée le 22 novembre 2026 ; son implémentation est autorisée.
 
-### Maison personnalisée — extension V1 autorisée le 22 novembre 2026
+### Mascotte et simplification visuelle — demande du 6 décembre 2026
 
-- Le responsable peut demander une illustration à partir d’une description de l’architecture, des couleurs, des espaces et du jardin. L’intégration Google est explicitement autorisée après information sur son caractère payant. Une génération initiale puis un renouvellement tous les 30 jours par foyer ; un aperçu réussi consomme ce délai, même s’il n’est pas appliqué. Une seule demande simultanée par foyer, limitée à trois tentatives par jour en cas d’échec. Les délais et droits sont vérifiés côté serveur.
-- Google ayant retiré Imagen, utiliser **Gemini 3.1 Flash Lite Image**, en sortie 1K, une seule image, sans recherche ni outils externes. Tarif de référence vérifié le 22 novembre 2026 : 0,0336 USD pour l’image de sortie, plus jetons d’entrée/texte. Requête bornée et maximum de 2 048 jetons de sortie ; réserver prudemment **0,07 USD par tentative** sur un budget mensuel global configuré côté serveur. Les échecs et délais réseau incertains conservent la réservation afin d’éviter les dépassements. Plafond global approuvé par le porteur : **5 USD par mois**, tous foyers confondus ; la réserve de 0,07 USD borne à 71 tentatives mensuelles. Appels désactivés sans plafond explicite et identifiants serveur. La préproduction reste désactivée par défaut et la recette utilise un fournisseur simulé.
-- Seul le responsable peut décrire, générer, prévisualiser ou appliquer une image ; les membres voient uniquement l’image appliquée. Une image n’est jamais appliquée automatiquement ; conserver la représentation précédente en cas d’erreur et permettre un retour aux thèmes V1. Les objets sont stockés dans un bucket privé ; l’accès nécessite l’appartenance au foyer et un lien temporaire.
-- L’image est une illustration, sans garantie de fidélité architecturale. Aucune adresse, aucun nom de membre ni photo n’est nécessaire : l’interface le précise et demande confirmation avant transmission de la description à Google. La base des tâches, points et états reste indépendante ; aucune génération n’est déclenchée après une déclaration de tâche.
+- **Itération demandée le 6 décembre 2026 :** proposer une mascotte ressemblant à une petite maison. Le prototype présente cette alternative par défaut ; le personnage végétal initial reste consultable avec `?mascot=leaf`. Le porteur choisit ensuite la mascotte maison et autorise son intégration. Le personnage végétal devient une proposition non retenue.
+- La mascotte animée remplace la représentation illustrée de la maison. Son expression dépend de la propreté générale du foyer : triste, encrassée et accompagnée d’effluves lorsque le foyer est très sale ; progressivement plus vive, contente et pimpante lorsqu’il est propre. La même géométrie de personnage doit rendre les états reconnaissables. La forme de petite maison et ses mouvements du prototype sont approuvés.
+- Conserver le calcul de propreté existant et ses seuils non arrondis : moins de 40, 40 à moins de 70, 70 à moins de 90, puis 90 à 100. Distinguer une mascotte neutre sans donnée d’un foyer à 0 %. Afficher combien de pièces ont un score, car les pièces non renseignées sont exclues de la moyenne. Chargement et erreur ne créent pas un état de saleté fictif.
+- Chaque pièce présente une barre de niveau de propreté, un pourcentage et un libellé. Une pièce à renseigner a une barre neutre distincte de 0 %, avec accès à l’initialisation existante. Les tâches, contributions, points, droits et historiques restent indépendants de la présentation.
+- Retirer les thèmes, leur sélection et la génération personnalisée de maison par IA. L’intégration devra supprimer les commandes publiques/paramètres, les appels clients, les routes/traitements serveur, les quotas et budgets propres aux illustrations, les configurations et contenus associés, et les tests devenus sans objet. Un ancien client ne devra plus déclencher une génération directement. La traduction des noms de tâches est distincte et reste prévue.
+- La suppression des fonctionnalités ne signifie pas une purge immédiate des images privées et données historiques existantes : proposer leur traitement et une migration compatible avant toute destruction. Les archives de maquettes et le journal restent identifiés comme historiques.
+- Décliner l’accueil public, le tableau de bord, les pièces, les paramètres, les textes FR/EN et les mentions légales/e-mail concernées dans la même intégration. Hors connexion, la mascotte est générique et ne représente aucun foyer réel.
+- Une page **Design System** sert de référence pour les couleurs, la typographie, les espacements, les composants et leurs états, les barres, la mascotte et les règles de mouvement. Elle emploie les mêmes tokens et renderers que le prototype puis, après approbation, que l’application. Les compétences locales System Design et UI Designer complètent la compétence UX/UI pour les prochaines sessions.
+- Prévoir une commande de pause et respecter la réduction des animations. Le score et les libellés restent compréhensibles sans animation ni couleur ; aucune tonalité culpabilisante envers les enfants ou les membres.
+- Prototype approuvé et archivé : `maquettes/mascot-system/`. Référence courante : `/design-system/`, avec les sources partagées de l’application. Aucune publication ou modification hébergée de cette nouvelle tranche n’est autorisée par les approbations des versions précédentes.
 
 ### Inscription et adhésion au foyer
 
@@ -90,14 +96,12 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Un refus ou une annulation retire les points, recalcule le classement et rétablit, pour chaque pièce concernée, l'échéance issue de sa dernière réalisation encore comptabilisée.
 - Les trophées récompensent la première réalisation de chaque tâche et les paliers de contribution. Ils sont attribués à la validation et recalculés après une annulation.
 
-### Maison et classements
+### Mascotte, pièces et classements
 
-- Le tableau de bord reprend la direction graphique validée « Maison vivante » : une maison illustrée en coupe, en volume, avec des pièces meublées et une ambiance chaleureuse. Référence validée : [maquette illustrée Maison vivante](maquettes/01-maison-vivante-v2.png). Des signes de saleté ou des effluves illustrés peuvent apparaître quand les tâches s’accumulent. Des scintillements peuvent signaler une maison propre. Les états restent explicités par des libellés, sur ordinateur comme sur mobile.
-- Le jardin est représenté comme un espace du foyer lorsqu’il est configuré, avec ses tâches de jardinage et son état d’entretien. Il suit les mêmes règles d’initialisation, d’échéances et de calcul que les autres espaces et participe au score du foyer lorsqu’il est renseigné. Son illustration évolue avec son état d’entretien. Un foyer sans jardin n’affiche pas de jardin à renseigner.
-- Le responsable du foyer choisit la représentation visuelle commune à son foyer parmi trois thèmes disponibles en V1. Il peut modifier ce choix dans les paramètres du foyer. Le thème change la présentation et conserve les espaces configurés, tâches, échéances, points, trophées et historiques. Le choix est réservé au responsable, avec contrôle côté serveur.
-- Les trois thèmes proposés sont : **Maison chaleureuse**, correspondant à la maquette validée (bois, toiture en tuiles, végétation et matières douces) ; **Maison moderne** (volumes géométriques, toit plat, grandes ouvertures, bois et enduit clair) ; **Maison contemporaine** (maison compacte, architecture simple, mobilier du quotidien et petit jardin lorsqu’il est configuré). Ils conservent la même qualité d’illustration et la même lisibilité. La sobriété/modestie est une consigne de création du visuel, sans figurer dans le nom public du thème. Les illustrations aux intérieurs distincts sont approuvées le 24 novembre 2026 et intégrées en préproduction 0.10.0.
-- Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à la fréquence. À impact configuré égal, une semaine de retard pèse davantage sur une tâche hebdomadaire que sur une tâche trimestrielle. La formule et les seuils figurent dans les précisions V1 validées.
-- Le classement est consultable à la semaine, au mois et à l'année. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer. Le classement consultable reflète les corrections ultérieures.
+- Le tableau de bord met la mascotte et le score de propreté du foyer en avant, puis donne accès aux pièces par leurs barres de niveau. L’illustration de maison et ses variantes par thème sont remplacées dans la prochaine intégration approuvée.
+- Le jardin, lorsqu’il existe, utilise la même barre, les règles d’initialisation et les calculs des autres espaces. Les pièces archivées ne participent pas aux actions ni au score actif.
+- Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à sa fréquence ; la formule validée reste inchangée.
+- Le classement de contributions reste accessible et distinct du score de propreté. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer ; les corrections ultérieures restent prises en compte.
 
 ### Rappels et bilan
 
@@ -127,7 +131,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Le responsable autorise l’accès d’un enfant à son compte existant. L’enfant retrouve les tâches, les points et les trophées déjà enregistrés.
 - Le responsable modifie l'heure du bilan. Le prochain envoi suit le nouveau réglage dans le fuseau du foyer.
 
-- Le responsable choisit un thème puis le modifie. Tous les membres voient la nouvelle représentation et retrouvent les mêmes espaces, tâches, points et historiques. Un autre membre ne peut pas modifier ce choix, y compris par un appel direct au serveur.
+- Faire varier le score général du foyer et retrouver la même mascotte dans les quatre états attendus. Vérifier les seuils exacts 40/70/90, les valeurs proches des limites, les pièces manquantes, l’absence totale de score, le chargement, l’erreur, la pause et la réduction des animations. Les barres conservent leurs libellés et les accès aux pièces en FR/EN sur mobile et ordinateur.
 - Un foyer configure un jardin : il apparaît dans la représentation sur ordinateur et mobile. Une tâche récurrente de jardinage réalisée relance son échéance et actualise son état. Un jardin non initialisé apparaît « À renseigner » ; une fois renseigné, il participe au score du foyer. Un foyer sans jardin ne présente ni cet espace ni une initialisation manquante correspondante.
 
 - Le responsable ouvre les paramètres, modifie une tâche et retrouve ses réglages après rechargement. La prochaine déclaration utilise la nouvelle durée et difficulté ; une réalisation antérieure garde ses points. La création d’une tâche ponctuelle n’ajoute pas de pénalité de propreté. Un membre sans habilitation ne peut modifier le catalogue, y compris par appel direct au serveur.
@@ -141,9 +145,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Le peuplement local est idempotent, ne réinitialise pas les foyers existants et refuse une URL de production. Deux comptes de foyers distincts ne partagent aucune donnée.
 - Les liens légaux du pied de page fonctionnent hors connexion, après connexion, après rechargement et dans les deux langues.
 
-- Un responsable génère un aperçu puis le choisit : tous les membres voient la nouvelle représentation après rechargement et les tâches/points restent identiques. Un autre foyer ne peut voir ni l’aperçu ni l’image appliquée.
-- Un membre ordinaire ne peut générer ou appliquer une maison, même par appel direct ; un responsable ne peut lancer deux générations simultanées ni contourner le délai de 30 jours ou le budget global. Une requête répétée avec le même identifiant n’est pas facturée deux fois.
-- Une erreur Google ou l’absence de configuration laisse la maison existante intacte. Le responsable peut revenir à un thème V1. La recette de préproduction ne déclenche aucun appel Google payant.
+- Aucun choix de thème ni génération de maison n’est disponible dans les points d’entrée de la nouvelle interface. Les anciens appels directs de génération sont refusés sans appel Google ni dépense ; tâches, points et historiques des foyers existants sont conservés.
+- La page Design System partage ses sources avec les composants montrés ; ses états couvrent focus, désactivé, chargement, erreur, vide, réussite, valeur inconnue et mouvement réduit. Les maquettes historiques restent explicitement archivées.
 
 ## Mesure de réussite
 
@@ -172,7 +175,7 @@ Pour chaque tâche récurrente de la pièce, le retard relatif correspond à la 
 | **À nettoyer** | De 40 à moins de 70 |
 | **Très en retard** | De 0 à moins de 40 |
 
-Le score de la maison est la moyenne des scores des pièces renseignées. L’accueil indique combien de pièces restent à renseigner. Si aucune pièce n’a de score, la maison affiche **À renseigner**. Si une tâche est arrivée à échéance, elle figure dans les tâches à faire même si l’état reste **Propre**. Avec deux tâches de même poids, un retard d’une demi-fréquence pour l’une et aucun retard pour l’autre donnent un score de 75, soit **À entretenir**.
+Le score du foyer est la moyenne des scores des pièces renseignées. L’accueil indique combien de pièces restent à renseigner. Si aucune pièce n’a de score, le foyer affiche **À renseigner**. Si une tâche est arrivée à échéance, elle figure dans les tâches à faire même si l’état reste **Propre**. Avec deux tâches de même poids, un retard d’une demi-fréquence pour l’une et aucun retard pour l’autre donnent un score de 75, soit **À entretenir**.
 
 ### Trophées
 
@@ -323,6 +326,8 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 
 ## Décisions ouvertes
 
+- **Mascotte et Design System — 6 décembre 2026.** La mascotte maison est choisie et son intégration autorisée. Le nom éventuel reste ouvert. Le Design System réutilise désormais les sources applicatives. Les anciennes images privées sont conservées ; les modalités de purge et la suppression lors de l’effacement d’un foyer restent à définir avant destruction. La production reste inchangée jusqu’à approbation de cette livraison.
+
 - **Livraison 0.12.0 — autorisation de production du 27 novembre 2026.** Après recette locale, le porteur demande explicitement « Pousse en prod ». La promotion de la version validée, y compris le préremplissage de l’adresse et le rappel du compte vérifié, ainsi que l’activation du modèle de récupération Supabase hébergé, sont autorisées. Appliquer le circuit PR vers develop, promotion develop → main avec CI, vérification du déploiement et du domaine, puis synchronisation des branches. Cette approbation reste propre à la 0.12.0.
 
 - **Livraison 0.10.0 — 24 novembre 2026.** Le prototype révisé est approuvé pour intégration. La livraison reste limitée à la préproduction locale et à la PR vers develop, en attente d’accord distinct pour la production.
@@ -335,13 +340,13 @@ L’accueil public « Maison ensemble » choisi par le porteur est intégré en 
 
 - **Séparation inscription/connexion — corrections de recette autorisées.** Deux formulaires indépendants sont intégrés. La confirmation du mot de passe est demandée uniquement à l’inscription. Les fournisseurs affichent leurs logos et un libellé adapté au parcours. Les invitations conservent un choix préalable. Les fournisseurs OAuth restent soumis à leur configuration Supabase et peuvent créer un compte lors de la première utilisation ; leur activation ne fait pas partie de cette correction. La connexion Google est désormais autorisée dans la tranche du 24 novembre ci-dessous ; Apple et X restent en attente.
 - **Canal des alertes CI/CD.** Les adaptations numérotées 1 à 7 de [la proposition CI/CD](docs/cicd-proposal.md) sont validées le 22 novembre 2026. L’administrateur responsable est `arnaud+tidykinly@duhamel.biz`. Le canal effectif, la configuration d’expédition et la politique de notification de rétablissement restent à définir ; la réception des notifications GitHub reste à vérifier. La proposition sur les branches retirée du tableau ne fait pas partie de cette validation numérotée ; le circuit de livraison en vigueur est défini dans la section Lancement et exploitation.
-- **Accueil d’acquisition.** « Maison ensemble » sélectionnée et approuvée ; les deux autres propositions restent des archives de conception.
+- **Accueil d’acquisition.** La direction historique « Maison ensemble » devient une archive visuelle ; son remplacement par la mascotte maison est approuvé le 6 décembre 2026. Le parcours d’acquisition reste applicable.
 - **Conservation des images.** Les objets privés sont conservés dans cette tranche ; définir la purge des anciens aperçus et la suppression du stockage lors de l’effacement du foyer avant exploitation publique complète.
-- **Activation Google.** Intégration réalisée ; budget global fixé à 5 USD par mois par le porteur. Restent à configurer une clé Google serveur sur un projet facturé, l’activation de l’environnement et les garanties contractuelles applicables. L’ancien repère Imagen 4 à 0,04 USD ne doit pas servir de modèle d’intégration : ses API sont retirées. Le choix technique courant et ses limites figurent dans les exigences V1 ci-dessus. Sources : [modèles d’images Google](https://aistudio.google.com/docs/imagen), [tarification](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite-image).
+- **Génération d’images Google — retrait demandé le 6 décembre 2026.** Aucune nouvelle activation ni clé de génération à prévoir. Après validation visuelle, retirer les services, quotas et réglages associés ; définir la migration et la conservation des images privées. La traduction des tâches reste indépendante.
 - **Finalisation légale.** Identité, statut, adresse, e-mail, directeur de publication, SIREN/RNE, absence de capital et mention de TVA confirmés par le porteur et intégrés. Restent le téléphone de l’hébergeur, les bases légales, durées de conservation, modalités effectives d’exercice des droits, crédits/droits de contenus et engagements de service. Confirmer les prestataires réellement activés et les transferts éventuels avant publication.
 
 
-- Les thèmes moderne et contemporain sont illustrés et approuvés le 24 novembre 2026. Les variations dynamiques de saleté restent à réaliser.
+- Les thèmes moderne et contemporain approuvés le 24 novembre 2026 sont des archives visuelles, remplacées dans la direction approuvée du 6 décembre par les états de la mascotte. Les variations de maison ne sont plus à réaliser.
 - Les maquettes sont des supports visuels statiques avec données fictives, sans connexion aux services. Elles comparent les accueils ordinateur et mobile ; les formulaires détaillés et autres écrans restent à décliner à partir de la maquette validée.
 
 ### Finalisation Auth Production — 22 novembre 2026
@@ -850,3 +855,25 @@ au test ; les droits, le catalogue et le parcours de récupération sont inchang
 
 Validation ciblée de cette attente : cinq passages ordinateur et cinq passages
 mobile réussis, sans modification du code de l’application.
+
+### Journal — 6 décembre 2026, mascotte et design system
+
+Le porteur demande de simplifier la représentation du foyer : une mascotte
+animée sensible à la propreté remplace la maison, les pièces utilisent des
+barres et les thèmes/générations de maison sont retirés. Les exigences actives
+et scénarios ci-dessus remplacent ceux des représentations précédentes ; leurs
+journaux restent des archives. Deux compétences locales, System Design et UI
+Designer, sont créées et appliquées en complément de la compétence UX/UI.
+Un prototype unique et sa page Design System partagent les mêmes tokens,
+renderers de mascotte et barres. Les données y sont fictives et non persistées.
+Les variations de score, les états sans données/chargement/erreur, la pause et
+la réduction des mouvements sont testables. L’application, la base et les
+services hébergés restent inchangés jusqu’à l’approbation de cette direction.
+
+- **Recette du prototype mascotte — 6 décembre 2026.** Build réussi ; huit tests navigateur FR/EN sur ordinateur et mobile réussis, avec seuils, données inconnues/partielles, initialisation d’une pièce, chargement/erreur/retry, focus et animations réduites. Captures inspectées. Aucun appel Auth/API externe depuis le prototype. La référence partage les cartes de pièce, jauges, mascottes et tokens. Intégration applicative et retrait des services différés jusqu’à approbation visuelle.
+
+- **Seconde proposition de mascotte — 6 décembre 2026.** À la demande du porteur, petite maison anthropomorphe locale : toit vert, façade crème, fenêtres expressives, porte et petits membres. Quatre états de propreté, neutre sans donnée, salissures/effluves/toile et animation joyeuse avec salut. Même calcul, composants, pause et réduction des animations. Première proposition conservée via `mascot=leaf` ; validation visuelle toujours attendue.
+
+- **Approbation et intégration 0.13.0 — 6 décembre 2026.** Le porteur choisit explicitement la mascotte maison et demande l’implémentation. Intégrer le personnage, les barres et le Design System ; retirer thèmes/génération côté interface et services. Conserver les données historiques privées, retirer les RPC exécutables et masquer les clés héritées des réponses publiques. Pas de purge ni modification hébergée à ce stade. Les migrations locales sont non destructives ; livraison limitée à recette locale et PR vers develop avant nouvelle autorisation de production.
+
+- **Recette intégrée 0.13.0 — 6 décembre 2026.** La suite complète sur sources stables passe : 124 tests navigateur FR/EN, ordinateur/mobile ; tests techniques et build réussis. Rejeu ciblé invitation/mascotte : 12 tests réussis. Vérifications : scores réels, valeurs extrêmes/inconnues, initialisation sans points, erreurs/retry sans faux score, pause/réduction des animations, barres dans accueil/détails/paramètres, absence d’appel de génération, HTTP 410 et RPC retirés, conservation/isolation des foyers et dossiers privés. Captures inspectées. Audit npm sans vulnérabilité et advisors SQL locaux sans problème. Dépendances disponibles mises à jour, dont setup-node 7.2.0 ; alerte quotidienne conservée. Titres sans-serif harmonisés sur le site et les exports e-mail, sans activation hébergée. PR vers develop et nouvelle recette du porteur requises avant toute promotion.

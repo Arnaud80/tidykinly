@@ -1,7 +1,10 @@
 # Tidykinly visual identity
 
-Status: working reference for the approved “Maison ensemble / Maison vivante”
-direction. Updated November 22, 2026. Applies to all current product surfaces.
+Status: cream/forest-green foundations and the house-shaped mascot are approved
+on December 6, 2026. Version 0.13.0 integrates them for local acceptance; deployed
+production stays at 0.12.0 until separate release approval. The living reference
+is `/design-system/`. Historical illustration/theme sections below are archives;
+where they conflict with the current mascot section, the current section applies.
 
 ## Brand and tone
 
@@ -27,7 +30,7 @@ logos; do not recolor provider marks or replace them with generic icons.
 
 Use system sans-serif fonts for the web, 16 px base, 1.5 body line height and
 bold, compact headings. Wordmark weight is 700 with tight letter spacing. Email
-uses Arial/system sans-serif for body copy and Georgia for editorial headings,
+uses Arial/system sans-serif for body copy and headings,
 with pixel dimensions and inline styling for email-client compatibility.
 Avoid external font requests. Keep user-facing copy French/English and leave room
 for longer translations. Ochre is decorative, not the default small-text color.
@@ -64,10 +67,11 @@ branches. Optional email dispatch must enforce preferences and household access.
 
 | Shared concern | Source and affected surfaces |
 | --- | --- |
-| Web colors, buttons, focus, spacing | `src/style.css`; public landing/legal, signup/login, onboarding, dashboard, tasks, rankings, settings, dialogs, notices |
+| Web colors, buttons, focus, spacing | `src/ui/tokens.css`, `src/style.css`; public landing/legal, signup/login, onboarding, dashboard, tasks, rankings, settings, dialogs, notices |
 | Logo and brand icons | `src/main.ts`, `public/favicon.svg`, `scripts/generate-icons.py`, `index.html`; both site headers, browser tabs, Apple touch icon, email wordmark |
 | User-facing copy | `src/i18n.ts`, `src/landing.ts`, related feature renderers; both locales and all entry points |
-| Email presentation | `server/email-templates.mjs`, `server/invitations.mjs`, `scripts/export-email-templates.mjs`, `supabase/templates/`, current `maquettes/emails/index.html` |
+| Email presentation | `server/email-templates.mjs`, `server/invitations.mjs`, `scripts/export-email-templates.mjs`, `supabase/templates/`, archived `maquettes/emails/index.html` |
+| Cleanliness and motion | `src/ui/mascot.ts`, `cleanliness.ts`, their CSS and `cleanliness-copy.ts`; dashboard, public welcome, room details/settings and `/design-system/` |
 | Authentication providers | `public/brands/`, shared auth renderer in `src/main.ts`; signup and login |
 
 ## Required workflow for every visual change
@@ -320,3 +324,86 @@ The new-password dialog identifies the verified target account below its heading
 client's verified user, independently from the initiating form or ordinary browser
 session. Wrap long addresses at narrow widths. Do not add an address to neutral
 request confirmation or invalid-link states. Archived mockups stay unchanged.
+
+## Mascot proposal and living specimen page — December 6, 2026
+
+Local prototype: `maquettes/mascot-system/index.html`; its `?view=system` page is
+the requested Design System. `tokens.css` is the single proposal token source;
+`components.js` renders the same mascot, statuses, meters and room cards in both
+views. `system.css` defines layout/motion and `prototype.js` composes specimens
+and interaction. Do not copy gallery markup into a second implementation.
+
+New local skills: `tidykinly-system-design` and `tidykinly-ui-designer`, linked
+from the mandatory UX/UI skill. They cover shared visual contracts and screen/
+character design. They are project-specific instructions, not externally
+installed or certified design services. Keep proposals distinct from approvals.
+
+The proposed companion is an original local vector character, with consistent
+geometry, leaf-shaped ears, a small star patch and increasingly visible grime/
+odour as cleanliness decreases. It has no chosen name yet. Its four moods use
+existing score thresholds (<40, <70, <90, ≥90); missing data is neutral. It is
+never a replacement for visible score/status or a judgement of a person.
+
+Use a semantic meter for a known room score, with accessible value text. Unknown
+rooms use an explicitly labelled neutral patterned rail, not a meter at zero.
+Partial coverage is visible and follows the current mean of assessed rooms.
+Loading and errors avoid fake numbers/moods. Contributions remain separate.
+
+Movement is gentle, pausable and disabled by reduced-motion preferences. Reuse
+the same character in the public welcome concept without private household data.
+Current typography, flat buttons, 44 px controls and green focus are retained.
+The prototype includes settings with household/family/preferences only.
+
+Implementation impact after approval: `src/main.ts`, `src/landing.ts`,
+`src/public.ts`, `src/i18n.ts`, `src/style.css`, room/dialog renderers, domain
+legacy theme fields, client house-image API, `api/house-images.mjs`, server
+house-image worker/provider, preproduction env/seed and release config, private
+storage/jobs/quotas, legal and email copy, documentation and tests. Retire direct
+image-generation calls as well as visible controls. Task-name translation remains
+separate. Plan legacy-data compatibility and private-object retention/purge;
+never infer permission to erase stored images from a request to retire controls.
+
+Historical prototypes stay archived. During the approval phase, only the new
+prototype/reference page and instructions/specifications change; application,
+Auth, emails, database and hosted services are deliberately unchanged.
+
+### House-shaped alternative — December 6, 2026
+
+The requested second proposal is now the default prototype character.
+`house-mascot.js` renders a cream house with a forest-green roof, expressive
+window eyes, a door and small limbs. Grime, cobwebs, odour, face and movement
+follow the same four thresholds; unknown data remains neutral. Only the clean
+state waves. All motion shares pause/reduced-motion behavior. Dashboard, public
+specimen and gallery use the same selected renderer.
+
+Use `?mascot=house` for this proposal and `?mascot=leaf` for the first proposal;
+navigation and language changes preserve the selection. The house alternative is approved for application integration; the leaf character is an unselected archive. Room bars, tokens and functional scope are unchanged.
+
+## Current approved mascot system — 0.13.0
+
+The owner selected the house mascot and authorized implementation. Sources:
+`src/ui/tokens.css` (brand, spacing, radii, states and motion), `mascot.ts`/
+`mascot.css` (house geometry and animation), `cleanliness-copy.ts` (FR/EN),
+`cleanliness.ts`/`cleanliness.css` (semantic meters, unknown rail, room cards,
+companion/coverage and pause), and `src/design-system.ts` (living specimens).
+The prior proposal uses the same house renderer and tokens; its leaf alternative
+is an unselected archive. No new theme selection or image generator exists.
+
+Impact completed: public welcome, connected dashboard, dynamic room actions,
+room-detail meters, room settings, localized copy, privacy provider descriptions,
+shared CSS, reference entry/build, old-client HTTP tombstone, retired database
+RPCs, local seed/startup, documentation and tests. Existing contribution points,
+permissions, task-name translation, invitation/Auth behavior stays unchanged. Email headings use the matching sans-serif direction through the shared template and regenerated exports; no mascot or theme controls are added to emails. Hosted Auth template rollout awaits release approval. Archived artwork
+and historical SQL remain identified as such; private records/objects are retained.
+Hosted migration and obsolete hosted variable removal await release approval.
+
+The character has window eyes, roof, chimney, door and small limbs; dirty states
+add stains/odour and a sad face, the clean state adds a smile/sparkles/wave.
+Unknown data is neutral. State uses the unrounded existing household score.
+Known rooms use meter semantics plus percentage/label; unknown rails have a
+text alternative and remain distinct from zero. The measured-room count exposes
+partial coverage. Public welcome uses a neutral character without household data.
+Manual pause survives in-app navigation; reduced motion disables character motion.
+
+Typography uses system sans-serif headings across current web surfaces; shared
+email headings use bold Arial/sans-serif. The wordmark/roof retains its identity.

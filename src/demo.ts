@@ -5,7 +5,6 @@ export function demoState(): State {
     householdId: "demo",
     name: "Famille Martin",
     timezone: "Europe/Paris",
-    theme: "warm",
     currentMemberId: "camille",
     members: [
       {

@@ -74,44 +74,6 @@ export async function sendInvitation(email: string, language: string) {
     );
 }
 
-export type HouseImageStatus = {
-  owner: boolean;
-  enabled: boolean;
-  activeId: string | null;
-  activeUrl: string | null;
-  candidate: { id: string; status: "pending" | "ready" | "failed" } | null;
-  previewUrl: string | null;
-  nextAt: string | null;
-};
-export async function houseImageRequest(
-  payload?: unknown,
-): Promise<HouseImageStatus & { status?: string }> {
-  const { data } = await supabase!.auth.getSession();
-  if (!data.session) throw new Error("unauthenticated");
-  const response = await fetch("/api/house-images", {
-    method: payload ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...(payload ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(payload ? { body: JSON.stringify(payload) } : {}),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "generation_failed");
-  return result;
-}
-export async function houseImageAction(
-  action: string,
-  payload: unknown,
-): Promise<State> {
-  const { data, error } = await supabase!.rpc("house_image_action", {
-    action,
-    payload,
-  });
-  if (error) throw error;
-  return data as State;
-}
-
 export async function taskCatalogAction(
   action = "list",
   payload: unknown = {},

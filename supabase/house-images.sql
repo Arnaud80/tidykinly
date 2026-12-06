@@ -1,3 +1,4 @@
+-- ARCHIVE: retired in 0.13.0; not loaded by local seeds. Retained for migration tests/history.
 -- Private image jobs and conservative, shared monthly spend reservations.
 create table private.house_image_jobs (
  id uuid primary key default gen_random_uuid(),
