@@ -259,7 +259,16 @@ function history() {
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
-  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
+  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></section>`;
+}
+function invitationResults() {
+  return `${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul>`;
+}
+// Refresh results only: background responses must not detach open editors or settings fields.
+async function refreshInvitationResults() {
+  await refreshInvitations();
+  const results = document.querySelector("#invitation-results");
+  if (results && live && owner()) results.innerHTML = invitationResults();
 }
 async function refreshInvitations() {
   try {
@@ -913,7 +922,7 @@ function bind() {
     (b) =>
       (b.onclick = () => {
         page = b.dataset.page!;
-        if (page === "settings" && live) void refreshInvitations().then(render);
+        if (page === "settings" && live) void refreshInvitationResults();
         modal = "";
         notice = "";
         render();
@@ -1389,19 +1398,21 @@ function bind() {
     });
   document
     .querySelector("#refresh-invitations")
-    ?.addEventListener("click", () => void refreshInvitations().then(render));
+    ?.addEventListener("click", () => void refreshInvitationResults());
   document
-    .querySelectorAll<HTMLButtonElement>("[data-revoke-invitation]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          void invitationOperation(async () => {
-            await invitationAction("revoke", {
-              id: b.dataset.revokeInvitation,
-            });
-            notice = t("saved");
-          })),
-    );
+    .querySelector("#invitation-results")
+    ?.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        "[data-revoke-invitation]",
+      );
+      if (!button) return;
+      void invitationOperation(async () => {
+        await invitationAction("revoke", {
+          id: button.dataset.revokeInvitation,
+        });
+        notice = t("saved");
+      });
+    });
   document
     .querySelector<HTMLFormElement>("#member-form")
     ?.addEventListener("submit", (e) => {
