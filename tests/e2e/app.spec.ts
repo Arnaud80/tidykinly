@@ -446,3 +446,59 @@ for (const lang of ["fr", "en"] as const)
     await page.keyboard.press("Escape");
     await expect(page.locator("#add-task-button")).toBeFocused();
   });
+
+for (const language of ["fr", "en"])
+  test(`${language}: late invitation refresh preserves the attached task editor`, async ({
+    page,
+  }) => {
+    if (language === "en") await page.locator("#language").click();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/rest/v1/rpc/household_invitation", async (route) => {
+      if (route.request().postDataJSON().action !== "list")
+        return route.continue();
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    });
+    try {
+      const requested = page.waitForRequest((request) =>
+        request.url().endsWith("/rpc/household_invitation"),
+      );
+      await page.locator('[data-page="settings"]').click();
+      await requested;
+      await page.locator("[data-edit-task=vacuum]").click();
+      const editor = page.locator("#task-editor-form");
+      const original = await editor.elementHandle();
+      const slider = editor.locator("[name=bulk-difficulty]");
+      await slider.focus();
+      await page.keyboard.press("End");
+      await expect(slider).toHaveValue("5");
+      await editor.locator("[name=bulk-minutes]").fill("12");
+      const response = page.waitForResponse((response) =>
+        response.url().endsWith("/rpc/household_invitation"),
+      );
+      release();
+      await (await response).finished();
+      // Let the response handler and its rendering microtasks run before checking attachment.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+      await expect(slider).toHaveValue("5");
+      await expect(editor.locator("[name=bulk-minutes]")).toHaveValue("12");
+      await editor.locator("[data-apply-group]").click();
+      await editor.locator("[type=submit]").click();
+      await expect(page.getByRole("dialog")).not.toBeVisible();
+      await page.locator("[data-edit-task=vacuum]").click();
+      await page.locator("[data-room-config=living] summary").click();
+      await expect(page.locator("[name=room-living-difficulty]")).toHaveValue(
+        "5",
+      );
+    } finally {
+      release();
+    }
+  });

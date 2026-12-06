@@ -407,3 +407,7 @@ Manual pause survives in-app navigation; reduced motion disables character motio
 
 Typography uses system sans-serif headings across current web surfaces; shared
 email headings use bold Arial/sans-serif. The wordmark/roof retains its identity.
+
+Background invitation refreshes update only `#invitation-results`, with delegated
+revoke actions. They must not rebuild settings or detach an open editor or typed
+invitation form. The delayed-response browser regression covers FR/EN desktop/mobile.
