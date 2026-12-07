@@ -15,13 +15,13 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
 
 1. Fetch `origin`. For each new session or feature, create a fresh working
    branch from `origin/develop`. Use the `codex/` prefix for Codex branches.
-2. Push the working branch and open a PR into `develop`. Validate that
-   revision with local Docker/Supabase and wait for the GitHub `Quality`
-   check to pass before merging. Keep the working branch until production
-   verification.
-3. Stop after local validation and the PR into `develop`; provide the running
-   preproduction URL and wait for explicit owner approval of this release. Earlier
-   approvals do not authorize later releases or hosted production changes.
+2. Implement locally, run targeted technical/functional checks and inspect the
+   affected FR/EN desktop/mobile UI. Start/reuse the local server and give the
+   owner its URL immediately. Do not wait for a full suite or CI before testing.
+3. Wait for the owner's local acceptance before pushing this iteration. Then run
+   the full release checks, push the branch, open a PR into `develop` and wait for
+   `Quality`. Keep the working branch until production verification. A separate
+   explicit production approval is required for promotion or hosted changes.
    After approval, open a promotion PR from the repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
    an ancestor of `main`. Coordinate promotions so `develop` has no
@@ -118,7 +118,7 @@ Supabase password-change policy and rate limits remain in effect.
 
 Production Supabase project: `xcyaojjayzyomqnpreel`, region `eu-west-3`, organization DUHAMEL. The initial household schema and task-translation worker have been applied as hosted migrations. Vercel Production receives only the API URL and publishable key; no service-role key is exposed through Vite.
 
-The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, the house-image snapshots and `supabase/task-rooms.sql` as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
+The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, `supabase/task-rooms.sql`, `supabase/room-type-catalog.sql` and the illustration-retirement snapshot as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
 
 Production Auth URL settings are declared separately in `infrastructure/production/supabase/config.toml`. With an authenticated Supabase CLI session:
 
@@ -229,7 +229,7 @@ The worker reserves at most 200,000 characters per UTC month before calls, count
 
 Delegated permission management and child access activation; email reminders and weekly summaries; dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
 
-The public theme is **Contemporary home** / **Maison contemporaine**. The internal `modest` identifier and compact, simple-house art direction remain implementation details.
+The approved house-shaped mascot replaces illustration themes. It reflects household cleanliness; contribution points remain independent.
 
 ## Repository language
 
@@ -249,7 +249,7 @@ The server requires the existing **server-only** `SUPABASE_SECRET_KEY` for invit
 
 Apply `supabase/migrations/20261124191437_email_only_invitations.sql` together with this release after production approval. The local snapshot in `supabase/invitations.sql` supports fresh CI stacks; existing local stacks apply the incremental migration without reset. Security advisors report no local issues. Vercel metrics `invitations.sent`, `invitations.duration_ms`, `invitation_signup.attempts` and `invitation_signup.duration_ms` record bounded outcomes/latency, with no email, token, password or user ID. No metrics service or paid plan is activated by this change.
 
-Built-in themes now use distinct approved interiors and architecture. `public/house.png` remains the warm home; `public/houses/modern.png` and `public/houses/modest.png` are the modern/contemporary illustrations. Dashboard and settings use the same assets; contemporary room controls match the swapped room positions. Applied custom images retain precedence. The renamed theme section immediately precedes custom-home settings. Only owners can change either. The approved design prototype is archived under `maquettes/settings-invitations/`.
+The house mascot and room meters now share their sources with `/design-system/`. Previous illustrated-theme designs are archives under `maquettes/settings-invitations/`.
 
 Validation: `npm run check`, `npm run preprod:check`, `npm run test:e2e`, local SQL advisors and `npm audit --audit-level=low`. Invitation tests cover actual captured mail, prefilled signup, direct confirmation, edited-address confirmation, explicit joining, duplicate-account protection and local permissions in FR/EN desktop/mobile.
 
@@ -273,34 +273,40 @@ Primary references: [Service Public website disclosures](https://entreprendre.se
 
 Open [the comparison gallery](http://127.0.0.1:5173/maquettes/public-home/index.html) with the local server running. The account buttons show a preview notice and do not create accounts or invitations. Each proposal supports the language switch and responsive desktop/mobile layouts. Source, screenshots and review notes live in `maquettes/public-home/`. Regenerate screenshots with `node scripts/render-public-mockups.mjs`; it checks both languages for horizontal overflow and JavaScript errors.
 
-Owner-described custom home generation was approved as a V1 extension. The owner-only settings panel generates a preview using Google, requires explicit confirmation before sending a description and applies the image only on approval. No live Google credentials have been supplied; paid calls remain disabled.
+## House mascot and retired illustration generation — 0.13.0
 
-## Custom home images through Google
+The owner approved the house-shaped mascot on December 6, 2026. Dashboard,
+public welcome and the living `/design-system/` reference share the renderer in
+`src/ui/mascot.ts`, semantic meters/room cards in `src/ui/cleanliness.ts`, and
+`src/ui/tokens.css`. Known scores use the existing unrounded thresholds; unknown
+data is neutral, never zero. Coverage counts assessed active rooms only. The
+public character has no household score. Animation supports pause and system
+reduced-motion preferences; pause is in-memory and survives app navigation.
 
-Owners open **Settings → A home that looks like yours**. Enter 20–1,200 characters describing architecture, colors and garden, omit personal data, and confirm sending the description to Google. A successful preview consumes the household's 30-day cooldown even if not applied. There is one in-flight request per household and at most three attempts per rolling day. Members can see only the applied image; other members cannot generate, preview or apply candidates. Built-in theme selection clears the custom image while preserving tasks, history and points.
+Themes, preview/application controls, provider code and generation configuration
+are retired. `/api/house-images` is a permanent HTTP 410 tombstone for older
+clients, with no credential lookup, provider or storage calls. New local stacks
+no longer create image jobs, budgets or buckets. The idempotent retirement SQL
+removes executable image RPCs and rejects legacy theme mutations. Public snapshots
+omit legacy theme/image keys. The owner subsequently authorized cleanup: `mascot-cleanup.sql` drops the
+retired job/budget tables and strips image/theme keys from household JSON. Local
+image storage was empty and its bucket was removed through the Storage API.
+Accounts, memberships, useful task data and contributions are preserved. Hosted
+cleanup remains pending the release workflow.
+Google task-name translation and Google/X authentication remain independent.
 
-The server calls Google's documented `generateContent` REST endpoint using the pinned `gemini-3.1-flash-lite-image` model, one candidate, 1K square output, image-only modality and at most 2,048 output tokens. Descriptions and Google responses are not logged, descriptions are not persisted by the application, and the prompt contains no account or household identifiers. No search, tools or image references are sent. Obvious contact details are rejected, but users must still avoid personal details. Output is restricted to bounded PNG files; this is a decorative illustration rather than an architectural plan.
+`supabase/retire-house-illustrations.sql` runs last during local startup. The
+matching migration is `20261206205318_retire_house_illustrations.sql`. Apply it
+and remove obsolete hosted image environment variables only after explicit
+approval of this release, through the normal production workflow. No hosted
+service is changed by local acceptance. Historical SQL/migrations and artwork
+remain archives for compatibility and audit, not active generation features.
 
-Imagen was retired: the previously quoted Imagen 4 price is historical and must not be used as an integration target. Current Google pricing lists $0.0336 per 1K output image for the selected model, plus text/input tokens. See [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite-image) and [REST parameters](https://aistudio.google.com/api-reference/generate-content).
-
-The approved global budget is **USD 5 per UTC calendar month**, separately enforced in each environment's database. PostgreSQL reserves **7 US cents per attempt** before any provider call, conservatively covering the bounded request and output at the documented rates. Failed requests, storage failures and unknown timeout outcomes retain the reservation. This allows at most 71 attempts per month at a USD 5 budget. Existing request IDs do not reserve or call Google twice. Global budgeting uses row locking and household jobs use household locks. Actual billing may be lower than reservations; taxes, storage and unrelated provider usage are outside this application limit. Recheck prices before changing the pinned model or token limits.
-
-Required **server-only** environment variables:
-
-```dotenv
-HOUSE_IMAGE_ENABLED=true
-HOUSE_IMAGE_MONTHLY_BUDGET_USD=5
-GOOGLE_IMAGE_API_KEY=your-restricted-paid-project-key
-SUPABASE_SECRET_KEY=your-server-service-role-key
-```
-
-The server also uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose Google or Supabase server keys with a `VITE_` prefix, and do not paste keys into chat. Restrict the Google key to the Generative Language API on a billed project and configure provider-side quotas. The application flag defaults off; missing credentials or budget disable generation. `preprod:start` explicitly sets generation off and the budget to USD 5. To authorize a local paid test later, configure the key and flag locally and restart Vite. No paid test was run for this implementation.
-
-Apply `supabase/migrations/20261122105602_custom_house_images.sql` to existing databases before enabling the feature. New local stacks seed `house-images.sql` and `house-image-storage.sql`. The `house-images` bucket is private with a 2 MiB PNG cap and no direct client object policies. Server-authorized signed URLs expire after 120 seconds; household snapshot refreshes renew them. Only server-role worker functions can reserve budgets, finish jobs or resolve paths; public invoker wrappers check stored memberships. Objects are retained for the current scope; a production erasure/retention process still needs definition. Deleting a household's database rows does not automatically delete its storage objects.
-
-`/api/house-images` runs through the same handler in Vite and Vercel. The Vercel Function duration is configured to 120 seconds; the Google request times out at 90 seconds. Production activation still requires the hosted migration, a server-only Supabase key, the Google key, explicit enable flag and the approved budget in Vercel. Do not use the translation API key for image generation.
-
-Tests cover authentication, owner-only mutations, household isolation, budget reservation and idempotency, cooldown and retry limits, provider response bounds, signed private images, preview/application/reload and return to built-in themes. Google HTTP responses are simulated; browser tests use real local Supabase jobs, private storage and signed URLs without calling Google.
+The Design System uses fictional examples, no account API calls and no database
+writes. Its buttons demonstrate component behavior locally. It covers shared
+brand tokens, fields, buttons/focus/disabled feedback, mascot moods, room meters,
+unknown/partial coverage and motion. The prior interactive proposals remain
+archived under `maquettes/mascot-system/` (`mascot=leaf` retains the first design).
 
 ## Production release 0.7.0
 
@@ -396,7 +402,7 @@ See [Chrome form guidance](https://developer.chrome.com/docs/modern-web-guidance
 
 Interface copy is intentionally concise: landing slogans/captions and repeated
 helper text have been removed, while field labels, actionable errors, consent,
-quotas and legal notices remain. Disabled custom-home generation options are
+quotas and legal notices remain. Historical custom-home generation options were
 collapsed behind an explicit disclosure. Account privacy links keep the original
 form open and use only a screen-reader description for the new browsing context.
 
@@ -545,3 +551,71 @@ imported models are disabled. Custom creation stays private. Non-configuring
 members can read household tasks; site administrators retain model management.
 The menu supports keyboard navigation, dismissal, localized empty/retry states
 and scrolling within narrow viewports. Periodic refresh waits while it is open.
+
+## Mascot design archives
+
+The December 6 approved house proposal is archived at
+`/maquettes/mascot-system/?mascot=house`; the unselected leaf character is available
+with `?mascot=leaf`. The current reference is `/design-system/`, using the actual
+application components rather than duplicated prototype markup. Project-local
+System Design and UI Designer skills are linked from the mandatory UX/UI skill.
+
+## Local acceptance for 0.13.0
+
+Validation: `npm run preprod:check`, `npm run check`, 124 browser tests across
+FR/EN desktop/mobile, SQL security advisors (no issues), and `npm audit
+--audit-level=low` (no vulnerabilities). Live browser coverage reads the real
+local snapshot, initializes a room without points, checks neutral/dirty/clean
+states and failure/retry, and verifies retired HTTP/RPC entry points. Stored
+private records are preserved in migration tests. Updates include the available
+npm dependencies and the pinned setup-node 7.2.0 action; the daily alert remains.
+
+The shared email heading/export adopts sans-serif typography. Hosted Auth
+templates, obsolete hosted environment variables and the production database
+remain pending the release's explicit production approval. Local Google/X
+provider preferences are preserved independently of this release.
+
+## Fast local iteration — December 6, 2026
+
+Local acceptance now precedes GitHub push/full CI. Run only the checks relevant
+to the iteration, keep the server available, and give the owner the URL promptly.
+After local acceptance, run release-wide checks and update the develop PR. The
+previous mascot baseline passed Quality (128 browser tests) on commit 047772f;
+subsequent local feedback changes have deliberately not been pushed yet.
+
+Dashboard tasks precede rooms, with explicit To do/Done badges. Rooms use two
+columns when space allows and one on narrow screens. The server permits up to
+20 active rooms and retains row locking for concurrent additions. New stacks
+use the updated snapshot; the matching incremental migration upgrades existing
+room functions and cleans retired illustration data without resetting accounts.
+Historical artwork now lives under `maquettes/archives/illustrations/`, outside
+the public build. Historical migrations remain chronological upgrade records.
+
+The approved account/admin prototype is archived at
+`/maquettes/account-administration/`; the real implementation is integrated. The verified site administrator is
+`admin@tidykinly.invalid` in both environments; `camille@tidykinly.invalid` is also a
+local fixture administrator. The separately documented CI/CD notification address
+is `notifications@tidykinly.invalid`.
+
+The Design System is administrator-only. Public/user footers have no link; the
+administration area exposes it. `/api/design-system` verifies the authenticated
+user and the private site-administrator role before rendering any reference HTML,
+using the publishable key plus the user token, never a service-role bypass.
+Responses are private/no-store and failures deny access. Metrics
+`design_system.access` and `design_system.duration_ms` use bounded outcomes only.
+
+## Account and administrator mode — 0.13.0
+
+My account now uses the verified Auth identity and household membership. The
+`account_profile` RPC edits the caller's first name only and lets only the
+household owner rename the household, preserving contributions and other
+members. `supabase/account-profile.sql` is idempotent and has a matching hosted
+migration. Email changes use Supabase's confirmation flow; password changes
+send the existing secure recovery link. Provider identities are read-only.
+
+The explicit administrator switch reveals site template/room-type management
+and the private reference link; it never grants permissions. Household settings
+remain available in user mode. Regression coverage includes retries without
+losing input, persistence, ordinary-member restrictions and FR/EN mobile/desktop.
+The owner authorized preproduction followed immediately by production on
+December 6, 2026; new future iterations still follow local acceptance first.

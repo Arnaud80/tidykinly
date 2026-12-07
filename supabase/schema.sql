@@ -47,7 +47,7 @@ begin
   if length(trim(payload->>'name')) not between 1 and 80 or length(trim(payload->>'memberName')) not between 1 and 60 or payload->>'name' is null or payload->>'memberName' is null then raise exception 'invalid_name'; end if;
   hid=gen_random_uuid(); mid=gen_random_uuid();
   -- Start with a configurable catalog, without initial points or clean dates.
-  seed='{"timezone":"Europe/Paris","theme":"warm","initial":{},"completions":[],"rooms":[{"id":"living","name":{"fr":"Salon","en":"Living room"},"icon":"🛋️"},{"id":"bedroom","name":{"fr":"Chambre","en":"Bedroom"},"icon":"🛏️"},{"id":"kitchen","name":{"fr":"Cuisine","en":"Kitchen"},"icon":"🍲"},{"id":"bathroom","name":{"fr":"Salle de bain","en":"Bathroom"},"icon":"🛁"}],"tasks":[{"id":"vacuum","name":{"fr":"Passer l’aspirateur","en":"Vacuum the floor"},"roomIds":["living","bedroom"],"difficulty":3,"minutes":20,"frequencyDays":7,"factor":3},{"id":"counter","name":{"fr":"Nettoyer le plan de travail","en":"Clean the kitchen counter"},"roomIds":["kitchen"],"difficulty":2,"minutes":10,"frequencyDays":1,"factor":4},{"id":"bath","name":{"fr":"Nettoyer la salle de bain","en":"Clean the bathroom"},"roomIds":["bathroom"],"difficulty":3,"minutes":25,"frequencyDays":7,"factor":4}]}'::jsonb;
+  seed='{"timezone":"Europe/Paris","initial":{},"completions":[],"rooms":[{"id":"living","name":{"fr":"Salon","en":"Living room"},"icon":"🛋️"},{"id":"bedroom","name":{"fr":"Chambre","en":"Bedroom"},"icon":"🛏️"},{"id":"kitchen","name":{"fr":"Cuisine","en":"Kitchen"},"icon":"🍲"},{"id":"bathroom","name":{"fr":"Salle de bain","en":"Bathroom"},"icon":"🛁"}],"tasks":[{"id":"vacuum","name":{"fr":"Passer l’aspirateur","en":"Vacuum the floor"},"roomIds":["living","bedroom"],"difficulty":3,"minutes":20,"frequencyDays":7,"factor":3},{"id":"counter","name":{"fr":"Nettoyer le plan de travail","en":"Clean the kitchen counter"},"roomIds":["kitchen"],"difficulty":2,"minutes":10,"frequencyDays":1,"factor":4},{"id":"bath","name":{"fr":"Nettoyer la salle de bain","en":"Clean the bathroom"},"roomIds":["bathroom"],"difficulty":3,"minutes":25,"frequencyDays":7,"factor":4}]}'::jsonb;
   s=seed||jsonb_build_object('householdId',hid,'name',trim(payload->>'name'),'currentMemberId',mid,'members',jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','owner','canValidate',true,'avatar',upper(left(trim(payload->>'memberName'),1)))));
   insert into private.households(id,state) values(hid,s);
   insert into private.memberships(id,household_id,user_id,role,can_validate) values(mid,hid,auth.uid(),'owner',true);
@@ -57,10 +57,7 @@ begin
  select state into s from private.households where id=m.household_id for update;
  -- Bring provisional records up to date before any status or duplicate check.
  s=jsonb_set(s,'{completions}',coalesce((select jsonb_agg(case when c->>'status'='provisional' and (c->>'createdAt')::timestamptz+interval '72 hours'<=now() then jsonb_set(c,'{status}','"validated"') else c end) from jsonb_array_elements(s->'completions') c),'[]'));
- if action='theme' then
-  if m.role<>'owner' then raise exception 'forbidden'; end if;
-  if coalesce(payload->>'theme','') not in ('warm','modern','modest') then raise exception 'invalid_theme'; end if;
-  s=jsonb_set(s,'{theme}',payload->'theme');
+ if action='theme' then raise exception 'feature_retired';
  elsif action='task-save' then
   if m.role<>'owner' and not (m.role='adult' and m.can_configure) then raise exception 'forbidden'; end if;
   if coalesce(payload->>'language','') not in ('fr','en') or

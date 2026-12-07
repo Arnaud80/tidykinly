@@ -6,7 +6,7 @@ Serve the repository with `python3 -m http.server 5173 --bind 127.0.0.1` and ope
 
 ## Asset generation
 
-Generated with the built-in image_gen tool, using `public/house.png` as a style reference. Assets are saved beside this prototype approved after the v2 interior revision.
+Generated with the built-in image_gen tool, using `public/maquettes/archives/illustrations/warm.png` as a style reference. Assets are saved beside this prototype approved after the v2 interior revision.
 
 - `assets/house-modern.png`: square tactile miniature 3D cutaway dollhouse, two geometric storeys, flat roofs, large windows, light plaster and natural wood, four furnished rooms, sage green and cream, small lush garden, warm lighting, cream background, no people or text.
 - `assets/house-contemporary.png`: same miniature cutaway style, compact simple contemporary two-storey home, low pitched slate roof, cream rendered walls, restrained wood and everyday furniture, four readable furnished rooms, small garden, no people or text.
