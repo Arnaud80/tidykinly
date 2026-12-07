@@ -53,6 +53,11 @@ for (const lang of ["fr", "en"] as const)
       await expect(
         page.locator(".cleanliness-rooms .unknown-rail"),
       ).toHaveCount(1);
+      const columns = await page.locator(".cleanliness-rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+      expect(columns).toBe(info.project.name === "mobile" ? 1 : 2);
+      expect(await page.locator(".home-tasks").evaluate(node => Boolean(node.compareDocumentPosition(document.querySelector(".cleanliness-rooms")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
+      await expect(page.locator(".task-due.is-due").first()).toHaveText(lang === "fr" ? "À faire" : "To do");
+      await expect(page.locator(".task-due.is-done").first()).toHaveText(lang === "fr" ? "Fait" : "Done");
       await page.screenshot({
         path: `test-results/live-mascot-${lang}-${info.project.name}.png`,
         fullPage: true,
@@ -141,6 +146,12 @@ for (const lang of ["fr", "en"] as const)
           })
         ).error,
       ).toBeTruthy();
+      await expect(page.locator('a[href="/design-system/"]')).toHaveCount(0);
+      await page.goto(`/design-system/?lang=${lang}`);
+      await expect(page.locator('[role="alert"]')).toContainText(lang === "fr" ? "réservée" : "reserved");
+      await expect(page.locator(".reference-gallery")).toHaveCount(0);
+      const userId=(await client.auth.getUser()).data.user!.id;
+      sql(`insert into private.site_administrators(user_id) values('${userId}');`);
       await page.goto(`/design-system/?lang=${lang}`);
       await expect(
         page.locator(".reference-gallery .house-mascot"),
@@ -165,6 +176,11 @@ for (const lang of ["fr", "en"] as const)
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
+      sql(`delete from private.site_administrators where user_id='${userId}';`);
+      await page.reload();
+      await expect(page.locator(".reference-gallery")).toHaveCount(0);
+      await expect(page.locator('[role="alert"]')).toContainText(lang === "fr" ? "réservée" : "reserved");
+      expect((await request.post('/api/design-system',{data:{language:lang,isAdmin:true}})).status()).toBe(401);
       await page.route("**/rest/v1/rpc/household_snapshot", route => route.fulfill({ status: 503, contentType: "application/json", body: '{"message":"unavailable"}' }));
       await page.goto("/");
       await expect(page.locator("#retry-household")).toBeVisible();

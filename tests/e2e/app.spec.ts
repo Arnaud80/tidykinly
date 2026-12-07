@@ -219,7 +219,7 @@ test("administrator publishes a template and defaults, household copies remain i
   const userId = login.data.user!.id;
   sql(`insert into private.site_administrators values('${userId}');`);
   await page.reload();
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await page.locator("[data-admin-toggle]").click();
   await page.locator('[data-edit-template=""]').click();
   const d = page.getByRole("dialog");
   await d.locator("[name=fr]").fill("Modèle de recette");
@@ -233,12 +233,15 @@ test("administrator publishes a template and defaults, household copies remain i
     await client.rpc("task_catalog", { action: "list", payload: {} })
   ).data.templates.find((x: any) => x.name.en === "Acceptance template");
   try {
+    await page.locator("[data-admin-toggle]").click();
+    await page.locator("[data-page=settings]").click();
     await page.locator("#add-task-button").click();
     await page.locator(`[data-import-template="${model.id}"]`).click();
     await expect(
       d.getByRole("heading", { name: "Modifier la tâche", exact: true }),
     ).toBeVisible();
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await page.locator("[data-admin-toggle]").click();
     await page.locator(`[data-edit-template="${model.id}"]`).click();
     await d.locator("[name=fr]").fill("Modèle renommé");
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -277,7 +280,7 @@ test("unauthorized adults can read catalogs but cannot configure rooms or tasks"
     page.getByRole("heading", { name: "Tâches du foyer", exact: true }),
   ).toBeVisible();
 });
-test("concurrent room additions enforce a household-wide ten-room limit", async ({
+test("concurrent room additions enforce a household-wide twenty-room limit", async ({
   connectedHousehold,
 }) => {
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -305,7 +308,7 @@ test("concurrent room additions enforce a household-wide ten-room limit", async 
       );
   }
   try {
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 14; i++)
       expect(
         (
           await clients[0].rpc("household_action", {
@@ -327,7 +330,7 @@ test("concurrent room additions enforce a household-wide ten-room limit", async 
       "room_limit",
     );
     const snapshot = (await clients[0].rpc("household_snapshot")).data;
-    expect(snapshot.rooms.filter((r: any) => !r.archived)).toHaveLength(10);
+    expect(snapshot.rooms.filter((r: any) => !r.archived)).toHaveLength(20);
   } finally {
     for (const c of clients) await c.auth.signOut();
   }

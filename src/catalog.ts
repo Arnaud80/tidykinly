@@ -65,8 +65,13 @@ export function taskCatalog(
         }</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable ? `<div class="catalog-actions"><button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${t.editTask}</button><button data-archive-task="${esc(task.id)}">${c.archive}</button></div>` : ""}</article>`;
       })
       .join("") || `<p>${t.emptyCatalog}</p>`
-  }</div></section>
- ${catalog?.isAdmin ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${catalog?.isAdmin ? roomTypeAdministration(catalog, lang) : ""}`;
+  }</div></section>`;
+}
+export function siteAdministration(catalog: Catalog, lang: Lang, section: string) {
+ const c=roomCopy[lang];
+ if(!catalog.isAdmin)return "";
+ return `
+ ${section === "admin-templates" ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><a href="/design-system/">Design System</a><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${section === "admin-rooms" ? roomTypeAdministration(catalog, lang) : ""}`;
 }
 function taskPicker(state: State, lang: Lang, catalog: Catalog | null): string {
   const t = messages[lang],

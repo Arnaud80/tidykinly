@@ -29,13 +29,14 @@ test("retirement disables legacy RPCs and themes, preserves private records and 
       grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
     for (const file of [
       "schema.sql",
-      "house-images.sql",
       "task-rooms.sql",
       "room-type-catalog.sql",
     ])
       await db.exec(
         await readFile(new URL(`../supabase/${file}`, import.meta.url), "utf8"),
       );
+    const legacy = await readFile(new URL("../supabase/migrations/20261122105602_custom_house_images.sql", import.meta.url), "utf8");
+    await db.exec(legacy.split("-- No client object policies:")[0]);
     const identity = async (id: string) =>
       db.exec(
         `reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`,
@@ -110,6 +111,14 @@ test("retirement disables legacy RPCs and themes, preserves private records and 
       () => db.query("select public.house_image_worker('reserve','{}')"),
       /does not exist/,
     );
+    await db.exec("reset role");
+    const cleanup = await readFile(new URL("../supabase/mascot-cleanup.sql", import.meta.url), "utf8");
+    await db.exec(cleanup); await db.exec(cleanup);
+    assert.equal((await db.query("select to_regclass('private.house_image_jobs') object")).rows[0].object, null);
+    assert.equal((await db.query("select to_regclass('private.house_image_budget') object")).rows[0].object, null);
+    const retained = (await db.query<{state:any}>("select state from private.households")).rows;
+    assert.equal(retained.length,2);
+    for (const {state} of retained) { assert.equal(state.theme,undefined); assert.equal(state.customHouseImageId,undefined); assert.ok(state.tasks.length); }
     await db.exec("reset role; set role anon");
     await assert.rejects(
       () => db.query("select public.household_snapshot()"),

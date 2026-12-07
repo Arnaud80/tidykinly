@@ -29,6 +29,7 @@
   font-size: 0.9rem;
 }
 .cleanliness-rooms {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   display: grid;
   gap: 12px;
   margin: 16px 0 24px;
@@ -159,3 +160,10 @@
 
 .cleanliness-indicator { margin: 8px 0 16px; }
 .cleanliness-indicator small { display: block; color: var(--color-muted); margin-bottom: 6px; }
+
+.home-tasks { margin: 24px 0 32px; }
+.home-tasks .task-grid { grid-template-columns: 1fr; }
+.task-due.is-due, .task-due.is-done { display: inline-flex; width: fit-content; margin-top: 8px; padding: 4px 10px; border: 1px solid currentColor; border-radius: 12px; font-size: .85rem; font-weight: 750; }
+.task-due.is-due { color: #85430d; background: #fff0d3; }
+.task-due.is-done { color: var(--color-clean); background: #e8f0df; }
+@media (max-width: 700px) { .cleanliness-rooms { grid-template-columns: 1fr; } }
