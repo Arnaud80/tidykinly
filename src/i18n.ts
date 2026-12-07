@@ -159,6 +159,7 @@ export const messages = {
     membersHelp:
       "Profils sans connexion personnelle.",
     due: "À faire",
+    done: "Fait",
     noDue: "Tout est à jour !",
     trophies: "trophées",
     back: "Fermer",
@@ -327,6 +328,7 @@ export const messages = {
     membersHelp:
       "Profiles without personal sign-in.",
     due: "To do",
+    done: "Done",
     noDue: "Everything is up to date!",
     trophies: "trophies",
     back: "Close",

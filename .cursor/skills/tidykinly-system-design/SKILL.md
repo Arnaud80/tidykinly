@@ -14,6 +14,12 @@ library. Its previews must call the same renderers and use the same token source
 as the associated prototype or, after approval, the application. Do not maintain
 independent screenshots or duplicate component markup as the current reference.
 
+The living `/design-system/` page is administrator-only. Keep its link out of
+public/user navigation and verify the site-administrator role on the server
+before delivering reference HTML. For browser review, use an authorized local
+administrator account; never weaken this restriction to make a preview easier.
+The shared source files remain the development reference when no session exists.
+
 For shared changes, update the source tokens/components, reference page, impact
 map and affected localized surfaces together. Keep historical prototypes labelled
 as archives. Document intentional exclusions and the actual rollout boundary.

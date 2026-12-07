@@ -15,13 +15,13 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
 
 1. Fetch `origin`. For each new session or feature, create a fresh working
    branch from `origin/develop`. Use the `codex/` prefix for Codex branches.
-2. Push the working branch and open a PR into `develop`. Validate that
-   revision with local Docker/Supabase and wait for the GitHub `Quality`
-   check to pass before merging. Keep the working branch until production
-   verification.
-3. Stop after local validation and the PR into `develop`; provide the running
-   preproduction URL and wait for explicit owner approval of this release. Earlier
-   approvals do not authorize later releases or hosted production changes.
+2. Implement locally, run targeted technical/functional checks and inspect the
+   affected FR/EN desktop/mobile UI. Start/reuse the local server and give the
+   owner its URL immediately. Do not wait for a full suite or CI before testing.
+3. Wait for the owner's local acceptance before pushing this iteration. Then run
+   the full release checks, push the branch, open a PR into `develop` and wait for
+   `Quality`. Keep the working branch until production verification. A separate
+   explicit production approval is required for promotion or hosted changes.
    After approval, open a promotion PR from the repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
    an ancestor of `main`. Coordinate promotions so `develop` has no
@@ -288,8 +288,11 @@ are retired. `/api/house-images` is a permanent HTTP 410 tombstone for older
 clients, with no credential lookup, provider or storage calls. New local stacks
 no longer create image jobs, budgets or buckets. The idempotent retirement SQL
 removes executable image RPCs and rejects legacy theme mutations. Public snapshots
-omit legacy theme/image keys. Existing private records, JSON and storage objects
-are retained without new access grants; purge/retention requires a separate plan.
+omit legacy theme/image keys. The owner subsequently authorized cleanup: `mascot-cleanup.sql` drops the
+retired job/budget tables and strips image/theme keys from household JSON. Local
+image storage was empty and its bucket was removed through the Storage API.
+Accounts, memberships, useful task data and contributions are preserved. Hosted
+cleanup remains pending the release workflow.
 Google task-name translation and Google/X authentication remain independent.
 
 `supabase/retire-house-illustrations.sql` runs last during local startup. The
@@ -571,3 +574,48 @@ The shared email heading/export adopts sans-serif typography. Hosted Auth
 templates, obsolete hosted environment variables and the production database
 remain pending the release's explicit production approval. Local Google/X
 provider preferences are preserved independently of this release.
+
+## Fast local iteration — December 6, 2026
+
+Local acceptance now precedes GitHub push/full CI. Run only the checks relevant
+to the iteration, keep the server available, and give the owner the URL promptly.
+After local acceptance, run release-wide checks and update the develop PR. The
+previous mascot baseline passed Quality (128 browser tests) on commit 047772f;
+subsequent local feedback changes have deliberately not been pushed yet.
+
+Dashboard tasks precede rooms, with explicit To do/Done badges. Rooms use two
+columns when space allows and one on narrow screens. The server permits up to
+20 active rooms and retains row locking for concurrent additions. New stacks
+use the updated snapshot; the matching incremental migration upgrades existing
+room functions and cleans retired illustration data without resetting accounts.
+Historical artwork now lives under `maquettes/archives/illustrations/`, outside
+the public build. Historical migrations remain chronological upgrade records.
+
+The approved account/admin prototype is archived at
+`/maquettes/account-administration/`; the real implementation is integrated. The verified site administrator is
+`arnaud@duhamel.biz` in both environments; `camille@tidykinly.invalid` is also a
+local fixture administrator. The separately documented CI/CD notification address
+is `arnaud+tidykinly@duhamel.biz`.
+
+The Design System is administrator-only. Public/user footers have no link; the
+administration area exposes it. `/api/design-system` verifies the authenticated
+user and the private site-administrator role before rendering any reference HTML,
+using the publishable key plus the user token, never a service-role bypass.
+Responses are private/no-store and failures deny access. Metrics
+`design_system.access` and `design_system.duration_ms` use bounded outcomes only.
+
+## Account and administrator mode — 0.13.0
+
+My account now uses the verified Auth identity and household membership. The
+`account_profile` RPC edits the caller's first name only and lets only the
+household owner rename the household, preserving contributions and other
+members. `supabase/account-profile.sql` is idempotent and has a matching hosted
+migration. Email changes use Supabase's confirmation flow; password changes
+send the existing secure recovery link. Provider identities are read-only.
+
+The explicit administrator switch reveals site template/room-type management
+and the private reference link; it never grants permissions. Household settings
+remain available in user mode. Regression coverage includes retries without
+losing input, persistence, ordinary-member restrictions and FR/EN mobile/desktop.
+The owner authorized preproduction followed immediately by production on
+December 6, 2026; new future iterations still follow local acceptance first.

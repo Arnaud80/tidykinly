@@ -13,7 +13,7 @@ export function roomSettings(state: State, lang: Lang) {
   const t = roomCopy[lang],
     editable = canConfigureTasks(state),
     rooms = activeRooms(state);
-  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/10</h2>${editable ? `<button data-edit-room="">${t.addRoom}</button>` : ""}</div>${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}</div>${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</section>`;
 }
 export function roomEditor(
   state: State,

@@ -1,3 +1,6 @@
+import { accountCopy, accountPage, accountDialog, type ProfileDraft } from "./account.ts";
+import "./ui/account.css";
+import type { User } from "@supabase/supabase-js";
 import { appVersion } from "./version.ts";
 import "./style.css";
 import { cleanRecoveryReturn, recoveryRedirect } from "./password-recovery.ts";
@@ -5,6 +8,7 @@ import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import {
   taskCatalog,
+  siteAdministration,
   bindTaskPicker,
   taskEditor,
   readTaskInput,
@@ -74,6 +78,10 @@ let authenticated = false;
 let householdFailed = false;
 let invitations: Invitation[] = [];
 let catalog: Catalog | null = null;
+let accountIdentity: User | null = null;
+let accountDraft: ProfileDraft | null = null;
+let adminMode=false;
+let accountPending=false;
 let focusOrigin: { attribute: string; value: string } | null = null;
 document.addEventListener(
   "click",
@@ -193,6 +201,9 @@ const icon: Record<string, string> = {
   ranking: "♜",
   history: "◷",
   settings: "⚙",
+  account: "♙",
+  "admin-templates": "☷",
+  "admin-rooms": "▦",
 };
 function persist(next: State) {
   state = next;
@@ -233,7 +244,7 @@ function tasks() {
               configFor(task, id)!.frequencyDays! * DAY <=
               Date.now()),
       );
-      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due">${due.length ? t("due") : "✓"}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
+      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due ${due.length ? "is-due" : "is-done"}">${due.length ? t("due") : t("done")}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
     })
     .join("");
 }
@@ -241,7 +252,7 @@ function home() {
   const rooms = activeRooms(state),
     score = houseScore(state),
     known = rooms.filter((r) => roomScore(state, r.id) !== null).length;
-  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")}</h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section class="suggestions home-tasks"><div class="section-heading"><h2>${t("allTasks")}</h2><button class="text-button" data-page="tasks">${lang === "fr" ? "Tout voir" : "View all"}</button></div><div class="task-grid">${tasks()}</div></section><section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div>`;
 }
 function history() {
   return `<h1>${t("history")}</h1><div class="history-list">${
@@ -324,7 +335,9 @@ function dialog() {
   )
     return "";
   let body = "";
-  if (modal.startsWith("recovery-")) {
+  if (modal.startsWith("account-")) {
+    body=accountDialog(modal,accountIdentity,lang);
+  } else if (modal.startsWith("recovery-")) {
     const back = `<button type="button" class="text-button recovery-back" data-recovery-back>${t("recoveryBack")}</button>`;
     if (modal === "recovery-request")
       body = `<h2>${t("forgotPassword")}</h2>${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="recovery-form" data-intent="recovery-request" data-language="${lang}"><label for="recovery-email">${t("email")}<input id="recovery-email" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><p id="recovery-error" role="alert" class="form-error"></p><div class="dialog-actions"><button type="submit" class="primary">${t("recoverySend")}</button></div></form>`}${back}`;
@@ -452,6 +465,11 @@ function render() {
   const route = location.hash.slice(1);
   const legal = isLegalPage(route);
   const footer = legalFooter(lang, environment);
+  if(!catalog?.isAdmin){adminMode=false;if(page.startsWith("admin-"))page="home";}
+  document.body.classList.toggle("admin-mode",adminMode);
+  const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","history","settings","account"];
+  const modeButton = authenticated && catalog?.isAdmin ? `<button data-admin-toggle aria-pressed="${adminMode}">${accountCopy[lang][adminMode?"userMode":"adminMode"]}</button>` : "";
+  const accountShortcut = authenticated ? `<button class="text-button account-shortcut" data-page="account">${accountCopy[lang].account}</button>` : "";
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
   const motionControl = motionButton(
     lang,
@@ -462,10 +480,10 @@ function render() {
   const feedback = notice
     ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>`
     : "";
-  if (!live || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+  if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">${adminMode?accountCopy[lang].admin:esc(state.name)}</span><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -494,6 +512,7 @@ function render() {
   }
 }
 function close() {
+  if(accountPending)return;
   if (recoveryPending) return;
   if (recoveryActive) {
     void leaveRecovery(false);
@@ -504,6 +523,33 @@ function close() {
   render();
 }
 function bind() {
+  document.querySelectorAll<HTMLButtonElement>("[data-admin-toggle]").forEach(button=>button.onclick=()=>{
+    if(!catalog?.isAdmin)return;adminMode=!adminMode;page=adminMode?"admin-templates":"home";modal="";accountDraft=null;render();
+  });
+  const profile=document.querySelector<HTMLFormElement>("#account-profile-form");
+  profile?.addEventListener("input",()=>{const fields=new FormData(profile);accountDraft={firstName:String(fields.get("firstName")||""),householdName:String(fields.get("householdName")||"")};});
+  profile?.addEventListener("submit",async event=>{
+    event.preventDefault();if(busy)return;const fields=new FormData(profile),name=String(fields.get("firstName")||"").trim(),householdName=String(fields.get("householdName")||"").trim();
+    const error=profile.querySelector<HTMLElement>("#account-profile-error")!,button=profile.querySelector<HTMLButtonElement>("[type=submit]")!;
+    if(!name||(owner()&&!householdName)){error.textContent=accountCopy[lang].invalid;return;}
+    busy=true;button.disabled=true;
+    try{const result=await supabase!.rpc("account_profile",{payload:{firstName:name,...(owner()?{householdName}:{})}});if(result.error)throw result.error;persist(result.data);accountDraft=null;notice=accountCopy[lang].saved;render();document.querySelector<HTMLButtonElement>("#account-profile-form [type=submit]")?.focus();}
+    catch{error.textContent=accountCopy[lang].error;}finally{busy=false;button.disabled=false;}
+  });
+  const security=document.querySelector<HTMLFormElement>("#account-security-form");
+  security?.addEventListener("submit",async event=>{
+    event.preventDefault();if(accountPending)return;accountPending=true;
+    const controls=[...document.querySelectorAll<HTMLButtonElement>("dialog button")];controls.forEach(b=>b.disabled=true);
+    try{
+      const verified=await supabase!.auth.getUser();if(verified.error||verified.data.user?.id!==accountIdentity?.id)throw new Error("account_changed");
+      const emailChange=modal === "account-email";
+      if(emailChange){const email=String(new FormData(security).get("email")||"").trim();const result=await supabase!.auth.updateUser({email},{emailRedirectTo:location.origin});if(result.error)throw result.error;accountIdentity=result.data.user;}
+      else{const result=await supabase!.auth.resetPasswordForEmail(verified.data.user!.email!,{redirectTo:recoveryRedirect(location.origin,lang)});if(result.error)throw result.error;}
+      modal="";focusOrigin=null;notice=accountCopy[lang][emailChange?"emailSent":"passwordSent"];render();
+      const feedback=document.querySelector<HTMLElement>("#feedback");if(feedback){feedback.tabIndex=-1;feedback.focus({preventScroll:true});}window.scrollTo(0,0);
+    }catch{security.querySelector<HTMLElement>("#account-security-error")!.textContent=accountCopy[lang].retry;}
+    finally{accountPending=false;controls.forEach(b=>b.disabled=false);}
+  });
   document
     .querySelectorAll<HTMLButtonElement>("[data-motion]")
     .forEach((button) => {
@@ -921,7 +967,9 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(
     (b) =>
       (b.onclick = () => {
-        page = b.dataset.page!;
+        const nextPage=b.dataset.page!;
+        if(page !== nextPage)accountDraft=null;
+        page = nextPage;
         if (page === "settings" && live) void refreshInvitationResults();
         modal = "";
         notice = "";
@@ -942,7 +990,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
       (b.onclick = async () => {
-        if (busy || recoveryActive || recoveryPending) return;
+        if (busy || recoveryActive || recoveryPending || accountPending) return;
         wantsInvitation = b.hasAttribute("data-auth-invitation");
         if (pendingInvite && ["signup", "auth"].includes(b.dataset.open!))
           await resolveInvitation();
@@ -1209,6 +1257,7 @@ function bind() {
         const { data, error } = result;
         if (error) throw error;
         if (data.session) {
+          accountIdentity=data.user;
           const name = String(f.get("memberName") || "").trim();
           if (
             pendingInvite &&
@@ -1503,6 +1552,8 @@ async function restore() {
     return;
   }
   authenticated = true;
+  accountIdentity=(await supabase.auth.getUser()).data.user;
+  await refreshCatalog();
   householdFailed = false;
   try {
     const loaded = await loadHousehold();
@@ -1514,7 +1565,7 @@ async function restore() {
     } else {
       live = false;
       state = emptyState();
-      if (!isLegalPage(location.hash.slice(1))) modal = "setup";
+      if (!isLegalPage(location.hash.slice(1)) && page !== "account" && !adminMode) modal = "setup";
     }
     render();
   } catch {
@@ -1533,6 +1584,7 @@ supabase?.auth.onAuthStateChange((event) => {
     state = emptyState();
     invitations = [];
     catalog = null;
+    accountIdentity=null;accountDraft=null;adminMode=false;page="home";
     modal = "";
     notice = "";
     render();
@@ -1586,6 +1638,7 @@ setInterval(() => {
   if (
     authenticated &&
     !modal &&
+    page !== "account" &&
     !document.querySelector("#task-add-menu:not([hidden])")
   )
     void restore();

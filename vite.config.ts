@@ -1,3 +1,4 @@
+import { createDesignSystemHandler } from "./server/design-system.ts";
 import { defineConfig, loadEnv } from "vite";
 import { retiredHouseImages } from "./server/retired-house-images.mjs";
 import { createInvitationHandler } from "./server/invitations.mjs";
@@ -24,6 +25,7 @@ export default defineConfig(({ mode }) => {
             createInvitationSignupHandler(env),
           );
           server.middlewares.use("/api/house-images", retiredHouseImages);
+          server.middlewares.use("/api/design-system", createDesignSystemHandler(env));
         },
       },
     ],
