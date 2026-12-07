@@ -63,7 +63,7 @@ export const messages = {
 
     familyNote: "Fait pour toute la famille ♡",
     addGarden: "Ajouter un jardin",
-    home: "Maison",
+    home: "Accueil",
     tasks: "Tâches",
     ranking: "Classement",
     history: "Historique",
@@ -111,12 +111,6 @@ export const messages = {
     initialize: "Vient d’être entretenu",
     initHelp:
       "Initialise les échéances à aujourd’hui, sans points ni trophées.",
-    theme: "Choisissez le thème d’illustration de votre foyer",
-    themeHelp:
-      "Un même thème pour tout le foyer.",
-    warm: "Maison chaleureuse",
-    modern: "Maison moderne",
-    modest: "Maison contemporaine",
     validate: "Valider",
     reject: "Refuser",
     undo: "Annuler la réalisation",
@@ -165,6 +159,7 @@ export const messages = {
     membersHelp:
       "Profils sans connexion personnelle.",
     due: "À faire",
+    done: "Fait",
     noDue: "Tout est à jour !",
     trophies: "trophées",
     back: "Fermer",
@@ -253,7 +248,7 @@ export const messages = {
     thisWeek: "Family contributions",
     small: "A little care today",
     allTasks: "Household tasks",
-    unknown: "Not set up",
+    unknown: "Not assessed",
     clean: "Clean",
     care: "Needs care",
     dirty: "Needs cleaning",
@@ -285,12 +280,6 @@ export const messages = {
     error: "Could not save. Check your input and connection.",
     initialize: "Just maintained",
     initHelp: "Starts due dates from today without points or trophies.",
-    theme: "Choose your household illustration theme",
-    themeHelp:
-      "One theme for the whole household.",
-    warm: "Warm home",
-    modern: "Modern home",
-    modest: "Contemporary home",
     validate: "Validate",
     reject: "Reject",
     undo: "Cancel completion",
@@ -339,6 +328,7 @@ export const messages = {
     membersHelp:
       "Profiles without personal sign-in.",
     due: "To do",
+    done: "Done",
     noDue: "Everything is up to date!",
     trophies: "trophies",
     back: "Close",

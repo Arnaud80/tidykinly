@@ -1,5 +1,4 @@
 export type Label = { fr: string; en: string };
-export type Theme = "warm" | "modern" | "modest";
 export type Member = {
   id: string;
   name: string;
@@ -72,11 +71,9 @@ export type Completion = {
 };
 export type State = {
   canConfigureTasks?: boolean;
-  customHouseImageId?: string;
   householdId: string;
   name: string;
   timezone: string;
-  theme: Theme;
   currentMemberId: string;
   members: Member[];
   rooms: Room[];
@@ -327,13 +324,6 @@ export function autoValidate(state: State, now = Date.now()): State {
         : c,
     ),
   };
-}
-export function setTheme(state: State, theme: Theme): State {
-  if (
-    state.members.find((m) => m.id === state.currentMemberId)?.role !== "owner"
-  )
-    throw new Error("forbidden");
-  return { ...state, theme };
 }
 export function initializeRoom(
   state: State,

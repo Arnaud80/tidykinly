@@ -1,0 +1,275 @@
+/* Every mood shares the same local vector geometry and motion contract. */
+.mascot {
+  width: 100%;
+  max-width: 300px;
+  aspect-ratio: 1;
+  display: block;
+  overflow: visible;
+}
+.mascot .body {
+  fill: var(--fur);
+  stroke: var(--outline);
+  stroke-width: 3;
+}
+.mascot .limb {
+  fill: var(--fur);
+  stroke: var(--outline);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.mascot .ink {
+  stroke: #183c29;
+  stroke-width: 4;
+  stroke-linecap: round;
+  fill: none;
+}
+.mascot .pupil {
+  fill: #183c29;
+}
+.mascot .ear-fill {
+  fill: #b5cc7e;
+}
+.mascot .cheek {
+  fill: #e9a47e;
+  opacity: 0.75;
+}
+.mascot .spot {
+  fill: #665039;
+  opacity: 0.7;
+}
+.mascot .stink {
+  stroke: #7a8052;
+  stroke-width: 4;
+  fill: none;
+  stroke-linecap: round;
+}
+.mascot .sparkle {
+  fill: #d28b36;
+}
+.mascot.clean {
+  --fur: #c2db96;
+  --outline: #3e7045;
+}
+.mascot.care {
+  --fur: #bbcc98;
+  --outline: #4a6947;
+}
+.mascot.dirty {
+  --fur: #9ba873;
+  --outline: #5d6947;
+}
+.mascot.late {
+  --fur: #8b9465;
+  --outline: #5b6545;
+}
+.mascot.unknown {
+  --fur: #e1e6d7;
+  --outline: #71826c;
+}
+.mascot .character {
+  transform-origin: 50% 80%;
+  animation: breathe var(--motion-breathe) ease-in-out infinite;
+}
+.mascot .ear {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: ear-sway var(--motion-detail) ease-in-out infinite;
+}
+.mascot .eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: blink 7s linear infinite;
+}
+.mascot.clean .character {
+  animation: happy-float 4s ease-in-out infinite;
+}
+.mascot.late .character {
+  animation: sad-sway 5s ease-in-out infinite;
+}
+.mascot .sparkles {
+  transform-origin: center;
+  animation: twinkle 4s ease-in-out infinite;
+}
+.mascot .odors {
+  animation: odor 4s ease-in-out infinite;
+}
+.paused .mascot * {
+  animation-play-state: paused !important;
+}
+.mascot.unknown .character {
+  animation: none;
+}
+@keyframes breathe {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes happy-float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(-1deg);
+  }
+  50% {
+    transform: translateY(-7px) rotate(1deg);
+  }
+}
+@keyframes sad-sway {
+  0%,
+  100% {
+    transform: rotate(-2deg) translateY(3px);
+  }
+  50% {
+    transform: rotate(0) translateY(5px);
+  }
+}
+@keyframes ear-sway {
+  0%,
+  75%,
+  100% {
+    transform: rotate(0);
+  }
+  85% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes blink {
+  0%,
+  43%,
+  47%,
+  100% {
+    transform: scaleY(1);
+  }
+  45% {
+    transform: scaleY(0.08);
+  }
+}
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes odor {
+  0%,
+  100% {
+    opacity: 0.3;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 0.7;
+    transform: translateY(-5px);
+  }
+}
+/* House alternative uses the same score classes and motion controls. */
+.house-mascot {
+  --wall: #f3e7c9;
+}
+.house-mascot.clean {
+  --wall: #fff1d2;
+}
+.house-mascot.dirty {
+  --wall: #d3c7a6;
+}
+.house-mascot.late {
+  --wall: #bfb79a;
+}
+.house-mascot.unknown {
+  --wall: #e8e8de;
+}
+.house-wall {
+  fill: var(--wall);
+  stroke: var(--outline);
+  stroke-width: 3;
+}
+.house-roof,
+.house-chimney,
+.house-shoe {
+  fill: var(--fur);
+  stroke: var(--outline);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.house-mascot .house-roof {
+  fill: var(--outline);
+}
+.house-arm {
+  fill: none;
+  stroke: var(--outline);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+.house-hand {
+  fill: var(--wall);
+  stroke: var(--outline);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+.house-window {
+  fill: #fffaf3;
+  stroke: var(--outline);
+  stroke-width: 2;
+}
+.house-attic {
+  fill: #efd18b;
+  stroke: var(--outline);
+  stroke-width: 2;
+}
+.house-door {
+  fill: var(--outline);
+}
+.roof-highlight {
+  fill: none;
+  stroke: #b5cc7e;
+  stroke-width: 4;
+  stroke-linecap: round;
+  opacity: 0.7;
+}
+.roof-seam {
+  fill: none;
+  stroke: #fffaf3;
+  stroke-width: 2;
+  opacity: 0.3;
+}
+.cobweb {
+  fill: none;
+  stroke: #7a8052;
+  stroke-width: 1.5;
+}
+.house-moss {
+  fill: #718052;
+}
+.wave-arm {
+  transform-origin: 221px 180px;
+  animation: house-wave 4s ease-in-out infinite;
+}
+@keyframes house-wave {
+  0%,
+  60%,
+  100% {
+    transform: rotate(0);
+  }
+  70% {
+    transform: rotate(-12deg);
+  }
+  80% {
+    transform: rotate(4deg);
+  }
+  90% {
+    transform: rotate(-9deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mascot,
+  .mascot * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

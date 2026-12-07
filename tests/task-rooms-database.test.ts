@@ -194,7 +194,7 @@ test("task/room migration, authorization, independent copies, trusted totals and
       /forbidden/,
     );
     await assert.rejects(() => rpc("declare", input), /invalid_selection/);
-    for (let i = 0; i < 6; i++)
+    for (let i = 0; i < 16; i++)
       fresh = await rpc("room-save", {
         type: "bedroom",
         customName: `Bedroom ${i + 2}`,
@@ -205,7 +205,7 @@ test("task/room migration, authorization, independent copies, trusted totals and
     );
     fresh = await rpc("room-archive", { id: fresh.rooms.at(-1).id });
     fresh = await rpc("room-save", { type: "custom", customName: "Workshop" });
-    assert.equal(fresh.rooms.filter((r: any) => !r.archived).length, 10);
+    assert.equal(fresh.rooms.filter((r: any) => !r.archived).length, 20);
     await assert.rejects(
       () => rpc("room-save", { type: "custom", customName: "" }),
       /invalid_room/,

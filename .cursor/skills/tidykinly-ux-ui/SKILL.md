@@ -24,6 +24,11 @@ Read the actual implementation and existing checks. For a reported bug, capture
 or reproduce the failure when practical and distinguish observed causes from
 inferences. Do not describe an unverified native browser behavior as reproduced.
 
+For shared graphical conventions, also use
+[System Design](../tidykinly-system-design/SKILL.md). For new layouts, character
+expression or motion, use [UI Designer](../tidykinly-ui-designer/SKILL.md).
+Both are project-local skills and distinguish proposals from approved patterns.
+
 ## Implement the complete interaction
 
 - Use concise copy: remove repeated headings, decorative captions and helper
