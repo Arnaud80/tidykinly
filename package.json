@@ -30,7 +30,7 @@
     "@types/node": "24.19.4",
     "supabase": "3.5.0",
     "typescript": "7.0.2",
-    "vite": "8.4.1"
+    "vite": "8.4.2"
   },
   "engines": {
     "node": ">=24"
