@@ -5,6 +5,8 @@ export type Member = {
   role: "owner" | "adult" | "child";
   canValidate: boolean;
   avatar: string;
+  // Author acknowledgment timestamp hiding in-app refusal notices.
+  rejectedSeenAt?: string;
 };
 export type Room = {
   id: string;
@@ -68,6 +70,10 @@ export type Completion = {
   points: number;
   roomDetails?: (TaskConfig & { roomId: string; points: number })[];
   status: "provisional" | "validated" | "rejected" | "cancelled";
+  // Refusal trace: reason, timestamp and rejecting member.
+  rejectedReason?: string;
+  rejectedAt?: string;
+  rejectedById?: string;
 };
 export type HouseholdRef = {
   householdId: string;

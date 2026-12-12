@@ -174,7 +174,8 @@ let state: State = emptyState(),
   editingTaskId = "",
   notice = "",
   busy = false,
-  duplicate = false;
+  duplicate = false,
+  rejectingId = "";
 // Retire the browser-only household without importing it into any connected account.
 localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
@@ -265,11 +266,31 @@ function history() {
           .map((c) => {
             const task = state.tasks.find((t) => t.id === c.taskId)!,
               allowed = owner() || user().canValidate;
-            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
+            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
           })
           .join("")
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
+}
+// In-app notification: refused declarations of the current member that are
+// newer than the member's acknowledgment timestamp stay visible until acked.
+function refusalNotices() {
+  if (!live) return "";
+  const seen = user()?.rejectedSeenAt;
+  const refused = state.completions.filter(
+    (c) =>
+      c.status === "rejected" &&
+      c.authorId === state.currentMemberId &&
+      (!seen || (c.rejectedAt ?? "") > seen),
+  );
+  if (!refused.length) return "";
+  return `<div id="refusals" aria-label="${t("refusedNotice")}">${refused
+    .map((c) => {
+      const task = state.tasks.find((t) => t.id === c.taskId);
+      const rejector = state.members.find((m) => m.id === c.rejectedById)?.name;
+      return `<div class="notice refusal"><div><p><strong>${t("refusedNotice")}</strong> ${task ? label(task.name) : ""}${rejector ? ` · ${t("refusedBy")} ${esc(rejector)}` : ""}</p>${c.rejectedReason ? `<p class="refusal-reason">« ${esc(c.rejectedReason)} »</p>` : ""}</div><button id="reject-ack">${t("markSeen")}</button></div>`;
+    })
+    .join("")}</div>`;
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
@@ -389,6 +410,10 @@ function dialog() {
       catalog?.templates.find((x) => x.id === editingTemplateId),
       catalog?.roomTypes || [],
     );
+  } else if (modal === "reject") {
+    const completion = state.completions.find((x) => x.id === rejectingId);
+    const task = state.tasks.find((t) => t.id === completion?.taskId);
+    body = `<h2>${t("reject")}</h2><p>${t("rejectHelp")}</p><form id="reject-form"><label for="reject-reason">${t("refusalReason")}<textarea id="reject-reason" name="reason" maxlength="280" rows="3"></textarea></label><p data-editor-error role="alert"></p><div class="dialog-actions"><button type="button" data-close>${t("back")}</button><button type="submit" class="primary">${t("reject")}</button></div></form><p class="muted">${task ? label(task.name) : ""}${completion ? ` · ${esc(dateText(completion.performedAt))}` : ""}</p>`;
   } else if (modal === "declare") {
     const choices = availableTasks(state, lang).filter(
       (task) => configuredRooms(state, task).length,
@@ -511,7 +536,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -1066,6 +1091,41 @@ function bind() {
       (b.onclick = () => {
         void action("initialize", { roomId: b.dataset.initialize });
       }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-reject-completion]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        rejectingId = b.dataset.rejectCompletion!;
+        modal = "reject";
+        render();
+      }),
+  );
+  document.querySelector("#reject-ack")?.addEventListener("click", async () => {
+    if (busy || !live) return;
+    busy = true;
+    try {
+      persist(await mutate("reject-seen", {}));
+      render();
+    } catch {
+      notice = t("error");
+      render();
+    } finally {
+      busy = false;
+    }
+  });
+  wireForm(
+    "#reject-form",
+    async (form) => {
+      persist(
+        await mutate("status", {
+          id: rejectingId,
+          status: "rejected",
+          reason: new FormData(form).get("reason"),
+        }),
+      );
+      modal = "";
+    },
+    t("rejectError"),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-status]").forEach(
     (b) =>

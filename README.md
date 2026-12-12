@@ -223,6 +223,20 @@ available on provisional history entries.
 The dedicated Settings section introduced in 0.15.0 was removed in 0.17.0:
 History is the single validation surface, as requested by the owner.
 
+### Refusal notification and optional reason — 0.18.0
+
+When a declaration is rejected, its author sees an in-app warning banner (FR/EN)
+listing each unseen refusal: the task, who rejected it and the optional reason.
+**I understand** acknowledges the notice server-side (`reject-seen` action sets
+`rejectedSeenAt`) and hides the banner. Rejecting opens a dialog where the
+validator may add a **free, optional** reason (280 characters max); the server
+only validates it when present and stores it in `rejectedReason` alongside
+`rejectedAt` and `rejectedById`. Refused history entries display the reason when
+one was provided.
+
+`supabase/migrations/20261213140000_refusal_reason_notification.sql` upgrades
+hosted databases by rewriting the installed `action_v1` body in place.
+
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute
 minimum per room. It preserves all completions and marks migrated settings for

@@ -59,12 +59,21 @@ for (const language of ["fr", "en"] as const) {
       en ? "Provisional" : "Provisoire",
     );
 
-    // Refusing keeps the record visible with its status, without counting its
-    // points, and the member may declare the task again.
+    // Refusing opens a dialog with an optional reason; the record stays
+    // visible with its status and the member is notified in their app.
     await entry
       .getByRole("button", { name: en ? "Reject" : "Refuser" })
       .click();
+    const d3 = page.getByRole("dialog");
+    await d3
+      .locator("#reject-reason")
+      .fill(en ? "Not finished, please redo it." : "Pas terminé, merci de recommencer.");
+    await d3
+      .getByRole("button", { name: en ? "Reject" : "Refuser", exact: true })
+      .click();
+    await expect(page.getByRole("dialog")).not.toBeVisible();
     await expect(entry).toContainText(en ? "Rejected" : "Refusée");
+    await expect(entry).toContainText(en ? "Reason" : "Motif");
     await expect(
       entry.getByRole("button", { name: en ? "Validate" : "Valider" }),
     ).toHaveCount(0);
@@ -72,10 +81,31 @@ for (const language of ["fr", "en"] as const) {
       path: `/tmp/tidykinly-pending-rejected-${language}.png`,
     });
 
+    // The author sees the refusal notice with the reason until acknowledged.
     // Sign-ins use the French labels: restore them before leaving the session.
     if (en) await page.locator("#language").click();
     await page.locator("#logout").click();
     await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
+    if (en) await page.locator("#language").click();
+    const refusal = page.locator("#refusals .refusal");
+    await expect(refusal).toHaveCount(1);
+    await expect(refusal).toContainText(
+      en ? "Your declaration was rejected." : "Votre déclaration a été refusée.",
+    );
+    await expect(refusal).toContainText(
+      en ? "Not finished, please redo it." : "Pas terminé, merci de recommencer.",
+    );
+    await page.screenshot({
+      path: `/tmp/tidykinly-refusal-notice-${language}.png`,
+    });
+    await refusal.locator("#reject-ack").click();
+    await expect(page.locator("#refusals")).toHaveCount(0);
+    await page.reload();
+    await expect(page.locator("#refusals")).toHaveCount(0);
+    // Sign-ins use the French labels: restore them before leaving the session.
+    if (en) await page.locator("#language").click();
+
+    // Still signed in as the author: declare the same task again.
     await page
       .getByRole("button", { name: "Tâches", exact: true })
       .click();
