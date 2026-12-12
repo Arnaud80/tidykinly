@@ -69,6 +69,12 @@ export type Completion = {
   roomDetails?: (TaskConfig & { roomId: string; points: number })[];
   status: "provisional" | "validated" | "rejected" | "cancelled";
 };
+export type HouseholdRef = {
+  householdId: string;
+  name: string;
+  role: "owner" | "adult" | "child";
+  currentMemberId: string;
+};
 export type State = {
   canConfigureTasks?: boolean;
   householdId: string;
@@ -80,6 +86,8 @@ export type State = {
   tasks: Task[];
   completions: Completion[];
   initial: Record<string, string>;
+  // Households the signed-in account belongs to; absent in offline/demo states.
+  households?: HouseholdRef[];
 };
 export const DAY = 86400000;
 export const active = (c: Completion) =>

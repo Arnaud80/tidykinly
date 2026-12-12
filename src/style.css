@@ -190,6 +190,57 @@ main {
   background: #fffcf6;
   font-weight: 600;
 }
+/* Household switcher: the topbar name opens the account's household menu.
+   Shadow-free, green keyboard focus, 44 px touch targets. */
+.household-switcher {
+  position: relative;
+}
+.household-switcher summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-height: 44px;
+}
+.household-switcher summary::-webkit-details-marker {
+  display: none;
+}
+.household-switcher[open] summary {
+  background: var(--color-action-hover);
+}
+.household-menu {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 6px);
+  left: 0;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 48px));
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+  border: 1px solid #bcc9b6;
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+.household-menu [role="menuitem"] {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  font-weight: 600;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.household-menu [role="menuitem"].active {
+  background: #e8eddf;
+}
+.household-menu [role="menuitem"]:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: -3px;
+}
 .text-button {
   background: none;
   border: 0;

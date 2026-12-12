@@ -35,6 +35,15 @@ export async function mutate(action: string, payload: unknown): Promise<State> {
   if (error) throw error;
   return data as State;
 }
+// The server keeps the account's active household; switching re-selects it.
+export async function switchHousehold(householdId: string): Promise<State> {
+  if (!supabase) throw new Error("not_configured");
+  const { data, error } = await supabase.rpc("household_switch", {
+    hid: householdId,
+  });
+  if (error) throw error;
+  return data as State;
+}
 
 export type Invitation = {
   id: string;

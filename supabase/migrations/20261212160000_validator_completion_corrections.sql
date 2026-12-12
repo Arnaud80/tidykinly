@@ -31,7 +31,7 @@ begin
   update private.households set state=s where id=hid;
   return private.snapshot();
  end if;
- select * into m from private.memberships where user_id=auth.uid();
+ select * into m from private.active_membership();
  if m.id is null then raise exception 'not_member'; end if;
  select state into s from private.households where id=m.household_id for update;
  s=private.upgrade_task_rooms(s);
