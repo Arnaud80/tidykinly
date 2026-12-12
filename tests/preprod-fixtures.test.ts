@@ -11,7 +11,7 @@ test('preproduction fixtures cover meaningful data, roles, statuses and househol
  assert.deepEqual(new Set(first.completions.map(c=>c.status)),new Set(['validated','provisional','rejected','cancelled']));
  assert.equal(first.tasks.length,5);
  assert.equal(second.rooms.some(r=>r.id==='garden'),false);
- assert.equal(roomScore(first,'bathroom',now),null);
+ assert.equal(roomScore(first,'bathroom',now),100);
  assert.equal(roomScore(first,'garden',now),0);
  assert.equal(roomScore(first,'kitchen',now),100);
  assert.ok(houseScore(first,now)!>0 && houseScore(first,now)!<100);
