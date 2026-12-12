@@ -11,6 +11,7 @@ import {
   houseScore,
   initializeRoom,
   latest,
+  nextDue,
   periodKey,
   points,
   taskTotals,
@@ -18,7 +19,13 @@ import {
   roomScore,
   scoreStatus,
   trophies,
+  listedTasks,
 } from "../src/domain.ts";
+import {
+  frequencyText,
+  frequencyMode,
+  frequencyDaysOf,
+} from "../src/i18n.ts";
 const input = (override = {}) => ({
   requestId: crypto.randomUUID(),
   taskId: "vacuum",
@@ -63,8 +70,8 @@ test("weighted cleanliness, null rooms and exact thresholds", () => {
     "b:living": new Date(now - 7 * DAY).toISOString(),
   };
   assert.equal(roomScore(s, "living", now), 75);
-  assert.equal(roomScore(s, "bathroom", now), null);
-  assert.equal(houseScore(s, now), 75);
+  assert.equal(roomScore(s, "bathroom", now), 100);
+  assert.equal(houseScore(s, now), 95);
   assert.equal(scoreStatus(89.999), "care");
   assert.equal(scoreStatus(90), "clean");
   assert.equal(scoreStatus(40), "dirty");
@@ -181,8 +188,7 @@ test("invalid future date, foreign rooms and members rejected", () => {
 test("task settings preserve historical points and existing per-room dates", () => {
   let state = declare(demoState(), input());
   const old = state.tasks[0],
-    completions = structuredClone(state.completions),
-    initial = { ...state.initial };
+    completions = structuredClone(state.completions);
   state = saveTask(state, {
     ...old,
     name: "Aspirer",
@@ -194,8 +200,11 @@ test("task settings preserve historical points and existing per-room dates", () 
     roomIds: ["living", "garden"],
   });
   assert.deepEqual(state.completions, completions);
-  assert.deepEqual(state.initial, initial);
-  assert.equal(roomScore(state, "garden"), null);
+  assert.ok(state.initial[`${old.id}:garden`]);
+  // The new assignment is baselined now while the overdue demo task keeps
+  // its deadline: the garden shows a score instead of waiting for a date.
+  const gardenScore = roomScore(state, "garden");
+  assert.ok(gardenScore !== null && gardenScore > 0 && gardenScore < 100);
   assert.equal(state.tasks[0].difficulty, 3);
   state = declare(
     state,
@@ -242,11 +251,12 @@ test("catalog rejects invalid bounds, blank names and foreign rooms", () => {
     { difficulty: 6 },
     { minutes: 0 },
     { minutes: 1441 },
-    { factor: 0 },
+    { factor: -1 },
+    { factor: 6 },
     { factor: 1.5 },
     { frequencyDays: 0 },
     { frequencyDays: 3651 },
-    { frequencyDays: 1.5 },
+    { frequencyDays: -0.5 },
     { name: " " },
     { name: "x".repeat(121) },
     { roomIds: [] },
@@ -256,6 +266,12 @@ test("catalog rejects invalid bounds, blank names and foreign rooms", () => {
   ]) {
     assert.throws(() => saveTask(state, { ...task, ...invalid }));
   }
+  // Zero impact and fractional (several times a day) frequencies are valid.
+  assert.doesNotThrow(() => saveTask(state, { ...task, factor: 0 }));
+  assert.doesNotThrow(() =>
+    saveTask(state, { ...task, frequencyDays: 1 / 3 }),
+  );
+  assert.doesNotThrow(() => saveTask(state, { ...task, frequencyDays: 365 }));
 });
 
 test("names require only the input language and renaming invalidates outdated translations", () => {
@@ -345,4 +361,81 @@ test("effort multipliers preserve half points until the final sum", () => {
   task.configs = { living: config, bedroom: { ...config, minutes: 9 } };
   assert.equal(taskTotals(state, task, ["living"]).points, 11);
   assert.equal(taskTotals(state, task, ["living", "bedroom"]).points, 24);
+});
+
+test("zero-impact tasks keep the room clean without weighing the score", () => {
+  const state = demoState();
+  const task = state.tasks[0];
+  state.initial = {};
+  task.configs = {
+    living: { minutes: 10, difficulty: 2, factor: 0, frequencyDays: 7 },
+    bedroom: { minutes: 10, difficulty: 2, factor: 0, frequencyDays: 7 },
+  };
+  const now = Date.now();
+  assert.equal(roomScore(state, "living", now), 100);
+  state.completions.push({
+    id: "c1",
+    requestId: "r1",
+    taskId: task.id,
+    performerId: "lea",
+    authorId: "lea",
+    roomIds: ["living", "bedroom"],
+    performedAt: new Date(now).toISOString(),
+    createdAt: new Date(now).toISOString(),
+    minutes: 20,
+    points: 20,
+    status: "validated",
+  });
+  // All weights are zero: overdue or not, the room stays at 100.
+  assert.equal(roomScore(state, "living", now), 100);
+});
+
+test("frequency labels cover several times a day through yearly", () => {
+  assert.equal(frequencyText(null, "fr"), "Ponctuelle");
+  assert.equal(frequencyText(1, "fr"), "Tous les jours");
+  assert.equal(frequencyText(1 / 3, "fr"), "3 fois par jour");
+  assert.equal(frequencyText(0.5, "en"), "2 times a day");
+  assert.equal(frequencyText(7, "fr"), "Hebdomadaire");
+  assert.equal(frequencyText(30, "fr"), "Mensuelle");
+  assert.equal(frequencyText(365, "en"), "Yearly");
+  assert.equal(frequencyText(14, "fr"), "Tous les 14 jours");
+  assert.deepEqual(frequencyMode(1 / 3), { mode: "daily", count: 3 });
+  assert.deepEqual(frequencyMode(14), { mode: "other", count: 14 });
+  assert.equal(frequencyDaysOf("daily", 3), 1 / 3);
+  assert.equal(frequencyDaysOf("yearly", 1), 365);
+  assert.equal(frequencyDaysOf("one-off", 1), null);
+});
+
+test("monthly and yearly frequencies use calendar periods for due dates", () => {
+  const Jan31 = "2026-01-31T12:00:00.000Z";
+  assert.equal(
+    new Date(nextDue(Jan31, { minutes: 10, difficulty: 2, factor: 3, frequencyDays: 30, frequencyMode: "monthly", frequencyCount: 1 }))
+      .getUTCMonth(),
+    1, // February: one calendar month, not 30 days shifted to March 2.
+  );
+  assert.equal(
+    new Date(nextDue(Jan31, { minutes: 10, difficulty: 2, factor: 3, frequencyDays: 365, frequencyMode: "yearly", frequencyCount: 1 }))
+      .getUTCFullYear(),
+    2027,
+  );
+  // Legacy or custom cadences keep the day-based computation.
+  assert.equal(
+    nextDue(Jan31, { minutes: 10, difficulty: 2, factor: 3, frequencyDays: 14 }),
+    Date.parse(Jan31) + 14 * DAY,
+  );
+});
+
+test("unlisted tasks stay out of catalogs but remain in lookups", () => {
+  const state = demoState();
+  const adhoc = {
+    ...state.tasks[0],
+    id: "adhoc-1",
+    name: { fr: "Mettre la table" },
+    adhoc: true,
+    frequencyDays: null,
+  };
+  state.tasks.push(adhoc);
+  assert.equal(availableTasks(state, "fr").some((t) => t.id === "adhoc-1"), true);
+  assert.equal(listedTasks(state, "fr").some((t) => t.id === "adhoc-1"), false);
+  assert.equal(state.tasks.find((t) => t.id === "adhoc-1")?.name.fr, "Mettre la table");
 });

@@ -9,11 +9,12 @@ import {
 } from "./domain.ts";
 import { escapeHtml as esc } from "./html.ts";
 import { roomCopy, type Lang } from "./task-copy.ts";
+import { foldToggle } from "./ui/fold.ts";
 export function roomSettings(state: State, lang: Lang) {
   const t = roomCopy[lang],
     editable = canConfigureTasks(state),
     rooms = activeRooms(state);
-  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}</div>${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}${foldToggle("fold-rooms", t.rooms)}</div><div id="fold-rooms" class="fold-body">${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</div></section>`;
 }
 export function roomEditor(
   state: State,
@@ -25,15 +26,22 @@ export function roomEditor(
     r = state.rooms.find((r) => r.id === id);
   if (!types.length)
     return `<h2>${t.type}</h2><p role="alert">${t.loadError}</p><button data-refresh-catalog>${t.retry}</button>`;
-  return `<h2>${t[id ? "edit" : "addRoom"]}</h2><form id="room-editor-form"><label>${t.type}<select name="type">${types
-    .filter((x) => x.active || x.type === r?.type)
+  const available = types.filter((x) => x.active || x.type === r?.type),
+    selectedType = r?.type || "bedroom",
+    // A single editable name prefilled with the chosen room type's default.
+    defaultName = (type: string) =>
+      types.find((x) => x.type === type)?.name[lang] || "",
+    initialName = r
+      ? r.customName || (r.type === "custom" ? "" : defaultName(r.type ?? "custom"))
+      : defaultName(selectedType);
+  return `<h2>${t[id ? "edit" : "addRoom"]}</h2><form id="room-editor-form"><label>${t.type}<select name="type">${available
     .map(
       (x) =>
-        `<option value="${x.type}" ${x.type === (r?.type || "bedroom") ? "selected" : ""}>${esc(x.name[lang])}${x.active ? "" : " · " + t.hiddenType}</option>`,
+        `<option value="${x.type}" data-name="${esc(x.name[lang])}" ${x.type === selectedType ? "selected" : ""}>${esc(x.name[lang])}${x.active ? "" : " · " + t.hiddenType}</option>`,
     )
     .join(
       "",
-    )}</select></label><label>${t.roomName}<input name="customName" maxlength="80" value="${esc(r?.customName || (r?.type === "custom" ? r.name[lang] : "") || "")}"></label><p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div></form>`;
+    )}</select></label><label>${t.roomName}<input name="customName" maxlength="80" value="${esc(initialName)}" ${selectedType === "custom" ? "required" : ""}></label><p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t.cancel}</button><button class="primary" type="submit">${t.save}</button></div></form>`;
 }
 
 export function roomTypeAdministration(catalog: Catalog, lang: Lang) {

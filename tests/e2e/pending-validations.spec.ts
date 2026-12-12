@@ -29,6 +29,8 @@ for (const language of ["fr", "en"] as const) {
     await page
       .getByRole("button", { name: en ? "History" : "Historique", exact: true })
       .click();
+    // The declaration belongs to another member: show the whole history.
+    await page.locator("#history-member").selectOption("all");
     const entry = page.locator(".history-entry").first();
     await expect(entry).toHaveCount(1);
     await expect(entry).toContainText(en ? "Completed by" : "Réalisée par");
@@ -124,6 +126,7 @@ for (const language of ["fr", "en"] as const) {
     await page
       .getByRole("button", { name: en ? "History" : "Historique", exact: true })
       .click();
+    await page.locator("#history-member").selectOption("all");
     const pending = page
       .locator(".history-entry")
       .filter({ has: page.getByText(en ? "Provisional" : "Provisoire") });

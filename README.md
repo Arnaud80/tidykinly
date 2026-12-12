@@ -158,16 +158,24 @@ are available in the current language; otherwise the room is simply saved.
 
 **Settings → Household tasks** lets owners and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
-duration, effort, recurrence and cleanliness impact. Rooms whose settings match
+duration, effort, frequency and cleanliness impact. Rooms whose settings match
 the group fields follow them live: editing a group field and pressing **Save**
 alone records the change. Rooms with individual overrides keep them until
 **Apply to checked rooms** forces the group settings onto every checked room.
 Effort uses a native 1–3 slider. Multiply minutes by 0.8, 1 or 1.5 and round
-the combined score once, with halves rounded up. Impact stays on a 1–5 scale.
-The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`
-and `supabase/migrations/20261212160000_validator_completion_corrections.sql`
-after the snapshots. The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
+the combined score once, with halves rounded up. Impact stays on a 0–5 scale,
+where 0 means no cleanliness impact.
+The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`,
+`supabase/migrations/20261212160000_validator_completion_corrections.sql` and
+`supabase/migrations/20261212220000_declaration_comfort.sql` after the snapshots.
+The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
 to 3 once, retaining the `difficulty` JSON key and historical completions.
+The declaration-comfort migration sets a recurring task’s baseline date at
+creation or first room assignment (with a backfill for existing households),
+accepts fractional daily frequencies (several times per day) and yearly
+cadences, validates impact on 0–5 and supports ad-hoc unlisted task
+declarations. Every room shows a score: a room without recurring tasks is
+clean at 100 %.
 Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
@@ -236,6 +244,12 @@ one was provided.
 
 `supabase/migrations/20261213140000_refusal_reason_notification.sql` upgrades
 hosted databases by rewriting the installed `action_v1` body in place.
+
+`supabase/migrations/20261212220000_declaration_comfort.sql` upgrades hosted
+databases for the declaration-comfort iteration: automatic baseline at task
+creation or first room assignment (with backfill), fractional and yearly
+frequencies, 0–5 cleanliness impact and ad-hoc task declarations. Apply it to
+hosted production only after release approval.
 
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute
