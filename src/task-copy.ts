@@ -47,7 +47,7 @@ export const roomCopy = {
     totalDuration: "Durée totale",
     templateError: "Vérifiez les noms français et anglais et les réglages.",
     roomError:
-      "Vérifiez le type et le nom. Une maison contient de 1 à 10 pièces.",
+      "Vérifiez le type et le nom. Une maison contient de 1 à 20 pièces.",
     taskError: "Impossible d’enregistrer. Vérifiez les réglages et réessayez.",
     loadError: "Impossible de charger le catalogue.",
     retry: "Réessayer",
@@ -113,7 +113,7 @@ export const roomCopy = {
     deselectAll: "Deselect all",
     totalDuration: "Total duration",
     templateError: "Check the French and English names and the settings.",
-    roomError: "Check the room type and name. A home contains 1 to 10 rooms.",
+    roomError: "Check the room type and name. A home contains 1 to 20 rooms.",
     taskError: "Could not save. Check the settings and try again.",
     loadError: "Could not load the catalog.",
     retry: "Try again",

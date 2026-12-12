@@ -1,3 +1,1 @@
-import { createHouseImageHandler } from '../server/house-images.mjs';
-export const config = { maxDuration: 120 };
-export default createHouseImageHandler(process.env);
+export { retiredHouseImages as default } from '../server/retired-house-images.mjs';

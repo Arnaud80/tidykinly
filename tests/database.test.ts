@@ -185,7 +185,7 @@ test("database authorization, isolation, trusted points, duplicates and cancella
     await db.exec(
       `reset role; update private.memberships set role='adult',can_validate=false where user_id='${u2}'; set role authenticated;`,
     );
-    await assert.rejects(() => rpc("theme", { theme: "modern" }), /forbidden/);
+    await assert.rejects(() => rpc("theme", { theme: "modern" }), /feature_retired/);
     await assert.rejects(() => rpc("task-save", taskDefinition), /forbidden/);
     await db.exec(
       `reset role; update private.memberships set can_configure=true where user_id='${u2}'; set role authenticated;`,
@@ -210,8 +210,7 @@ test("database authorization, isolation, trusted points, duplicates and cancella
       /forbidden/,
     );
     await identity(u1);
-    s = await rpc("theme", { theme: "modern" });
-    assert.equal(s.theme, "modern");
+    await assert.rejects(() => rpc("theme", { theme: "modern" }), /feature_retired/);
     await db.exec(
       `reset role; update private.households set state=jsonb_set(state,'{completions,1,createdAt}',to_jsonb('2026-01-01T00:00:00.000Z'::text)) where id='${s.householdId}'; set role authenticated;`,
     );
