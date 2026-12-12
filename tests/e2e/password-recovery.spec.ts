@@ -7,7 +7,7 @@ if (existsSync('.env.local')) process.loadEnvFile('.env.local');
 
 for (const language of ['fr', 'en']) {
  const fr = language === 'fr';
- test(`recovery request keeps fields on failure and offers only sign-in after sending (${language})`, async ({page}) => {
+ test(`recovery request keeps fields on failure and offers only sign-in after sending (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({page}) => {
   await page.addInitScript(l => localStorage.setItem('tidykinly.lang', l), language);
   await page.goto('/');
   await page.locator('[data-open=signup]').first().click();
@@ -52,7 +52,7 @@ for (const language of ['fr', 'en']) {
   await expect(page.locator('#recovery-email')).toHaveValue('');
  });
 
- test(`invalid or expired recovery never uses an ordinary session (${language})`, async ({page}) => {
+ test(`invalid or expired recovery never uses an ordinary session (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({page}) => {
   await page.goto(`/?flow=recovery&lang=${language}#error=access_denied&error_code=otp_expired&error_description=untrusted`);
   await expect(page.getByRole('dialog')).toContainText(fr ? 'Lien invalide ou expiré' : 'Invalid or expired link');
   expect(page.url()).not.toContain('untrusted');
@@ -62,7 +62,7 @@ for (const language of ['fr', 'en']) {
   await expect(page.locator('#recovery-email')).toHaveValue('');
  });
 
- test(`real email recovery changes only the target account and requires explicit sign-in (${language})`, async ({page, request, browser}, info) => {
+ test(`real email recovery changes only the target account and requires explicit sign-in (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({page, request, browser}, info) => {
   test.skip(!process.env.SUPABASE_SECRET_KEY, 'Requires local Supabase');
   const url = requireLocalSupabase(process.env.VITE_SUPABASE_URL);
   const admin = createClient(url, process.env.SUPABASE_SECRET_KEY!, {auth:{persistSession:false,autoRefreshToken:false}});

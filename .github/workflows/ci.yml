@@ -90,7 +90,16 @@ jobs:
           if [ -n "$images" ]; then
             docker save $images --output /tmp/supabase-images.tar
           fi
-      - run: npm run test:e2e
+      # PR runs skip the @en-flow scenario duplicates (FR + localization
+      # coverage only); pushes to develop/main always run the full suite.
+      - name: Run e2e tests
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "PR run: skipping @en-flow duplicates; the full suite runs on develop/main."
+            npx playwright test --grep-invert "@en-flow"
+          else
+            npx playwright test
+          fi
       - run: npm audit --audit-level=high
       - name: Stop local preproduction
         if: always()
