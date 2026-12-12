@@ -27,6 +27,7 @@ import {
   configFor,
   taskTotals,
   roomPoints,
+  roomPointTenths,
   type Catalog,
   availableTasks,
   canConfigureTasks,
@@ -263,11 +264,27 @@ function history() {
           .map((c) => {
             const task = state.tasks.find((t) => t.id === c.taskId)!,
               allowed = owner() || user().canValidate;
-            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
+            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
           })
           .join("")
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
+}
+function pendingValidations() {
+  if (!(owner() || user().canValidate)) return "";
+  const pending = state.completions
+    .filter((c) => c.status === "provisional" && c.authorId !== user().id)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return `<section class="card settings-card" aria-labelledby="pending-validations-heading"><h2 id="pending-validations-heading">${t("pendingValidations")}</h2><p class="muted">${t("pendingValidationsHelp")}</p><div class="history-list">${
+    pending.length
+      ? pending
+          .map((c) => {
+            const task = state.tasks.find((task) => task.id === c.taskId);
+            return `<article class="card history-entry"><div><h3>${task ? label(task.name) : t("unknown")}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t("provisional")}</p><button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button></div></article>`;
+          })
+          .join("")
+      : `<p class="muted">${t("pendingEmpty")}</p>`
+  }</div></section>`;
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
@@ -296,7 +313,7 @@ function setupBody() {
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${pendingValidations()}${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -391,10 +408,19 @@ function dialog() {
     const rooms = configuredRooms(state, task);
     const selected =
       completion?.roomIds || (selectedRoom ? [selectedRoom] : []);
+    // A validating member correcting someone else's pending declaration may
+    // adjust the time spent per room; the author's own correction keeps the
+    // automatic duration.
+    const validating =
+      !!completion && completion.authorId !== user().id && (owner() || user().canValidate);
     body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
       .map((r) => {
         const cfg = configFor(task, r.id)!;
-        return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)} <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small></label>`;
+        const saved = completion?.roomDetails?.find((d) => d.roomId === r.id);
+        const override = validating
+          ? `<label class="time-spent"><span class="sr-only">${t("timeSpent")} — ${esc(label(r.name))}</span><input type="number" name="override-${esc(r.id)}" min="1" max="1440" step="1" inputmode="numeric" value="${saved?.minutes ?? cfg.minutes}" aria-label="${t("timeSpent")} — ${esc(label(r.name))}"></label>`
+          : "";
+        return `<div class="check room-time"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)}${validating ? "" : ` <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small>`}</label>${override}</div>`;
       })
       .join(
         "",
@@ -1058,10 +1084,32 @@ function bind() {
     };
     const updateTotals = () => {
       const task = state.tasks.find((task) => task.id === selectedTask)!;
-      const ids = new FormData(form).getAll("rooms").map(String),
-        total = taskTotals(state, task, ids);
+      const f = new FormData(form),
+        ids = f.getAll("rooms").map(String);
+      // Time-spent overrides (validator corrections) recompute the totals;
+      // their point sum arrives in tenths and is rounded once at the end.
+      const overridden = !!form.querySelector("[name^=override-]");
+      const total = overridden
+        ? ids.reduce(
+            (acc, id) => {
+              const cfg = configFor(task, id)!,
+                v = Number(f.get(`override-${id}`)),
+                minutes =
+                  Number.isInteger(v) && v >= 1 && v <= 1440
+                    ? v
+                    : cfg.minutes;
+              return {
+                minutes: acc.minutes + minutes,
+                points:
+                  acc.points +
+                  Math.round(roomPointTenths(cfg.difficulty, minutes)),
+              };
+            },
+            { minutes: 0, points: 0 },
+          )
+        : taskTotals(state, task, ids);
       form.querySelector("#point-preview")!.textContent =
-        `${total.points} ${t("points")}`;
+        `${overridden ? Math.round(total.points / 10) : total.points} ${t("points")}`;
       form.querySelector("#duration-preview")!.textContent =
         `${total.minutes} min`;
       form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled =
@@ -1080,6 +1128,10 @@ function bind() {
           updateTotals();
         }),
     );
+    form.addEventListener("input", (event) => {
+      if ((event.target as HTMLInputElement).name?.startsWith("override-"))
+        updateTotals();
+    });
     form.querySelector("[data-select-all]")!.addEventListener("click", () => {
       const inputs = [
           ...form.querySelectorAll<HTMLInputElement>("[name=rooms]"),
@@ -1116,6 +1168,14 @@ function bind() {
         roomIds,
         performedAt: new Date(String(f.get("date"))).toISOString(),
         ...(editingCompletionId ? { id: editingCompletionId } : {}),
+        // Time spent per room, when the form offers validator overrides.
+        ...(form.querySelector("[name^=override-]")
+          ? {
+              roomMinutes: Object.fromEntries(
+                roomIds.map((rid) => [rid, Number(f.get(`override-${rid}`))]),
+              ),
+            }
+          : {}),
         confirmDuplicate: !!f.get("duplicateConfirmed"),
       };
       if (Date.parse(input.performedAt) > Date.now()) {

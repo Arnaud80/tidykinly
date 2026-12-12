@@ -576,6 +576,22 @@ select {
   margin: 0;
   accent-color: #326b3c;
 }
+.room-time {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.room-time > .check {
+  margin: 10px 0;
+}
+.time-spent input {
+  width: 6.5rem;
+  min-height: 44px;
+  padding: 8px 10px;
+  text-align: right;
+}
 fieldset {
   border: 1px solid #dddcc9;
   border-radius: 12px;
