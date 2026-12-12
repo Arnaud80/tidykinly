@@ -175,7 +175,18 @@ begin
   elsif entry->>'status'='validated' then
    if target_status<>'cancelled' then raise exception 'forbidden'; end if;
   else raise exception 'invalid_status'; end if;
-  s=jsonb_set(s,'{completions}',(select jsonb_agg(case when c->>'id'=entry->>'id' then jsonb_set(c,'{status}',to_jsonb(target_status)) else c end) from jsonb_array_elements(s->'completions') c));
+  if target_status='rejected' then
+   -- The refusal reason is optional; when present it is stored for the author.
+   if (payload ? 'reason' and jsonb_typeof(payload->'reason') is distinct from 'string')
+    or ((payload->>'reason') is not null and length(trim(payload->>'reason'))>280) then raise exception 'invalid_reason'; end if;
+   s=jsonb_set(s,'{completions}',(select jsonb_agg(case when c->>'id'=entry->>'id' then c||jsonb_build_object('status',target_status,'rejectedReason',nullif(trim(payload->>'reason'),''),'rejectedAt',to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'rejectedById',m.id::text) else c end) from jsonb_array_elements(s->'completions') c));
+  else
+   s=jsonb_set(s,'{completions}',(select jsonb_agg(case when c->>'id'=entry->>'id' then jsonb_set(c,'{status}',to_jsonb(target_status)) else c end) from jsonb_array_elements(s->'completions') c));
+  end if;
+ elsif action='reject-seen' then
+  -- The author acknowledges refused declarations; the member timestamp hides
+  -- the in-app refusal notices until a newer refusal arrives.
+  s=jsonb_set(s,'{members}',(select jsonb_agg(case when x->>'id'=m.id::text then jsonb_set(x,'{rejectedSeenAt}',to_jsonb(to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))) else x end) from jsonb_array_elements(s->'members') x));
  else raise exception 'unknown_action'; end if;
  update private.households set state=s where id=m.household_id;
  return s||jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));

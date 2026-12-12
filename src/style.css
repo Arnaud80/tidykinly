@@ -542,6 +542,21 @@ footer {
   background: none;
   padding: 0 6px;
 }
+/* Refusal notification: the author sees the reason until they acknowledge it. */
+.notice.refusal {
+  border: 1px solid #d8b25e;
+  background: #fce6a4;
+  color: #6a480a;
+  flex-wrap: wrap;
+}
+.notice.refusal .refusal-reason {
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+.notice.refusal button {
+  text-decoration: underline;
+  min-height: 44px;
+}
 .backdrop {
   position: fixed;
   inset: 0;
