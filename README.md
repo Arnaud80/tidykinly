@@ -158,13 +158,16 @@ are available in the current language; otherwise the room is simply saved.
 
 **Settings → Household tasks** lets owners and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
-duration, effort, recurrence and cleanliness impact. Compact group settings
-apply explicitly to checked rooms; expand **Customize** for individual overrides.
+duration, effort, recurrence and cleanliness impact. Rooms whose settings match
+the group fields follow them live: editing a group field and pressing **Save**
+alone records the change. Rooms with individual overrides keep them until
+**Apply to checked rooms** forces the group settings onto every checked room.
 Effort uses a native 1–3 slider. Multiply minutes by 0.8, 1 or 1.5 and round
 the combined score once, with halves rounded up. Impact stays on a 1–5 scale.
 The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`
-after the snapshots. It maps levels 1–2 to 1, 3 to 2 and 4–5 to 3 once, retaining
-the `difficulty` JSON key and historical completions.
+and `supabase/migrations/20261212160000_validator_completion_corrections.sql`
+after the snapshots. The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
+to 3 once, retaining the `difficulty` JSON key and historical completions.
 Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
@@ -180,6 +183,59 @@ selected room settings, then recalculated by the database; clients cannot submit
 trusted totals. Each new completion stores its per-room settings and points.
 Authors can correct their provisional completions. Existing validation, rejection,
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
+
+### Multiple households per account — 0.16.0
+
+An account can manage its own household and take part in other households at the
+same time. Memberships no longer enforce one row per user; creating a household
+is refused only to an account that already owns one (`already_owner`), while
+joining by invitation never blocks on an existing membership. Joining or
+creating selects the new household as the account's active household, stored
+server-side in `private.user_settings` and resolved by
+`private.active_membership()` in every household-scoped function — signatures
+stay unchanged so existing clients and tests keep working.
+
+Each snapshot carries a `households` list (id, name, role, current member). The
+topbar household name becomes a switcher (FR/EN): it lists the account's
+households, opens the join dialog, and offers **Create a household** while the
+account owns none. An invitation link opened by an onboarded account asks for
+explicit acceptance in the join dialog. Data, rights and history remain fully
+isolated per household; `public.household_switch(uuid)` re-selects the active
+household after a membership check. The idempotent migration
+`supabase/migrations/20261213120000_multi_household_membership.sql` upgrades
+hosted databases by rewriting the installed function bodies in place.
+
+### Pending declaration validation — 0.15.0
+
+Owners and members allowed to validate find provisional declarations made by
+other members in **History** (FR/EN) with **Validate**, **Reject** and
+**Correct** actions; without action, declarations are validated automatically
+after 72 hours. A rejected completion keeps its **Rejected** status in history:
+its points stop counting toward the ranking and the household state, it never
+auto-validates, and it does not block declaring the same task again. Correcting
+opens the
+completion editor with a per-room **Time spent** input for the validator; the
+server accepts the overrides under the `roomMinutes` payload key, keeps the
+original author, records the corrector in `correctedById` and keeps the
+declaration provisional until explicit validation. The same actions are
+available on provisional history entries.
+
+The dedicated Settings section introduced in 0.15.0 was removed in 0.17.0:
+History is the single validation surface, as requested by the owner.
+
+### Refusal notification and optional reason — 0.18.0
+
+When a declaration is rejected, its author sees an in-app warning banner (FR/EN)
+listing each unseen refusal: the task, who rejected it and the optional reason.
+**I understand** acknowledges the notice server-side (`reject-seen` action sets
+`rejectedSeenAt`) and hides the banner. Rejecting opens a dialog where the
+validator may add a **free, optional** reason (280 characters max); the server
+only validates it when present and stores it in `rejectedReason` alongside
+`rejectedAt` and `rejectedById`. Refused history entries display the reason when
+one was provided.
+
+`supabase/migrations/20261213140000_refusal_reason_notification.sql` upgrades
+hosted databases by rewriting the installed `action_v1` body in place.
 
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute
