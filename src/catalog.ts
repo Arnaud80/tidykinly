@@ -6,6 +6,8 @@ import {
   configFor,
   configuredRooms,
   taskTotals,
+  roomPoints,
+  roomPointTenths,
   type State,
   type Task,
   type TaskConfig,
@@ -31,14 +33,14 @@ export function configFields(
   helpId = "task-impact-help",
 ) {
   const t = roomCopy[lang];
-  return `<div class="config-fields"><label>${t.duration}<input name="${prefix}-minutes" type="number" min="1" max="1440" step="1" value="${config.minutes}" required></label><label class="rating-control"><span>${t.difficulty}<span data-range-value aria-hidden="true">${config.difficulty}</span></span><input aria-label="${t.difficulty}" type="range" name="${prefix}-difficulty" min="1" max="5" step="1" value="${config.difficulty}">${ratingScale()}</label><label>${t.frequency}<small>${t.zero}</small><input name="${prefix}-frequencyDays" type="number" min="0" max="3650" step="1" value="${config.frequencyDays ?? 0}" required></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="1" max="5" step="1" value="${config.factor}">${ratingScale()}</label></div>`;
+  return `<div class="config-fields"><label>${t.duration}<input name="${prefix}-minutes" type="number" min="1" max="1440" step="1" value="${config.minutes}" required></label><label class="rating-control"><span>${t.difficulty}<span data-range-value aria-hidden="true">${config.difficulty}</span></span><input aria-label="${t.difficulty}" aria-describedby="${prefix}-effort-help" type="range" name="${prefix}-difficulty" min="1" max="3" step="1" value="${config.difficulty}">${ratingScale(3)}</label><p class="muted impact-help effort-help" id="${prefix}-effort-help">${t.effortHelp}</p><label>${t.frequency}<small>${t.zero}</small><input name="${prefix}-frequencyDays" type="number" min="0" max="3650" step="1" value="${config.frequencyDays ?? 0}" required></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="1" max="5" step="1" value="${config.factor}">${ratingScale()}</label></div>`;
 }
-function ratingScale() {
-  return '<span class="rating-scale" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span></span>';
+function ratingScale(count = 5) {
+  return `<span class="rating-scale" aria-hidden="true">${Array.from({ length: count }, (_, i) => `<span>${i + 1}</span>`).join("")}</span>`;
 }
 function summary(c: TaskConfig, lang: Lang) {
   const t = roomCopy[lang];
-  return `${c.minutes} min · ${c.minutes * c.difficulty} pts · ${c.frequencyDays ? messages[lang].everyDays.replace("{days}", String(c.frequencyDays)) : t.oneOff}`;
+  return `${c.minutes} min · ${roomPoints(c.difficulty, c.minutes).toLocaleString(lang)} pts · ${c.frequencyDays ? messages[lang].everyDays.replace("{days}", String(c.frequencyDays)) : t.oneOff}`;
 }
 function help(lang: Lang) {
   return `<p class="muted impact-help" id="task-impact-help">${roomCopy[lang].scale} · ${messages[lang].cleanlinessImpactHelp}</p>`;
@@ -265,7 +267,7 @@ export function bindConfigForm(
           .querySelector("[data-range-value]")!.textContent = slider.value;
       });
     let mins = 0,
-      points = 0;
+      tenths = 0;
     form
       .querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`)
       .forEach((input) => {
@@ -275,7 +277,7 @@ export function bindConfigForm(
         if (!box.querySelector("input")) return;
         const cfg = readConfig(form, prefix + input.value);
         mins += cfg.minutes;
-        points += cfg.minutes * cfg.difficulty;
+        tenths += roomPointTenths(cfg.difficulty, cfg.minutes);
         box.querySelector("[data-config-summary]")!.textContent = summary(
           cfg,
           lang,
@@ -283,7 +285,7 @@ export function bindConfigForm(
       });
     const output = form.querySelector("output");
     if (output)
-      output.textContent = `${mins} min · ${points} ${messages[lang].points}`;
+      output.textContent = `${mins} min · ${Math.round(tenths / 10)} ${messages[lang].points}`;
   };
   form.addEventListener("input", update);
   form.addEventListener(
