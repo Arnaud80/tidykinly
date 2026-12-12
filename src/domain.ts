@@ -5,6 +5,8 @@ export type Member = {
   role: "owner" | "adult" | "child";
   canValidate: boolean;
   avatar: string;
+  // Author acknowledgment timestamp hiding in-app refusal notices.
+  rejectedSeenAt?: string;
 };
 export type Room = {
   id: string;
@@ -68,6 +70,16 @@ export type Completion = {
   points: number;
   roomDetails?: (TaskConfig & { roomId: string; points: number })[];
   status: "provisional" | "validated" | "rejected" | "cancelled";
+  // Refusal trace: reason, timestamp and rejecting member.
+  rejectedReason?: string;
+  rejectedAt?: string;
+  rejectedById?: string;
+};
+export type HouseholdRef = {
+  householdId: string;
+  name: string;
+  role: "owner" | "adult" | "child";
+  currentMemberId: string;
 };
 export type State = {
   canConfigureTasks?: boolean;
@@ -80,6 +92,8 @@ export type State = {
   tasks: Task[];
   completions: Completion[];
   initial: Record<string, string>;
+  // Households the signed-in account belongs to; absent in offline/demo states.
+  households?: HouseholdRef[];
 };
 export const DAY = 86400000;
 export const active = (c: Completion) =>
