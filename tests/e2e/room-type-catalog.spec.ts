@@ -22,7 +22,7 @@ const sql = (input: string) => {
   expect(result.status, result.stderr).toBe(0);
 };
 for (const lang of ["fr", "en"] as const)
-  test(`${lang}: administrator manages room suggestions without changing household copies`, async ({
+  test(`${lang}: administrator manages room suggestions without changing household copies`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
     connectedHousehold,
   }, info) => {

@@ -55,7 +55,7 @@ for(const language of ['fr','en'])for(const signup of [true,false])test(`passwor
  await original?.dispose();
 });
 
-for (const language of ['fr', 'en']) for (const signup of [true, false]) test(`password visibility preserves autofill fields (${language}, ${signup ? 'signup' : 'login'})`, async ({page}, info) => {
+for (const language of ['fr', 'en']) for (const signup of [true, false]) test(`password visibility preserves autofill fields (${language}, ${signup ? 'signup' : 'login'})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({page}, info) => {
  await page.addInitScript(l => localStorage.setItem('tidykinly.lang', l), language);
  await page.goto('/');
  await page.locator(signup ? '[data-open="signup"]' : '[data-open="auth"]:not([data-auth-invitation])').first().click();

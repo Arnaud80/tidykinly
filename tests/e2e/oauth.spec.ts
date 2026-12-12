@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 for (const lang of ['fr', 'en']) {
-  test(`OAuth cancellation returns to signup and keeps invitation (${lang})`, async ({ page }) => {
+  test(`OAuth cancellation returns to signup and keeps invitation (${lang})`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({ page }) => {
     await page.addInitScript(language => {
       localStorage.setItem('tidykinly.lang', language);
       localStorage.setItem('tidykinly.invitation', 'a'.repeat(32));
@@ -14,7 +14,7 @@ for (const lang of ['fr', 'en']) {
     await expect(page.locator('body')).not.toContainText('DO_NOT_DISPLAY');
     expect(await page.evaluate(() => localStorage.getItem('tidykinly.invitation'))).toBe('a'.repeat(32));
   });
-  test(`Google requests minimal scopes (${lang})`, async ({ page }) => {
+  test(`Google requests minimal scopes (${lang})`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem('tidykinly.lang', language), lang);
     await page.goto('/');
     await page.getByRole('button', { name: lang === 'fr' ? 'Se connecter' : 'Sign in', exact: true }).click();
@@ -33,7 +33,7 @@ for (const lang of ['fr', 'en']) {
     expect(authorization!.searchParams.get('prompt')).toBe('select_account');
     expect(authorization!.searchParams.get('redirect_to')).toBe(origin);
   });
-  for (const flow of ["signin", "signup"]) test(`X uses the OAuth 2.0 provider from ${flow} (${lang})`, async ({ page }) => {
+  for (const flow of ["signin", "signup"]) test(`X uses the OAuth 2.0 provider from ${flow} (${lang})`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem('tidykinly.lang', language), lang);
     await page.goto('/');
     await page.getByRole('button', { name: flow === 'signup' ? (lang === 'fr' ? 'Créer mon compte' : 'Create my account') : (lang === 'fr' ? 'Se connecter' : 'Sign in'), exact: true }).first().click();
@@ -52,7 +52,7 @@ for (const lang of ['fr', 'en']) {
     expect(authorization!.searchParams.has('prompt')).toBe(false);
     expect(authorization!.searchParams.get('redirect_to')).toBe(origin);
   });
-  for (const provider of ['Google', 'X']) test(`${provider} OAuth failure allows retry without replacing password fields (${lang})`, async ({ page }) => {
+  for (const provider of ['Google', 'X']) test(`${provider} OAuth failure allows retry without replacing password fields (${lang})`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({ page }) => {
     await page.addInitScript(language => localStorage.setItem('tidykinly.lang', language), lang);
     await page.goto('/');
     await page.getByRole('button', { name: lang === 'fr' ? 'Se connecter' : 'Sign in', exact: true }).click();

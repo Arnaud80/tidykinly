@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 
 for (const language of ["fr", "en"]) {
   const fr = language === "fr";
-  test(`mascot proposal shares score semantics, room actions and data states (${language})`, async ({
+  test(`mascot proposal shares score semantics, room actions and data states (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({
     page,
   }, info) => {
     const apiRequests: string[] = [];
@@ -92,7 +92,7 @@ for (const language of ["fr", "en"]) {
     expect(apiRequests).toEqual([]);
   });
 
-  test(`design system reuses character/meters with accessible motion and keyboard controls (${language})`, async ({
+  test(`design system reuses character/meters with accessible motion and keyboard controls (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({
     page,
   }, info) => {
     await page.goto(`/maquettes/mascot-system/?view=system&lang=${language}`);
@@ -165,7 +165,7 @@ for (const language of ["fr", "en"]) {
 }
 
 for (const language of ["fr", "en"]) {
-  test(`character alternative persists through navigation and language changes (${language})`, async ({
+  test(`character alternative persists through navigation and language changes (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     for (const character of ["house", "leaf"]) {
