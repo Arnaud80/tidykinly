@@ -16,11 +16,23 @@ export type Room = {
   customName?: string;
   archived?: boolean;
 };
+export type FrequencyMode =
+  | "one-off"
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "yearly"
+  | "other";
+
 export type TaskConfig = {
   minutes: number;
   difficulty: number;
   frequencyDays: number | null;
   factor: number;
+  // Exact cadence kept for calendar-accurate due dates; frequencyDays stays
+  // the canonical day-based value for legacy data and comparisons.
+  frequencyMode?: FrequencyMode;
+  frequencyCount?: number;
 };
 export type TaskTemplate = {
   id: string;
@@ -47,6 +59,9 @@ export type Task = {
   suggestedPresets?: Record<string, TaskConfig>;
   archived?: boolean;
   needsReview?: boolean;
+  // Unlisted task declared directly by a member; excluded from catalogs until
+  // the household owner saves it through the task editor.
+  adhoc?: boolean;
   sourceLanguage?: "fr" | "en";
   revision?: number;
   id: string;
@@ -55,6 +70,8 @@ export type Task = {
   difficulty: number;
   minutes: number;
   frequencyDays: number | null;
+  frequencyMode?: FrequencyMode;
+  frequencyCount?: number;
   factor: number;
 };
 export type Completion = {
@@ -138,18 +155,25 @@ export function roomScore(
       configFor(t, roomId)?.frequencyDays &&
       t.roomIds.includes(roomId),
   );
-  if (!tasks.length || tasks.some((t) => !latest(state, t.id, roomId)))
-    return null;
+  // Every room shows a score: a room without recurring tasks is clean.
+  if (!tasks.length) return 100;
   const weights = tasks.reduce((s, t) => s + configFor(t, roomId)!.factor, 0);
+  // Zero-impact tasks weigh nothing: without any weight the room stays clean.
+  if (!weights) return 100;
   return (
     100 -
     (tasks.reduce((s, t) => {
-      const frequency = configFor(t, roomId)!.frequencyDays! * DAY;
-      const due = Date.parse(latest(state, t.id, roomId)!) + frequency;
+      // A recurring task is done from its creation baseline; a missing date
+      // (legacy data before the backfill) counts as done now.
+      const at =
+        latest(state, t.id, roomId) ?? new Date(now).toISOString();
+      const config = configFor(t, roomId)!;
+      const frequency = config.frequencyDays! * DAY;
+      const due = nextDue(at, config);
       return (
         s +
         Math.min(1, Math.max(0, (now - due) / frequency)) *
-          configFor(t, roomId)!.factor
+          config.factor
       );
     }, 0) /
       weights) *
@@ -382,6 +406,11 @@ export function availableTasks(state: State, language: "fr" | "en"): Task[] {
   );
 }
 
+// Catalog-listed tasks: unlisted (ad hoc) declarations stay out until saved.
+export function listedTasks(state: State, language: "fr" | "en"): Task[] {
+  return availableTasks(state, language).filter((task) => !task.adhoc);
+}
+
 export function canConfigureTasks(state: State): boolean {
   const member = state.members.find(
     (member) => member.id === state.currentMemberId,
@@ -406,11 +435,11 @@ export function saveTask(state: State, input: TaskInput): State {
   points(input.difficulty, input.minutes);
   if (
     !Number.isInteger(input.factor) ||
-    input.factor < 1 ||
+    input.factor < 0 ||
     input.factor > 5 ||
     (input.frequencyDays !== null &&
-      (!Number.isInteger(input.frequencyDays) ||
-        input.frequencyDays < 1 ||
+      (!Number.isFinite(input.frequencyDays) ||
+        input.frequencyDays <= 0 ||
         input.frequencyDays > 3650))
   ) {
     throw new Error("invalid_task_settings");
@@ -459,6 +488,22 @@ export function saveTask(state: State, input: TaskInput): State {
     frequencyDays: input.frequencyDays,
     factor: input.factor,
   };
+  // A new recurring assignment counts as done at creation time, mirroring the
+  // server action: the room score never waits for a first declaration.
+  const initial = { ...state.initial };
+  (task.configs ? Object.keys(task.configs) : task.roomIds).forEach((rid) => {
+    if (
+      configFor(task, rid)?.frequencyDays &&
+      !initial[`${task.id}:${rid}`] &&
+      !state.completions.some(
+        (c) =>
+          c.taskId === task.id &&
+          ["provisional", "validated"].includes(c.status) &&
+          c.roomIds.includes(rid),
+      )
+    )
+      initial[`${task.id}:${rid}`] = new Date().toISOString();
+  });
   return {
     ...state,
     tasks: input.id
@@ -466,6 +511,7 @@ export function saveTask(state: State, input: TaskInput): State {
           existing.id === task.id ? task : existing,
         )
       : [...state.tasks, task],
+    initial,
   };
 }
 
@@ -481,8 +527,51 @@ export function configFor(task: Task, roomId: string): TaskConfig | undefined {
     minutes: Math.floor(duration / n) + (index < duration % n ? 1 : 0),
     difficulty: task.difficulty,
     frequencyDays: task.frequencyDays,
+    frequencyMode: task.frequencyMode,
+    frequencyCount: task.frequencyCount,
     factor: task.factor,
   };
+}
+// Inverse mapping of a canonical day value to the editor mode and count.
+export function frequencyModeOf(days: number | null): {
+  mode: FrequencyMode;
+  count: number;
+} {
+  if (days === null) return { mode: "one-off", count: 1 };
+  if (days === 1) return { mode: "daily", count: 1 };
+  if (days > 0 && days < 1) return { mode: "daily", count: Math.round(1 / days) };
+  if (days === 7) return { mode: "weekly", count: 1 };
+  if (days === 30) return { mode: "monthly", count: 1 };
+  if (days === 365) return { mode: "yearly", count: 1 };
+  return { mode: "other", count: days };
+}
+// Next due date of a recurring assignment. Monthly and yearly single counts
+// use calendar periods (one real month/year), not 30/365-day approximations.
+export function nextDue(from: string, config: TaskConfig): number {
+  const days = config.frequencyDays;
+  if (!days || days <= 0) return Date.parse(from);
+  const { mode, count } =
+    config.frequencyMode && config.frequencyMode !== "one-off"
+      ? { mode: config.frequencyMode, count: config.frequencyCount || 1 }
+      : frequencyModeOf(days);
+  const base = Date.parse(from);
+  // Calendar periods clamp to the target month's last day (Jan 31 + 1 month
+  // stays on Feb 28/29 instead of overflowing into March).
+  if (mode === "monthly" && count === 1) {
+    const due = new Date(base),
+      day = due.getDate();
+    due.setMonth(due.getMonth() + 1);
+    if (due.getDate() !== day) due.setDate(0);
+    return due.getTime();
+  }
+  if (mode === "yearly" && count === 1) {
+    const due = new Date(base),
+      day = due.getDate();
+    due.setFullYear(due.getFullYear() + 1);
+    if (due.getDate() !== day) due.setDate(0);
+    return due.getTime();
+  }
+  return base + days * DAY;
 }
 export function configuredRooms(state: State, task: Task): Room[] {
   return activeRooms(state).filter((room) => !!configFor(task, room.id));
@@ -510,11 +599,11 @@ export function validateConfig(c: TaskConfig) {
   points(c.difficulty, c.minutes);
   if (
     !Number.isInteger(c.factor) ||
-    c.factor < 1 ||
+    c.factor < 0 ||
     c.factor > 5 ||
     (c.frequencyDays !== null &&
-      (!Number.isInteger(c.frequencyDays) ||
-        c.frequencyDays < 1 ||
+      (!Number.isFinite(c.frequencyDays) ||
+        c.frequencyDays <= 0 ||
         c.frequencyDays > 3650))
   )
     throw new Error("invalid_task_settings");

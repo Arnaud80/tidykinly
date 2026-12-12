@@ -658,6 +658,10 @@ select {
   padding: 8px 10px;
   text-align: right;
 }
+.time-spent .time-unit {
+  color: #52654f;
+  font-size: 0.875rem;
+}
 fieldset {
   border: 1px solid #dddcc9;
   border-radius: 12px;
@@ -957,6 +961,104 @@ body:has(dialog) {
   gap: 16px;
   flex-wrap: wrap;
   margin-bottom: 16px;
+}
+
+/* Fold toggle sits to the left of the section title. */
+.catalog-heading .fold-toggle {
+  order: -1;
+}
+
+/* Unlisted-task call to action inside the declare dialog. */
+.primary.danger {
+  border-color: #7d301f;
+  background: linear-gradient(#b0543f, #8f3a26);
+}
+
+.primary.danger:hover {
+  background: #9c3826;
+}
+
+.adhoc-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px dashed #1d572f;
+  border-radius: 12px;
+  background: transparent;
+  color: #1d572f;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.adhoc-cta:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.section-actions,
+.page-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.page-heading {
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+/* Collapsible settings sections: the fold toggle sits in the heading row and
+   rotates when the section is collapsed. */
+.fold-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid #dfe4d8;
+  border-radius: 12px;
+  background: transparent;
+  color: #1d572f;
+  cursor: pointer;
+}
+
+.fold-toggle svg {
+  transition: transform 0.2s ease;
+}
+
+.fold-toggle[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.fold-toggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+
+.fold-body[hidden] {
+  display: none;
+}
+
+.history-filter {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+  max-width: 320px;
+}
+
+.history-filter select {
+  min-height: 44px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-toggle svg {
+    transition: none;
+  }
 }
 .catalog-heading h2 {
   margin: 0;

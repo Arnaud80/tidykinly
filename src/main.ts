@@ -30,14 +30,15 @@ import {
   roomPointTenths,
   type Catalog,
   availableTasks,
+  listedTasks,
   canConfigureTasks,
   houseScore,
   latest,
+  nextDue,
   ranking,
   roomScore,
   scoreStatus,
   trophies,
-  DAY,
   type State,
 } from "./domain.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
@@ -48,6 +49,7 @@ import {
   motionButton,
 } from "./ui/cleanliness.ts";
 import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
+import { foldToggle } from "./ui/fold.ts";
 import { messages, type Lang } from "./i18n.ts";
 import {
   recoveryAuth,
@@ -176,6 +178,18 @@ let state: State = emptyState(),
   busy = false,
   duplicate = false,
   rejectingId = "";
+// Delete confirmation: the item waiting for the design-system dialog.
+let pendingArchive: {
+  kind: "room-archive" | "task-archive" | "template-archive";
+  id: string;
+  name: string;
+} | null = null;
+// History filter: "me" first, then any household member id.
+let historyMember = "me";
+// Collapsed settings sections survive re-renders within the session.
+const foldedSections = new Set<string>();
+// The email address waiting for confirmation after a signup.
+let signupEmail = "";
 // Retire the browser-only household without importing it into any connected account.
 localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
@@ -235,7 +249,7 @@ function board() {
   return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["week", "month", "year"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
 }
 function tasks() {
-  return availableTasks(state, lang)
+  return listedTasks(state, lang)
     .filter((task) => configuredRooms(state, task).length)
     .map((task) => {
       const roomIds = configuredRooms(state, task).map((r) => r.id);
@@ -244,8 +258,7 @@ function tasks() {
         (id) =>
           !latest(state, task.id, id) ||
           (configFor(task, id)?.frequencyDays &&
-            Date.parse(latest(state, task.id, id)!) +
-              configFor(task, id)!.frequencyDays! * DAY <=
+            nextDue(latest(state, task.id, id)!, configFor(task, id)!) <=
               Date.now()),
       );
       return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due ${due.length ? "is-due" : "is-done"}">${due.length ? t("due") : t("done")}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
@@ -255,20 +268,32 @@ function tasks() {
 function home() {
   const rooms = activeRooms(state),
     score = houseScore(state),
-    known = rooms.filter((r) => roomScore(state, r.id) !== null).length;
-  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section class="suggestions home-tasks"><div class="section-heading"><h2>${t("allTasks")}</h2><button class="text-button" data-page="tasks">${lang === "fr" ? "Tout voir" : "View all"}</button></div><div class="task-grid">${tasks()}</div></section><section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div>`;
+    known = rooms.length;
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section class="suggestions home-tasks"><div class="section-heading"><h2>${t("allTasks")}</h2><div class="section-actions"><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button><button class="text-button" data-page="tasks">${lang === "fr" ? "Tout voir" : "View all"}</button></div></div><div class="task-grid">${tasks()}</div></section><section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div>`;
+}
+function historyEntries() {
+  // "all" shows the whole household history; otherwise filter by performer.
+  const entries = [...state.completions]
+    .filter((c) => historyMember === "all" || c.performerId === (historyMember === "me" ? state.currentMemberId : historyMember))
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const allowed = owner() || user().canValidate;
+  return entries
+    .map((c) => {
+      const task = state.tasks.find((t) => t.id === c.taskId)!;
+      return `<article class="card history-entry"><div><h3>${task ? label(task.name) : ""}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
+    })
+    .join("");
 }
 function history() {
-  return `<h1>${t("history")}</h1><div class="history-list">${
+  const others = state.members.filter((m) => m.id !== state.currentMemberId);
+  return `<h1>${t("history")}</h1><label class="history-filter">${t("task")}<select id="history-member">${`<option value="all" ${historyMember === "all" ? "selected" : ""}>${t("allMembers")}</option><option value="me" ${historyMember === "me" ? "selected" : ""}>${t("myTasks")}</option>`}${others
+    .map(
+      (m) =>
+        `<option value="${esc(m.id)}" ${historyMember === m.id ? "selected" : ""}>${esc(m.name)}</option>`,
+    )
+    .join("")}</select></label><div class="history-list" id="history-list">${
     state.completions.length
-      ? [...state.completions]
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .map((c) => {
-            const task = state.tasks.find((t) => t.id === c.taskId)!,
-              allowed = owner() || user().canValidate;
-            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
-          })
-          .join("")
+      ? historyEntries() || `<p class="card">${t("empty")}</p>`
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
 }
@@ -294,7 +319,7 @@ function refusalNotices() {
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
-  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t("invitations")}</h2>${foldToggle("fold-invitations", t("invitations"))}</div><div id="fold-invitations" class="fold-body"><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></div></section>`;
 }
 function invitationResults() {
   return `${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul>`;
@@ -335,7 +360,7 @@ function householdSwitcher() {
   return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><div class="catalog-heading"><h2>${t("family")}</h2>${foldToggle("fold-family", t("family"))}</div><div id="fold-family" class="fold-body">${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</div></section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -371,6 +396,8 @@ function dialog() {
         "recovery-reset",
         "recovery-expired",
         "recovery-success",
+        "declare-adhoc",
+        "signup-sent",
       ].includes(modal))
   )
     return "";
@@ -414,17 +441,26 @@ function dialog() {
     const completion = state.completions.find((x) => x.id === rejectingId);
     const task = state.tasks.find((t) => t.id === completion?.taskId);
     body = `<h2>${t("reject")}</h2><p>${t("rejectHelp")}</p><form id="reject-form"><label for="reject-reason">${t("refusalReason")}<textarea id="reject-reason" name="reason" maxlength="280" rows="3"></textarea></label><p data-editor-error role="alert"></p><div class="dialog-actions"><button type="button" data-close>${t("back")}</button><button type="submit" class="primary">${t("reject")}</button></div></form><p class="muted">${task ? label(task.name) : ""}${completion ? ` · ${esc(dateText(completion.performedAt))}` : ""}</p>`;
+  } else if (modal === "confirm-archive") {
+    body = `<h2>${t("deleteTitle")}</h2><p>${roomCopy[lang].archiveConfirm}</p>${pendingArchive?.name ? `<p><strong>${esc(pendingArchive.name)}</strong></p>` : ""}<p class="form-error" role="alert" id="form-error"></p><div class="dialog-actions"><button type="button" class="primary danger" data-confirm-archive>${roomCopy[lang].archive}</button><button type="button" data-close>${t("cancel")}</button></div>`;
   } else if (modal === "declare") {
-    const choices = availableTasks(state, lang).filter(
+    const choices = listedTasks(state, lang).filter(
       (task) => configuredRooms(state, task).length,
     );
+    const completion = state.completions.find(
+      (x) => x.id === editingCompletionId,
+    );
+    // Correcting a declaration of an unlisted (ad hoc) task keeps that task
+    // selectable even though it stays out of the catalogs.
+    const completionTask = completion
+      ? state.tasks.find((x) => x.id === completion.taskId)
+      : undefined;
+    if (completionTask?.adhoc && !choices.some((x) => x.id === completionTask.id))
+      choices.unshift(completionTask);
     const task = choices.find((x) => x.id === selectedTask) || choices[0];
     if (!task)
       return `<dialog open aria-modal="true" aria-label="${t("declare")}"><button data-close>${t("back")}</button><p>${t("noTranslatedTasks")}</p></dialog><div class="backdrop"></div>`;
     selectedTask = task.id;
-    const completion = state.completions.find(
-      (x) => x.id === editingCompletionId,
-    );
     const date = completion?.performedAt || new Date().toISOString();
     const localDate =
       declarationDetails.date ||
@@ -434,23 +470,29 @@ function dialog() {
     const rooms = configuredRooms(state, task);
     const selected =
       completion?.roomIds || (selectedRoom ? [selectedRoom] : []);
-    // A validating member correcting someone else's pending declaration may
-    // adjust the time spent per room; the author's own correction keeps the
-    // automatic duration.
-    const validating =
-      !!completion && completion.authorId !== user().id && (owner() || user().canValidate);
+    // Every declaring member may adjust the time spent per room; the recorded
+    // points follow the entered durations.
     body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
       .map((r) => {
         const cfg = configFor(task, r.id)!;
         const saved = completion?.roomDetails?.find((d) => d.roomId === r.id);
-        const override = validating
-          ? `<label class="time-spent"><span class="sr-only">${t("timeSpent")} — ${esc(label(r.name))}</span><input type="number" name="override-${esc(r.id)}" min="1" max="1440" step="1" inputmode="numeric" value="${saved?.minutes ?? cfg.minutes}" aria-label="${t("timeSpent")} — ${esc(label(r.name))}"></label>`
-          : "";
-        return `<div class="check room-time"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)}${validating ? "" : ` <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small>`}</label>${override}</div>`;
+        const override = `<label class="time-spent"><span class="sr-only">${t("timeSpent")} — ${esc(label(r.name))}</span><input type="number" name="override-${esc(r.id)}" min="1" max="1440" step="1" inputmode="numeric" value="${saved?.minutes ?? cfg.minutes}" aria-label="${t("timeSpent")} — ${esc(label(r.name))}"><span class="time-unit" aria-hidden="true">min</span></label>`;
+        return `<div class="check room-time"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)}</label>${override}</div>`;
       })
       .join(
         "",
       )}</fieldset><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><div class="completion-totals" aria-live="polite"><span>${roomCopy[lang].totalDuration}: <strong id="duration-preview"></strong></span><output class="preview-points" id="point-preview"></output></div><p class="form-error" role="alert" id="form-error"></p><div id="duplicate-details"></div><label class="check" id="duplicate-confirm" hidden><input type="checkbox" name="duplicateConfirmed">${t("confirmDuplicate")}</label><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
+  } else if (modal === "declare-adhoc") {
+    // Unlisted-task declaration: any member may record it; the owner can save
+    // it to the household catalog afterwards from the task catalog.
+    const localDate =
+      declarationDetails.date ||
+      new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    body = `<h2>${t("declare")}</h2><form id="adhoc-declare-form"><label>${t("taskName")}<input name="adhocName" maxlength="120" required></label><p class="muted">${t("adhocHelp")}</p><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><label>${t("duration")}<input name="duration" type="number" min="1" max="1440" step="1" inputmode="numeric" value="15" required></label><fieldset><legend>${t("rooms")}</legend>${activeRooms(state).map((r) => `<div class="check"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selectedRoom === r.id ? "checked" : ""}>${esc(r.icon)} ${label(r.name)}</label></div>`).join("")}</fieldset><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><p class="form-error" role="alert" id="form-error"></p><div class="dialog-actions"><button type="button" data-adhoc-back>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
+  } else if (modal === "signup-sent") {
+    body = `<h2>${t("signupSentTitle")}</h2><p role="status">${t("signupSentHelp").replace("{email}", `<strong>${esc(signupEmail)}</strong>`)}</p><div class="dialog-actions"><button type="button" data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "invitation-auth") {
     body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "auth" || modal === "signup") {
@@ -461,14 +503,14 @@ function dialog() {
   } else if (modal.startsWith("room:")) {
     const id = modal.split(":")[1],
       r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${cleanlinessIndicator(roomScore(state, id), r.name[lang] || t("unknown"), lang)}<ul class="room-tasks">${availableTasks(
+    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${cleanlinessIndicator(roomScore(state, id), r.name[lang] || t("unknown"), lang)}<ul class="room-tasks">${listedTasks(
       state,
       lang,
     )
       .filter((task) => task.roomIds.includes(id))
       .map(
         (task) =>
-          `<li><strong>${label(task.name)}</strong><small>${latest(state, task.id, id) ? esc(dateText(new Date(Date.parse(latest(state, task.id, id)!) + (configFor(task, id)?.frequencyDays || 0) * DAY).toISOString())) : t("unknown")}</small><button data-task="${task.id}" data-from-room="${id}">${t("declare")}</button></li>`,
+          `<li><strong>${label(task.name)}</strong><small>${latest(state, task.id, id) ? esc(dateText(new Date(nextDue(latest(state, task.id, id)!, configFor(task, id)!)).toISOString())) : t("unknown")}</small><button data-task="${task.id}" data-from-room="${id}">${t("declare")}</button></li>`,
       )
       .join(
         "",
@@ -536,7 +578,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -842,23 +884,48 @@ function bind() {
     document.querySelectorAll<HTMLButtonElement>(`[${attribute}]`).forEach(
       (button) =>
         (button.onclick = () => {
-          if (!confirm(roomCopy[lang].archiveConfirm)) return;
-          if (name === "template-archive")
-            void taskCatalogAction("archive", {
-              id: button.getAttribute(attribute),
-            })
-              .then((value) => {
-                catalog = value;
-                render();
-              })
-              .catch(() => {
-                notice = t("error");
-                render();
-              });
-          else void action(name, { id: button.getAttribute(attribute) });
+          // The destructive action waits for the design-system confirmation
+          // dialog instead of the native browser prompt.
+          const id = button.getAttribute(attribute)!;
+          pendingArchive = {
+            kind: name as "room-archive" | "task-archive" | "template-archive",
+            id,
+            name:
+              name === "room-archive"
+                ? label(state.rooms.find((r) => r.id === id)?.name ?? {})
+                : name === "task-archive"
+                  ? label(
+                      state.tasks.find((task) => task.id === id)?.name ?? {},
+                    )
+                  : label(
+                      catalog?.templates.find((x) => x.id === id)?.name ?? {},
+                    ),
+          };
+          modal = "confirm-archive";
+          render();
         }),
     );
   }
+  const confirmArchive = () => {
+    if (!pendingArchive) return;
+    const target = pendingArchive;
+    pendingArchive = null;
+    if (modal === "confirm-archive") modal = "";
+    if (target.kind === "template-archive")
+      void taskCatalogAction("archive", { id: target.id })
+        .then((value) => {
+          catalog = value;
+          render();
+        })
+        .catch(() => {
+          notice = t("error");
+          render();
+        });
+    else void action(target.kind, { id: target.id });
+  };
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-confirm-archive]")
+    .forEach((button) => (button.onclick = confirmArchive));
   const wireForm = (
     selector: string,
     callback: (form: HTMLFormElement) => Promise<void>,
@@ -1051,6 +1118,10 @@ function bind() {
         if (modal === "declare") {
           selectedRoom = "";
           editingCompletionId = "";
+          declarationDetails = {};
+        }
+        if (modal === "declare-adhoc") {
+          selectedRoom = "";
           declarationDetails = {};
         }
         duplicate = false;
@@ -1288,6 +1359,119 @@ function bind() {
       }
     };
   }
+  // Unlisted-task declaration: switch between the catalog picker and the
+  // free-form form inside the declare dialog.
+  document.querySelectorAll<HTMLButtonElement>("[data-adhoc]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        modal = "declare-adhoc";
+        duplicate = false;
+        render();
+      }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-adhoc-back]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        // Opened from the household-tasks sections, not from the declare
+        // form: cancelling closes the dialog.
+        modal = "";
+        render();
+      }),
+  );
+  const adhocForm = document.querySelector<HTMLFormElement>(
+    "#adhoc-declare-form",
+  );
+  if (adhocForm) {
+    adhocForm.onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const f = new FormData(adhocForm),
+        err = adhocForm.querySelector<HTMLElement>("#form-error")!;
+      const roomIds = f.getAll("rooms").map(String);
+      if (!roomIds.length) {
+        err.textContent = t("selectRoom");
+        return;
+      }
+      const performedAt = new Date(String(f.get("date"))).toISOString();
+      if (Date.parse(performedAt) > Date.now()) {
+        err.textContent = t("future");
+        return;
+      }
+      const minutes = Number(f.get("duration"));
+      busy = true;
+      try {
+        persist(
+          await mutate("declare", {
+            requestId: crypto.randomUUID(),
+            adhocTask: { name: String(f.get("adhocName")), minutes },
+            language: lang,
+            performerId: String(f.get("performer")),
+            roomIds,
+            performedAt,
+            roomMinutes: Object.fromEntries(
+              roomIds.map((rid) => [rid, minutes]),
+            ),
+          }),
+        );
+        notice = t("saved");
+        modal = "";
+        render();
+      } catch (error) {
+        err.textContent = String((error as { message?: string })?.message).includes(
+          "duplicate",
+        )
+          ? t("duplicate")
+          : t("error");
+      } finally {
+        busy = false;
+      }
+    };
+  }
+  // History filter: switching member re-renders the list.
+  const historySelect = document.querySelector<HTMLSelectElement>(
+    "#history-member",
+  );
+  historySelect?.addEventListener("change", () => {
+    historyMember = historySelect.value;
+    render();
+    document.querySelector<HTMLSelectElement>("#history-member")?.focus();
+  });
+  // Settings sections fold/unfold; the collapsed set survives re-renders.
+  document.querySelectorAll<HTMLButtonElement>("[data-fold]").forEach((b) => {
+    const id = b.dataset.fold!,
+      body = document.getElementById(id);
+    const apply = () => {
+      if (body) body.hidden = foldedSections.has(id);
+      b.setAttribute("aria-expanded", String(!foldedSections.has(id)));
+    };
+    apply();
+    b.onclick = () => {
+      if (foldedSections.has(id)) foldedSections.delete(id);
+      else foldedSections.add(id);
+      apply();
+    };
+  });
+  // Room editor: the single name field follows the chosen type's default
+  // until the member types a custom name.
+  const roomForm = document.querySelector<HTMLFormElement>("#room-editor-form");
+  if (roomForm) {
+    const typeSelect = roomForm.querySelector<HTMLSelectElement>("[name=type]"),
+      nameInput = roomForm.querySelector<HTMLInputElement>("[name=customName]");
+    if (typeSelect && nameInput) {
+      nameInput.dataset.previousDefault =
+        typeSelect.selectedOptions[0]?.dataset.name || "";
+      typeSelect.onchange = () => {
+        const option = typeSelect.selectedOptions[0];
+        if (
+          nameInput.value === nameInput.dataset.previousDefault ||
+          !nameInput.value
+        )
+          nameInput.value = option?.dataset.name || "";
+        nameInput.dataset.previousDefault = option?.dataset.name || "";
+        nameInput.required = option?.value === "custom";
+      };
+    }
+  }
   document
     .querySelectorAll<HTMLButtonElement>("[data-password-toggle]")
     .forEach((button) => {
@@ -1397,8 +1581,10 @@ function bind() {
             }
           } else await restore();
         } else {
-          notice = t("authSent");
-          modal = "";
+          // Email confirmation required: tell the member where to activate
+          // the account instead of a transient notice.
+          signupEmail = credentials.email.trim();
+          modal = "signup-sent";
           render();
         }
       } catch {
