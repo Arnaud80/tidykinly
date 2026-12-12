@@ -250,6 +250,19 @@ export function bindConfigForm(
   const selection = types ? "templateTypes" : "taskRooms",
     container = types ? "data-type-config" : "data-room-config",
     prefix = types ? "type-" : "room-";
+  // Rooms whose saved settings already match the group fields follow them live:
+  // editing a group field updates them, so "Save" alone records the change.
+  // Customized rooms keep their settings until "Apply to checked rooms".
+  const custom = new Set<string>();
+  const base = readConfig(form, "bulk");
+  form.querySelectorAll<HTMLElement>(`[${container}]`).forEach((box) => {
+    const id = box.getAttribute(container)!;
+    if (
+      box.querySelector("input") &&
+      JSON.stringify(readConfig(form, prefix + id)) !== JSON.stringify(base)
+    )
+      custom.add(id);
+  });
   const remember = () =>
     form.querySelectorAll<HTMLElement>(`[${container}]`).forEach((box) => {
       if (box.querySelector("input"))
@@ -288,6 +301,32 @@ export function bindConfigForm(
       output.textContent = `${mins} min · ${Math.round(tenths / 10)} ${messages[lang].points}`;
   };
   form.addEventListener("input", update);
+  form.addEventListener("input", (event) => {
+    const input = event.target as HTMLInputElement;
+    if (!input.name) return;
+    if (input.name.startsWith("bulk-")) {
+      const cfg = readConfig(form, "bulk");
+      form
+        .querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`)
+        .forEach((checkbox) => {
+          if (custom.has(checkbox.value)) return;
+          (["minutes", "difficulty", "factor"] as const).forEach((key) => {
+            const field = form.querySelector<HTMLInputElement>(
+              `[name=${prefix}${CSS.escape(checkbox.value)}-${key}]`,
+            );
+            if (field) field.value = String(cfg[key]);
+          });
+          const frequency = form.querySelector<HTMLInputElement>(
+            `[name=${prefix}${CSS.escape(checkbox.value)}-frequencyDays]`,
+          );
+          if (frequency) frequency.value = String(cfg.frequencyDays ?? 0);
+        });
+      update();
+    } else if (input.name.startsWith(prefix)) {
+      const box = input.closest(`[${container}]`);
+      if (box) custom.add(box.getAttribute(container)!);
+    }
+  });
   form.addEventListener(
     "invalid",
     (event) => {
@@ -313,6 +352,14 @@ export function bindConfigForm(
               prefix,
             )
           : "";
+        if (!input.checked) custom.delete(input.value);
+        else if (
+          cache[input.value] &&
+          JSON.stringify(cache[input.value]) !==
+            JSON.stringify(readConfig(form, "bulk"))
+        )
+          custom.add(input.value);
+        else custom.delete(input.value);
         update();
       }),
     );
@@ -328,6 +375,7 @@ export function bindConfigForm(
       .querySelectorAll<HTMLInputElement>(`[name=${selection}]:checked`)
       .forEach((input) => {
         cache[input.value] = { ...cfg };
+        custom.delete(input.value);
         form.querySelector(
           `[${container}="${CSS.escape(input.value)}"]`,
         )!.innerHTML = roomConfigWithPrefix(cfg, input.value, lang, prefix);

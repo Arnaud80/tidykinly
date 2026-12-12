@@ -21,7 +21,7 @@ const sql = (input: string) => {
   expect(result.status, result.stderr).toBe(0);
 };
 for (const lang of ["fr", "en"] as const)
-  test(`${lang}: live cleanliness mascot, room meters, motion and retired generation`, async ({
+  test(`${lang}: live cleanliness mascot, room meters, motion and retired generation`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
     request,
     connectedHousehold,

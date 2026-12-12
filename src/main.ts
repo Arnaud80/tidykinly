@@ -27,6 +27,7 @@ import {
   configFor,
   taskTotals,
   roomPoints,
+  roomPointTenths,
   type Catalog,
   availableTasks,
   canConfigureTasks,
@@ -54,6 +55,7 @@ import {
   environment,
   loadHousehold,
   mutate,
+  switchHousehold,
   supabase,
   invitationAction,
   invitationRecipient,
@@ -172,7 +174,8 @@ let state: State = emptyState(),
   editingTaskId = "",
   notice = "",
   busy = false,
-  duplicate = false;
+  duplicate = false,
+  rejectingId = "";
 // Retire the browser-only household without importing it into any connected account.
 localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
@@ -263,11 +266,31 @@ function history() {
           .map((c) => {
             const task = state.tasks.find((t) => t.id === c.taskId)!,
               allowed = owner() || user().canValidate;
-            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
+            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
           })
           .join("")
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
+}
+// In-app notification: refused declarations of the current member that are
+// newer than the member's acknowledgment timestamp stay visible until acked.
+function refusalNotices() {
+  if (!live) return "";
+  const seen = user()?.rejectedSeenAt;
+  const refused = state.completions.filter(
+    (c) =>
+      c.status === "rejected" &&
+      c.authorId === state.currentMemberId &&
+      (!seen || (c.rejectedAt ?? "") > seen),
+  );
+  if (!refused.length) return "";
+  return `<div id="refusals" aria-label="${t("refusedNotice")}">${refused
+    .map((c) => {
+      const task = state.tasks.find((t) => t.id === c.taskId);
+      const rejector = state.members.find((m) => m.id === c.rejectedById)?.name;
+      return `<div class="notice refusal"><div><p><strong>${t("refusedNotice")}</strong> ${task ? label(task.name) : ""}${rejector ? ` · ${t("refusedBy")} ${esc(rejector)}` : ""}</p>${c.rejectedReason ? `<p class="refusal-reason">« ${esc(c.rejectedReason)} »</p>` : ""}</div><button id="reject-ack">${t("markSeen")}</button></div>`;
+    })
+    .join("")}</div>`;
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
@@ -293,7 +316,23 @@ async function refreshInvitations() {
 function setupBody() {
   if (pendingInvite)
     return `<h2>${t("joinHousehold")}</h2><form id="join-form"><label for="invitation-name">${t("yourName")}<input id="invitation-name" name="name" value="${esc(invitationName)}" maxlength="60" autocomplete="given-name" required></label><p id="join-error" role="alert">${esc(invitationError)}</p><div class="dialog-actions"><button type="button" id="discard-invitation">${t("discardInvitation")}</button><button class="primary" type="submit">${t("joinHousehold")}</button></div></form>`;
+  // Already onboarded: the household menu opens this dialog to join another
+  // household, and to create one while the account still owns none.
+  if (live && state.households) {
+    const owns = state.households.some((h) => h.role === "owner");
+    return `<h2>${t("households")}</h2><div class="onboarding-options">${owns ? "" : `<section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section>`}<section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
+  }
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
+}
+// The topbar household name becomes a switcher once the account holds several
+// households or may create/join one; plain label otherwise (demo, admin).
+function householdSwitcher() {
+  if (adminMode)
+    return `<span class="household">${accountCopy[lang].admin}</span>`;
+  if (!state.households?.length)
+    return `<span class="household">${esc(state.name)}</span>`;
+  const owns = state.households.some((h) => h.role === "owner");
+  return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
 }
 function settings() {
   return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
@@ -371,6 +410,10 @@ function dialog() {
       catalog?.templates.find((x) => x.id === editingTemplateId),
       catalog?.roomTypes || [],
     );
+  } else if (modal === "reject") {
+    const completion = state.completions.find((x) => x.id === rejectingId);
+    const task = state.tasks.find((t) => t.id === completion?.taskId);
+    body = `<h2>${t("reject")}</h2><p>${t("rejectHelp")}</p><form id="reject-form"><label for="reject-reason">${t("refusalReason")}<textarea id="reject-reason" name="reason" maxlength="280" rows="3"></textarea></label><p data-editor-error role="alert"></p><div class="dialog-actions"><button type="button" data-close>${t("back")}</button><button type="submit" class="primary">${t("reject")}</button></div></form><p class="muted">${task ? label(task.name) : ""}${completion ? ` · ${esc(dateText(completion.performedAt))}` : ""}</p>`;
   } else if (modal === "declare") {
     const choices = availableTasks(state, lang).filter(
       (task) => configuredRooms(state, task).length,
@@ -391,10 +434,19 @@ function dialog() {
     const rooms = configuredRooms(state, task);
     const selected =
       completion?.roomIds || (selectedRoom ? [selectedRoom] : []);
+    // A validating member correcting someone else's pending declaration may
+    // adjust the time spent per room; the author's own correction keeps the
+    // automatic duration.
+    const validating =
+      !!completion && completion.authorId !== user().id && (owner() || user().canValidate);
     body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
       .map((r) => {
         const cfg = configFor(task, r.id)!;
-        return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)} <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small></label>`;
+        const saved = completion?.roomDetails?.find((d) => d.roomId === r.id);
+        const override = validating
+          ? `<label class="time-spent"><span class="sr-only">${t("timeSpent")} — ${esc(label(r.name))}</span><input type="number" name="override-${esc(r.id)}" min="1" max="1440" step="1" inputmode="numeric" value="${saved?.minutes ?? cfg.minutes}" aria-label="${t("timeSpent")} — ${esc(label(r.name))}"></label>`
+          : "";
+        return `<div class="check room-time"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)}${validating ? "" : ` <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small>`}</label>${override}</div>`;
       })
       .join(
         "",
@@ -484,7 +536,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">${adminMode?accountCopy[lang].admin:esc(state.name)}</span><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -1040,6 +1092,41 @@ function bind() {
         void action("initialize", { roomId: b.dataset.initialize });
       }),
   );
+  document.querySelectorAll<HTMLButtonElement>("[data-reject-completion]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        rejectingId = b.dataset.rejectCompletion!;
+        modal = "reject";
+        render();
+      }),
+  );
+  document.querySelector("#reject-ack")?.addEventListener("click", async () => {
+    if (busy || !live) return;
+    busy = true;
+    try {
+      persist(await mutate("reject-seen", {}));
+      render();
+    } catch {
+      notice = t("error");
+      render();
+    } finally {
+      busy = false;
+    }
+  });
+  wireForm(
+    "#reject-form",
+    async (form) => {
+      persist(
+        await mutate("status", {
+          id: rejectingId,
+          status: "rejected",
+          reason: new FormData(form).get("reason"),
+        }),
+      );
+      modal = "";
+    },
+    t("rejectError"),
+  );
   document.querySelectorAll<HTMLButtonElement>("[data-status]").forEach(
     (b) =>
       (b.onclick = () => {
@@ -1058,10 +1145,32 @@ function bind() {
     };
     const updateTotals = () => {
       const task = state.tasks.find((task) => task.id === selectedTask)!;
-      const ids = new FormData(form).getAll("rooms").map(String),
-        total = taskTotals(state, task, ids);
+      const f = new FormData(form),
+        ids = f.getAll("rooms").map(String);
+      // Time-spent overrides (validator corrections) recompute the totals;
+      // their point sum arrives in tenths and is rounded once at the end.
+      const overridden = !!form.querySelector("[name^=override-]");
+      const total = overridden
+        ? ids.reduce(
+            (acc, id) => {
+              const cfg = configFor(task, id)!,
+                v = Number(f.get(`override-${id}`)),
+                minutes =
+                  Number.isInteger(v) && v >= 1 && v <= 1440
+                    ? v
+                    : cfg.minutes;
+              return {
+                minutes: acc.minutes + minutes,
+                points:
+                  acc.points +
+                  Math.round(roomPointTenths(cfg.difficulty, minutes)),
+              };
+            },
+            { minutes: 0, points: 0 },
+          )
+        : taskTotals(state, task, ids);
       form.querySelector("#point-preview")!.textContent =
-        `${total.points} ${t("points")}`;
+        `${overridden ? Math.round(total.points / 10) : total.points} ${t("points")}`;
       form.querySelector("#duration-preview")!.textContent =
         `${total.minutes} min`;
       form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled =
@@ -1080,6 +1189,10 @@ function bind() {
           updateTotals();
         }),
     );
+    form.addEventListener("input", (event) => {
+      if ((event.target as HTMLInputElement).name?.startsWith("override-"))
+        updateTotals();
+    });
     form.querySelector("[data-select-all]")!.addEventListener("click", () => {
       const inputs = [
           ...form.querySelectorAll<HTMLInputElement>("[name=rooms]"),
@@ -1116,6 +1229,14 @@ function bind() {
         roomIds,
         performedAt: new Date(String(f.get("date"))).toISOString(),
         ...(editingCompletionId ? { id: editingCompletionId } : {}),
+        // Time spent per room, when the form offers validator overrides.
+        ...(form.querySelector("[name^=override-]")
+          ? {
+              roomMinutes: Object.fromEntries(
+                roomIds.map((rid) => [rid, Number(f.get(`override-${rid}`))]),
+              ),
+            }
+          : {}),
         confirmDuplicate: !!f.get("duplicateConfirmed"),
       };
       if (Date.parse(input.performedAt) > Date.now()) {
@@ -1343,6 +1464,44 @@ function bind() {
     render();
   });
   document
+    .querySelectorAll<HTMLButtonElement>("[data-switch-household]")
+    .forEach(
+      (b) =>
+        (b.onclick = async () => {
+          // The active household stays put; only another entry switches.
+          if (busy || b.hasAttribute("aria-current")) {
+            b.closest("details")?.removeAttribute("open");
+            return;
+          }
+          busy = true;
+          try {
+            persist(await switchHousehold(b.dataset.switchHousehold!));
+            await refreshCatalog();
+            page = "home";
+            notice = "";
+            modal = "";
+            render();
+          } catch {
+            notice = t("error");
+            render();
+          } finally {
+            busy = false;
+          }
+        }),
+    );
+  document
+    .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+    .forEach((d) =>
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        document
+          .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+          .forEach((other) => {
+            if (other !== d) other.open = false;
+          });
+      }),
+    );
+  document
     .querySelector<HTMLFormElement>("#setup-form")
     ?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1361,8 +1520,11 @@ function bind() {
         await refreshCatalog();
         modal = "";
         render();
-      } catch {
-        notice = t("error");
+      } catch (error) {
+        notice =
+          error instanceof Error && error.message.includes("already_owner")
+            ? t("alreadyOwner")
+            : t("error");
         render();
       } finally {
         busy = false;
@@ -1562,7 +1724,10 @@ async function restore() {
       state = loaded;
       live = true;
       await refreshCatalog();
-      modal = "";
+      // An invitation link kept for an already-onboarded account still asks
+      // for its explicit acceptance through the join dialog.
+      modal =
+        pendingInvite && !isLegalPage(location.hash.slice(1)) ? "setup" : "";
     } else {
       live = false;
       state = emptyState();
