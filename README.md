@@ -158,13 +158,16 @@ are available in the current language; otherwise the room is simply saved.
 
 **Settings → Household tasks** lets owners and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
-duration, effort, recurrence and cleanliness impact. Compact group settings
-apply explicitly to checked rooms; expand **Customize** for individual overrides.
+duration, effort, recurrence and cleanliness impact. Rooms whose settings match
+the group fields follow them live: editing a group field and pressing **Save**
+alone records the change. Rooms with individual overrides keep them until
+**Apply to checked rooms** forces the group settings onto every checked room.
 Effort uses a native 1–3 slider. Multiply minutes by 0.8, 1 or 1.5 and round
 the combined score once, with halves rounded up. Impact stays on a 1–5 scale.
 The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`
-after the snapshots. It maps levels 1–2 to 1, 3 to 2 and 4–5 to 3 once, retaining
-the `difficulty` JSON key and historical completions.
+and `supabase/migrations/20261212160000_validator_completion_corrections.sql`
+after the snapshots. The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
+to 3 once, retaining the `difficulty` JSON key and historical completions.
 Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
@@ -180,6 +183,18 @@ selected room settings, then recalculated by the database; clients cannot submit
 trusted totals. Each new completion stores its per-room settings and points.
 Authors can correct their provisional completions. Existing validation, rejection,
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
+
+### Pending declaration validation — 0.15.0
+
+Owners and members allowed to validate see a **Pending declarations** section at
+the top of Settings (FR/EN). It lists provisional declarations made by other
+members with **Validate**, **Reject** and **Correct** actions; without action,
+declarations are validated automatically after 72 hours. Correcting opens the
+completion editor with a per-room **Time spent** input for the validator; the
+server accepts the overrides under the `roomMinutes` payload key, keeps the
+original author, records the corrector in `correctedById` and keeps the
+declaration provisional until explicit validation. The same actions are
+available on provisional history entries.
 
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute

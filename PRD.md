@@ -1,6 +1,6 @@
-# Tidykinly — PRD v0.22
+# Tidykinly — PRD v0.23
 
-**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.13.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
+**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.15.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
 
 ## Objectif et public
 
@@ -71,6 +71,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 ### Tâches et récurrence
 
 - Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
+- Dans l’éditeur de tâche, les réglages groupés suivent en direct les pièces dont la configuration ne s’en écarte pas : modifier un champ groupé (durée, récurrence, pénibilité, impact) puis enregistrer suffit, sans clic intermédiaire. Les pièces personnalisées individuellement conservent leurs réglages ; le bouton d’application aux pièces cochées reste le moyen explicite d’écraser toutes les pièces sélectionnées.
 
 - Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une pénibilité, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
@@ -91,6 +92,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 ### Validation, corrections et trophées
 
 - Une déclaration individuelle pour soi compte dès l'enregistrement pour les points, le classement et l'état de la maison. Elle est provisoire. Un autre membre habilité peut la valider ou la refuser. Sans refus, elle est automatiquement validée après 72 heures.
+- Le responsable du foyer et les membres habilités à la validation disposent, en tête des paramètres, d'une section « Déclarations en attente » listant les déclarations provisoires des autres membres, avec des actions pour les valider, les refuser ou les corriger. L'historique propose les mêmes actions sur ces entrées.
+- La correction par une personne habilitée ouvre l'éditeur de la déclaration et permet notamment d'ajuster le temps passé de chaque pièce concernée ; les points sont recalculés côté serveur selon la pénibilité de chaque pièce. L'auteur d'origine reste crédité et identifié comme auteur de la saisie ; la personne qui corrige est conservée en traçabilité. Une correction laisse la déclaration provisoire : la validation reste explicite.
 - Une déclaration individuelle pour autrui est validée immédiatement. Les points reviennent au membre qui a effectué la tâche. L'historique indique qui a saisi et qui a réalisé la tâche.
 - L'auteur peut corriger une déclaration provisoire. Une fois la déclaration validée, le responsable ou une personne habilitée peut l'annuler, notamment en cas d'erreur ou de doublon.
 - Un refus ou une annulation retire les points, recalcule le classement et rétablit, pour chaque pièce concernée, l'échéance issue de sa dernière réalisation encore comptabilisée.
@@ -130,6 +133,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Une tâche réalisée dimanche et enregistrée lundi compte pour la semaine de sa réalisation. Si des points provisoires ont figuré dans un bilan déjà envoyé, un refus corrige le classement consultable.
 - Le responsable autorise l’accès d’un enfant à son compte existant. L’enfant retrouve les tâches, les points et les trophées déjà enregistrés.
 - Le responsable modifie l'heure du bilan. Le prochain envoi suit le nouveau réglage dans le fuseau du foyer.
+
+- Un membre déclare pour lui une tâche ; le responsable ouvre les paramètres et retrouve la déclaration dans « Déclarations en attente ». Il corrige le temps passé d’une pièce, enregistre : la déclaration reste provisoire avec les points recalculés, puis il la valide et elle disparaît de la section. Vérifier en FR/EN et sur mobile qu’un membre non habilité ne voit ni la section ni les actions.
 
 - Faire varier le score général du foyer et retrouver la même mascotte dans les quatre états attendus. Vérifier les seuils exacts 40/70/90, les valeurs proches des limites, les pièces manquantes, l’absence totale de score, le chargement, l’erreur, la pause et la réduction des animations. Les barres conservent leurs libellés et les accès aux pièces en FR/EN sur mobile et ordinateur.
 - Un foyer configure un jardin : il apparaît dans la représentation sur ordinateur et mobile. Une tâche récurrente de jardinage réalisée relance son échéance et actualise son état. Un jardin non initialisé apparaît « À renseigner » ; une fois renseigné, il participe au score du foyer. Un foyer sans jardin ne présente ni cet espace ni une initialisation manquante correspondante.
@@ -208,6 +213,8 @@ Le score du foyer est la moyenne des scores des pièces renseignées. L’accuei
 - Utiliser les styles et modèles partagés ; documenter les surfaces affectées, vérifier la propagation et actualiser la charte et le journal dans la même itération. Les maquettes historiques restent des archives explicites.
 
 ## Validation et journal des décisions
+
+- **12 décembre 2026 — validations en attente et réglages groupés (v0.23).** Recette du porteur : la modification de la durée et de la récurrence d’une tâche n’était pas enregistrée. Cause confirmée : les réglages groupés n’étaient appliqués que par le bouton d’application explicite ; « Enregistrer » seul les abandonnait silencieusement. Correctif : les champs groupés suivent en direct les pièces synchronisées et s’enregistrent sans action intermédiaire ; les pièces personnalisées restent protégées et l’application explicite écrase toutes les pièces cochées. Le porteur demande également une section de validation pour le responsable : elle liste les déclarations provisoires des autres membres et permet de les valider, les refuser ou les corriger, notamment en modifiant le temps passé par pièce. Règles confirmées : la correction par une personne habilitée conserve l’auteur d’origine, trace la personne qui corrige, recalcule les points côté serveur et laisse la déclaration provisoire jusqu’à validation explicite ; la validation automatique après 72 h reste inchangée. Livraison 0.15.0 en recette locale : migration `20261212160000_validator_completion_corrections.sql` pour l’hébergé, tests base de données et navigateur FR/EN. Aucun déploiement ni envoi externe.
 
 - **23 novembre 2026 — modèle Auth Supabase.** Le porteur demande l’installation du modèle e-mail validé dans Supabase. Le modèle de confirmation FR/EN et son objet bilingue sont ajoutés à la configuration de production. Le lien officiel de confirmation et la langue fournie à l’inscription sont conservés. L’export produit également la copie de production afin de garder un rendu commun. Vérifier l’application distante après le circuit de PR.
 
@@ -309,6 +316,10 @@ Vercel Production est renommé « tidykinly » et le projet Vercel Préprod est 
 ## État de l’implémentation — 0.5.0
 
 Le parcours d’inscription propose la confirmation e-mail, puis la création ou l’adhésion à un foyer. Les paramètres du responsable permettent l’envoi d’invitations e-mail, la génération/rotation d’un code partagé, la consultation et la révocation des invitations. Les contrôles serveur couvrent les droits, l’adresse confirmée du destinataire, l’expiration, l’usage unique des liens e-mail, la limitation des tentatives et l’unicité du foyer par compte. Les invitations sont capturées dans la boîte locale en préproduction. La migration est appliquée à la stack locale sans réinitialisation. L’envoi externe nécessite les paramètres serveur Resend et un expéditeur vérifié ; la migration hébergée et le déploiement de cette tranche restent à effectuer. Les tests métier/SQL, de livraison simulée et les parcours navigateur ordinateur/mobile passent. Aucun changement du périmètre V2.
+
+## État de l’implémentation — 0.15.0
+
+La section « Déclarations en attente » est disponible en tête des paramètres pour le responsable et les membres habilités, en FR/EN sur mobile et ordinateur : liste des déclarations provisoires des autres membres, validation, refus et correction avec temps passé modifiable par pièce (aperçu de durée et de points recalculé à la saisie). Le serveur accepte les durées corrigées sous la clé `roomMinutes`, conserve l’auteur d’origine, trace la correction (`correctedById`), recalcule les points avec les multiplicateurs de pénibilité et laisse la déclaration provisoire jusqu’à validation explicite ; la validation automatique après 72 h est inchangée. L’éditeur de tâche applique désormais les réglages groupés modifiés aux pièces synchronisées dès l’enregistrement, sans écraser les pièces personnalisées. Migration hébergée fournie pour une livraison approuvée séparément ; tests base de données, navigateur FR/EN (ordinateur et mobile) et captures de contrôle passent. Aucun déploiement ni changement du périmètre V2.
 
 ## État de l’implémentation — 0.6.0
 
