@@ -88,13 +88,20 @@ export function points(difficulty: number, minutes: number) {
   if (
     !Number.isInteger(difficulty) ||
     difficulty < 1 ||
-    difficulty > 5 ||
+    difficulty > 3 ||
     !Number.isInteger(minutes) ||
     minutes < 1 ||
     minutes > 1440
   )
     throw new Error("invalid_duration");
-  return difficulty * minutes;
+  return roomPoints(difficulty, minutes);
+}
+// Keep fractional points until all selected rooms have been added.
+export function roomPoints(level: number, minutes: number) {
+  return roomPointTenths(level, minutes) / 10;
+}
+export function roomPointTenths(level: number, minutes: number) {
+  return minutes * [0, 8, 10, 15][level];
 }
 export function latest(state: State, taskId: string, roomId: string) {
   const dates = state.completions
@@ -272,7 +279,7 @@ export function declare(
       : input.minutes!,
     points: task.configs
       ? taskTotals(state, task, input.roomIds).points
-      : points(task.difficulty, input.minutes!),
+      : Math.round(points(task.difficulty, input.minutes!)),
     ...(task.configs
       ? {
           roomDetails: input.roomIds.map((roomId) => ({
@@ -471,18 +478,19 @@ export function taskTotals(
   task: Task,
   ids = configuredRooms(state, task).map((r) => r.id),
 ) {
-  return ids.reduce(
+  const sum = ids.reduce(
     (total, id) => {
       const c = configFor(task, id);
       if (!c || !activeRooms(state).some((r) => r.id === id))
         throw new Error("invalid_rooms");
       return {
         minutes: total.minutes + c.minutes,
-        points: total.points + points(c.difficulty, c.minutes),
+        points: total.points + Math.round(points(c.difficulty, c.minutes) * 10),
       };
     },
     { minutes: 0, points: 0 },
   );
+  return { ...sum, points: Math.round(sum.points / 10) };
 }
 export function validateConfig(c: TaskConfig) {
   points(c.difficulty, c.minutes);

@@ -70,9 +70,9 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Tâches et récurrence
 
-- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, difficulté, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
+- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
 
-- Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une difficulté, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
+- Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une pénibilité, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
 - Les tâches sont en libre-service. Tout membre connecté du foyer peut déclarer une réalisation pour soi ou pour un autre membre, y compris un enfant dont le compte est encore inaccessible.
 
@@ -81,12 +81,12 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - L’utilisateur saisit uniquement le nom de la tâche dans la langue courante de son interface. Aucune traduction manuelle n’est demandée.
 - Les noms absents dans la langue courante ne sont pas proposés dans le catalogue, les tâches suggérées, les actions par espace ni les choix de déclaration. L’historique reste consultable avec un libellé d’attente lorsque le nom n’est pas encore traduit.
 - Préparer un batch quotidien pour traduire automatiquement les noms vers les autres langues prises en charge. Google Cloud Translation NMT offre un crédit mensuel correspondant aux 500 000 premiers caractères, avec compte de facturation obligatoire et facturation au-delà. Le batch reste désactivé sans configuration Google. Le code réserve au maximum 200 000 caractères par environnement et par mois ; les autres usages du compte Google doivent être couverts par les quotas du fournisseur.
-- Renommer une tâche invalide les traductions précédentes. Un résultat de traduction fondé sur un ancien nom ne doit pas écraser le nouveau nom. Changer uniquement les réglages de durée/difficulté/récurrence ne supprime pas les traductions.
+- Renommer une tâche invalide les traductions précédentes. Un résultat de traduction fondé sur un ancien nom ne doit pas écraser le nouveau nom. Changer uniquement les réglages de durée/pénibilité/récurrence ne supprime pas les traductions.
 
 ### Déclaration des tâches
 
 - La saisie permet de choisir la tâche, la personne qui l’a réalisée, la date et l’heure, puis une ou plusieurs pièces configurées. « Tout sélectionner » sélectionne toutes les pièces disponibles ; depuis une pièce, celle-ci est présélectionnée. La durée est calculée automatiquement et ne se saisit plus.
-- L’application affiche la durée totale et les points avant l’envoi. Durée totale = somme des durées par pièce ; points = somme des produits durée × difficulté de chaque pièce sélectionnée. Le serveur utilise les réglages enregistrés et conserve leur détail dans la réalisation ; les durées et points envoyés par un client ne font pas autorité.
+- L’application affiche la durée totale et les points avant l’envoi. Durée totale = somme des durées par pièce ; points = somme des produits durée × multiplicateur de pénibilité de chaque pièce sélectionnée. Le serveur utilise les réglages enregistrés et conserve leur détail dans la réalisation ; les durées et points envoyés par un client ne font pas autorité.
 
 ### Validation, corrections et trophées
 
@@ -134,7 +134,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Faire varier le score général du foyer et retrouver la même mascotte dans les quatre états attendus. Vérifier les seuils exacts 40/70/90, les valeurs proches des limites, les pièces manquantes, l’absence totale de score, le chargement, l’erreur, la pause et la réduction des animations. Les barres conservent leurs libellés et les accès aux pièces en FR/EN sur mobile et ordinateur.
 - Un foyer configure un jardin : il apparaît dans la représentation sur ordinateur et mobile. Une tâche récurrente de jardinage réalisée relance son échéance et actualise son état. Un jardin non initialisé apparaît « À renseigner » ; une fois renseigné, il participe au score du foyer. Un foyer sans jardin ne présente ni cet espace ni une initialisation manquante correspondante.
 
-- Le responsable ouvre les paramètres, modifie une tâche et retrouve ses réglages après rechargement. La prochaine déclaration utilise la nouvelle durée et difficulté ; une réalisation antérieure garde ses points. La création d’une tâche ponctuelle n’ajoute pas de pénalité de propreté. Un membre sans habilitation ne peut modifier le catalogue, y compris par appel direct au serveur.
+- Le responsable ouvre les paramètres, modifie une tâche et retrouve ses réglages après rechargement. La prochaine déclaration utilise la nouvelle durée et pénibilité ; une réalisation antérieure garde ses points. La création d’une tâche ponctuelle n’ajoute pas de pénalité de propreté. Un membre sans habilitation ne peut modifier le catalogue, y compris par appel direct au serveur.
 
 - Après inscription, confirmation et connexion, une personne crée son foyer et en devient responsable, ou rejoint le foyer associé à une invitation e-mail valide. Un lien invalide n’affiche aucune donnée du foyer.
 - Le responsable envoie une invitation e-mail ; seul le destinataire confirmé peut l’accepter. Un lien expiré, révoqué ou déjà utilisé est refusé. Un membre ordinaire ne peut ni envoyer une invitation ni obtenir son secret, y compris par appel direct. Les codes partagés ne sont plus générés ni acceptés.
@@ -147,6 +147,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Aucun choix de thème ni génération de maison n’est disponible dans les points d’entrée de la nouvelle interface. Les anciens appels directs de génération sont refusés sans appel Google ni dépense ; tâches, points et historiques des foyers existants sont conservés.
 - La page Design System partage ses sources avec les composants montrés ; ses états couvrent focus, désactivé, chargement, erreur, vide, réussite, valeur inconnue et mouvement réduit. Les maquettes historiques restent explicitement archivées.
+
+- Deux pièces de 7 et 9 minutes au niveau difficile rapportent 24 points (10,5 + 13,5). Une seule pièce de 7 minutes rapporte 11 points après arrondi.
 
 ## Mesure de réussite
 
@@ -185,8 +187,8 @@ Le score du foyer est la moyenne des scores des pièces renseignées. L’accuei
 
 ### Points et durée
 
-- Difficulté et impact sont des curseurs entiers de 1 à 5. Chaque durée configurée par pièce est entière, de 1 à 1 440 minutes. Le total additionne les pièces sélectionnées, jusqu’à dix pièces ; aucun plafond global de 1 440 minutes ne s’applique à cette somme.
-- Les points sont calculés par le serveur, avec une somme durée × difficulté par pièce. Aucun ajustement de durée ni avertissement de dépassement n’est nécessaire à la déclaration. Les modifications de configuration concernent les prochaines réalisations ; les réalisations déjà enregistrées gardent leurs points et réglages historiques, sauf correction explicite d’une réalisation provisoire par son auteur.
+- La pénibilité utilise un curseur de 1 à 3 (Facile ×0,8, Moyen ×1, Difficile ×1,5). L’impact reste sur 5. Chaque durée configurée par pièce est entière, de 1 à 1 440 minutes. Le total additionne les pièces sélectionnées, jusqu’à dix pièces ; aucun plafond global de 1 440 minutes ne s’applique à cette somme.
+- Les points sont calculés par le serveur, avec une somme durée × multiplicateur de pénibilité par pièce. Aucun ajustement de durée ni avertissement de dépassement n’est nécessaire à la déclaration. Les modifications de configuration concernent les prochaines réalisations ; les réalisations déjà enregistrées gardent leurs points et réglages historiques, sauf correction explicite d’une réalisation provisoire par son auteur.
 
 ### Doublons
 
@@ -912,3 +914,13 @@ link are separate from household settings. User mode hides administrative
 actions; the server enforces the same permissions regardless of the switch.
 Mobile retains five household navigation entries and exposes My account in the
 header; administrative mode has its own three-entry navigation.
+
+### Task effort — December 12, 2026
+
+The shared group and room sliders in household and template editors use
+Pénibilité / Effort (1–3). Show the level, three ticks and localized multipliers
+in the linked help text. Cleanliness impact retains five ticks. Room summaries
+and declaration previews show exact values. Round the combined score once.
+Earlier five-level difficulty mockups are archived.
+
+Place each linked effort hint immediately below its slider ticks in every editor.

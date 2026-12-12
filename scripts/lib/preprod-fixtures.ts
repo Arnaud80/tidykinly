@@ -1,5 +1,5 @@
 import { demoState } from '../../src/demo.ts';
-import { DAY, type State } from '../../src/domain.ts';
+import { DAY, points, type State } from '../../src/domain.ts';
 
 export const fixturePassword = 'Local.Tidykinly!2026';
 export const fixtureAccounts = [
@@ -27,7 +27,7 @@ export function fixtureState(index: number, now = Date.now()): State {
     state.rooms = state.rooms.filter(r => r.id !== 'garden');
     state.tasks = state.tasks.filter(t => t.id !== 'garden-task');
   }
-  state.tasks.push({ id: 'windows', name: { fr: 'Laver les vitres', en: 'Wash the windows' }, roomIds: ['living'], difficulty: 4, minutes: 25, frequencyDays: null, factor: 2 });
+  state.tasks.push({ id: 'windows', name: { fr: 'Laver les vitres', en: 'Wash the windows' }, roomIds: ['living'], difficulty: 3, minutes: 25, frequencyDays: null, factor: 2 });
   state.initial = { 'vacuum:living': at(9), 'vacuum:bedroom': at(10.5), 'counter:kitchen': at(1.7) };
   if (index === 0) state.initial['garden-task:garden'] = at(36);
   // Distinct task dates and rooms keep these records compatible with duplicate detection.
@@ -48,7 +48,7 @@ export function fixtureState(index: number, now = Date.now()): State {
     return { id: uuid(index + 1, 20 + i), requestId: uuid(index + 1, 40 + i), taskId: task.id,
       performerId: member.id, authorId: sample.status === 'provisional' ? member.id : state.currentMemberId,
       roomIds: [...task.roomIds], performedAt: at(sample.days), createdAt: at(sample.days),
-      minutes: task.minutes, points: task.minutes * task.difficulty, status: sample.status };
+      minutes: task.minutes, points: Math.round(points(task.difficulty, task.minutes)), status: sample.status };
   });
   return state;
 }

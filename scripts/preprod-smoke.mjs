@@ -66,7 +66,9 @@ try {
       },
     }),
   );
-  assert.equal(state.completions[0].points, 60);
+  const config = task.configs[task.roomIds[0]];
+  const multiplier = [0, 0.8, 1, 1.5][config.difficulty];
+  assert.equal(state.completions[0].points, Math.round(config.minutes * multiplier));
   assert.equal(state.completions[0].status, "validated");
   const other = await checked(await clients[1].rpc("household_snapshot"));
   assert.notEqual(other.householdId, snapshot.householdId);
