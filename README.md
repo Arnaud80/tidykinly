@@ -184,6 +184,27 @@ trusted totals. Each new completion stores its per-room settings and points.
 Authors can correct their provisional completions. Existing validation, rejection,
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
 
+### Multiple households per account — 0.16.0
+
+An account can manage its own household and take part in other households at the
+same time. Memberships no longer enforce one row per user; creating a household
+is refused only to an account that already owns one (`already_owner`), while
+joining by invitation never blocks on an existing membership. Joining or
+creating selects the new household as the account's active household, stored
+server-side in `private.user_settings` and resolved by
+`private.active_membership()` in every household-scoped function — signatures
+stay unchanged so existing clients and tests keep working.
+
+Each snapshot carries a `households` list (id, name, role, current member). The
+topbar household name becomes a switcher (FR/EN): it lists the account's
+households, opens the join dialog, and offers **Create a household** while the
+account owns none. An invitation link opened by an onboarded account asks for
+explicit acceptance in the join dialog. Data, rights and history remain fully
+isolated per household; `public.household_switch(uuid)` re-selects the active
+household after a membership check. The idempotent migration
+`supabase/migrations/20261213120000_multi_household_membership.sql` upgrades
+hosted databases by rewriting the installed function bodies in place.
+
 ### Pending declaration validation — 0.15.0
 
 Owners and members allowed to validate see a **Pending declarations** section at

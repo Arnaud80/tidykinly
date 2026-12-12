@@ -129,7 +129,7 @@ create or replace function private.snapshot() returns jsonb language plpgsql sec
 declare hid uuid; s jsonb;
 begin
  if auth.uid() is null then raise exception 'unauthenticated'; end if;
- select household_id into hid from private.memberships where user_id=auth.uid();
+ select household_id into hid from private.active_membership();
  if hid is null then return null; end if;
  select state into s from private.households where id=hid for update;
  s=private.upgrade_task_rooms(s);
@@ -164,7 +164,7 @@ begin
   update private.households set state=s where id=hid;
   return private.snapshot();
  end if;
- select * into m from private.memberships where user_id=auth.uid();
+ select * into m from private.active_membership();
  if m.id is null then raise exception 'not_member'; end if;
  select state into s from private.households where id=m.household_id for update;
  s=private.upgrade_task_rooms(s);

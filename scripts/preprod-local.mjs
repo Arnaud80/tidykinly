@@ -64,7 +64,7 @@ function applyLocalTaskRoomSchema() {
   // feature snapshot to existing volumes as well as freshly seeded databases.
   const result = spawnSync('docker', ['exec', '-i', 'supabase_db_tidykinly-local',
     'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
-    input: 'begin;\n' + ['task-rooms.sql', 'room-type-catalog.sql', 'retire-house-illustrations.sql', 'mascot-cleanup.sql', 'account-profile.sql', 'migrations/20261212120000_task_effort.sql', 'migrations/20261212160000_validator_completion_corrections.sql'].map(file => readFileSync(resolve(root, 'supabase', file), 'utf8')).join('\n') + '\ncommit;\n',
+    input: 'begin;\n' + ['task-rooms.sql', 'room-type-catalog.sql', 'retire-house-illustrations.sql', 'mascot-cleanup.sql', 'account-profile.sql', 'migrations/20261212120000_task_effort.sql', 'migrations/20261212160000_validator_completion_corrections.sql', 'migrations/20261213120000_multi_household_membership.sql'].map(file => readFileSync(resolve(root, 'supabase', file), 'utf8')).join('\n') + '\ncommit;\n',
     encoding: 'utf8',
   });
   if (result.status !== 0) throw new Error('Could not upgrade the local task/room schema: ' + result.stderr);

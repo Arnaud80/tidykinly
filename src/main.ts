@@ -55,6 +55,7 @@ import {
   environment,
   loadHousehold,
   mutate,
+  switchHousehold,
   supabase,
   invitationAction,
   invitationRecipient,
@@ -310,7 +311,23 @@ async function refreshInvitations() {
 function setupBody() {
   if (pendingInvite)
     return `<h2>${t("joinHousehold")}</h2><form id="join-form"><label for="invitation-name">${t("yourName")}<input id="invitation-name" name="name" value="${esc(invitationName)}" maxlength="60" autocomplete="given-name" required></label><p id="join-error" role="alert">${esc(invitationError)}</p><div class="dialog-actions"><button type="button" id="discard-invitation">${t("discardInvitation")}</button><button class="primary" type="submit">${t("joinHousehold")}</button></div></form>`;
+  // Already onboarded: the household menu opens this dialog to join another
+  // household, and to create one while the account still owns none.
+  if (live && state.households) {
+    const owns = state.households.some((h) => h.role === "owner");
+    return `<h2>${t("households")}</h2><div class="onboarding-options">${owns ? "" : `<section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section>`}<section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
+  }
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
+}
+// The topbar household name becomes a switcher once the account holds several
+// households or may create/join one; plain label otherwise (demo, admin).
+function householdSwitcher() {
+  if (adminMode)
+    return `<span class="household">${accountCopy[lang].admin}</span>`;
+  if (!state.households?.length)
+    return `<span class="household">${esc(state.name)}</span>`;
+  const owns = state.households.some((h) => h.role === "owner");
+  return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
 }
 function settings() {
   return `<h1>${t("settings")}</h1>${pendingValidations()}${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
@@ -510,7 +527,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">${adminMode?accountCopy[lang].admin:esc(state.name)}</span><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -1403,6 +1420,44 @@ function bind() {
     render();
   });
   document
+    .querySelectorAll<HTMLButtonElement>("[data-switch-household]")
+    .forEach(
+      (b) =>
+        (b.onclick = async () => {
+          // The active household stays put; only another entry switches.
+          if (busy || b.hasAttribute("aria-current")) {
+            b.closest("details")?.removeAttribute("open");
+            return;
+          }
+          busy = true;
+          try {
+            persist(await switchHousehold(b.dataset.switchHousehold!));
+            await refreshCatalog();
+            page = "home";
+            notice = "";
+            modal = "";
+            render();
+          } catch {
+            notice = t("error");
+            render();
+          } finally {
+            busy = false;
+          }
+        }),
+    );
+  document
+    .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+    .forEach((d) =>
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        document
+          .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+          .forEach((other) => {
+            if (other !== d) other.open = false;
+          });
+      }),
+    );
+  document
     .querySelector<HTMLFormElement>("#setup-form")
     ?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1421,8 +1476,11 @@ function bind() {
         await refreshCatalog();
         modal = "";
         render();
-      } catch {
-        notice = t("error");
+      } catch (error) {
+        notice =
+          error instanceof Error && error.message.includes("already_owner")
+            ? t("alreadyOwner")
+            : t("error");
         render();
       } finally {
         busy = false;
@@ -1622,7 +1680,10 @@ async function restore() {
       state = loaded;
       live = true;
       await refreshCatalog();
-      modal = "";
+      // An invitation link kept for an already-onboarded account still asks
+      // for its explicit acceptance through the join dialog.
+      modal =
+        pendingInvite && !isLegalPage(location.hash.slice(1)) ? "setup" : "";
     } else {
       live = false;
       state = emptyState();
