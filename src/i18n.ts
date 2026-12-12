@@ -48,7 +48,7 @@ export const messages = {
     editTask: "Modifier la tâche",
     difficulty: "Pénibilité (1 à 3)",
     referenceDuration: "Durée de référence (minutes)",
-    cleanlinessFactor: "Impact sur la propreté (1 — Faible, 5 — Fort)",
+    cleanlinessFactor: "Impact sur la propreté (0 — Aucun, 5 — Fort)",
     cleanlinessImpactHelp: "Plus l’impact est fort, plus le retard de cette tâche fait baisser l’indicateur de propreté de la pièce.",
     recurrence: "Récurrence",
     recurring: "Récurrente",
@@ -56,9 +56,32 @@ export const messages = {
     frequencyDays: "Fréquence (jours)",
     everyDay: "Tous les jours",
     everyDays: "Tous les {days} jours",
+    freqDaily: "Quotidienne",
+    freqWeekly: "Hebdomadaire",
+    freqMonthly: "Mensuelle",
+    freqYearly: "Annuelle",
+    freqOther: "Tous les X jours",
+    freqPerDay: "fois par jour",
+    freqPerWeek: "par semaine",
+    freqPerMonth: "par mois",
+    freqPerYear: "par an",
+    freqDaysUnit: "jours",
+    timesPerDay: "{count} fois par jour",
+    timesPerWeek: "{count} fois par semaine",
+    timesPerMonth: "{count} fois par mois",
+    timesPerYear: "{count} fois par an",
+    myTasks: "Mes tâches",
+    allMembers: "Tous",
+    signupSentTitle: "Confirmez votre adresse e-mail",
+    signupSentHelp: "Un e-mail vient d’être envoyé à {email}. Ouvrez-le et cliquez sur le lien de confirmation pour activer votre compte.",
+    adhocCta: "Tâche non répertoriée ? L’ajouter",
+    deleteTitle: "Supprimer cet élément ?",
+    adhocHelp: "Cette réalisation n’apparaîtra pas dans la liste du foyer.",
+    unlistedTag: "Non répertoriée",
+    promote: "Enregistrer dans la liste",
     referencePoints: "Points de référence",
     catalogImpact:
-      "Les points enregistrés sont conservés. Un nouvel espace reste à renseigner.",
+      "Les points enregistrés sont conservés. Un nouvel espace est considéré comme entretenu le jour de son association.",
     taskSaveError:
       "Impossible d’enregistrer cette tâche. Vérifiez les champs, vos droits et votre connexion.",
     taskSaved: "La tâche a été enregistrée.",
@@ -229,7 +252,7 @@ export const messages = {
     editTask: "Edit task",
     difficulty: "Effort (1 to 3)",
     referenceDuration: "Reference duration (minutes)",
-    cleanlinessFactor: "Impact on cleanliness (1 — Low, 5 — High)",
+    cleanlinessFactor: "Impact on cleanliness (0 — None, 5 — High)",
     cleanlinessImpactHelp: "The higher the impact, the more an overdue task lowers the room’s cleanliness indicator.",
     recurrence: "Recurrence",
     recurring: "Recurring",
@@ -237,9 +260,32 @@ export const messages = {
     frequencyDays: "Frequency (days)",
     everyDay: "Every day",
     everyDays: "Every {days} days",
+    freqDaily: "Daily",
+    freqWeekly: "Weekly",
+    freqMonthly: "Monthly",
+    freqYearly: "Yearly",
+    freqOther: "Every X days",
+    freqPerDay: "times a day",
+    freqPerWeek: "per week",
+    freqPerMonth: "per month",
+    freqPerYear: "per year",
+    freqDaysUnit: "days",
+    timesPerDay: "{count} times a day",
+    timesPerWeek: "{count} times a week",
+    timesPerMonth: "{count} times a month",
+    timesPerYear: "{count} times a year",
+    myTasks: "My tasks",
+    allMembers: "Everyone",
+    signupSentTitle: "Confirm your email address",
+    signupSentHelp: "An email was just sent to {email}. Open it and click the confirmation link to activate your account.",
+    adhocCta: "Task not listed? Add it",
+    deleteTitle: "Delete this item?",
+    adhocHelp: "This completion stays out of the household list.",
+    unlistedTag: "Unlisted",
+    promote: "Save to the list",
     referencePoints: "Reference points",
     catalogImpact:
-      "Recorded points stay unchanged. New spaces need an initial state.",
+      "Recorded points stay unchanged. A newly assigned space counts as maintained from that day.",
     taskSaveError:
       "Could not save this task. Check the fields, your permissions, and your connection.",
     taskSaved: "Task saved.",
@@ -363,3 +409,52 @@ export const messages = {
       "Could not sign in. Check your details or try again.",
   },
 } as const;
+
+export type { FrequencyMode } from "./domain.ts";
+import { frequencyModeOf, type FrequencyMode } from "./domain.ts";
+
+// Human label for a task frequency. The stored mode and count take precedence
+// so "twice a week" style cadences display exactly; legacy data falls back to
+// the canonical day value.
+export function frequencyText(
+  days: number | null,
+  lang: Lang,
+  config?: { frequencyMode?: FrequencyMode; frequencyCount?: number },
+): string {
+  const m = messages[lang];
+  if (days === null) return m.oneOff;
+  const { mode, count } =
+    config?.frequencyMode && config.frequencyMode !== "one-off"
+      ? { mode: config.frequencyMode, count: config.frequencyCount || 1 }
+      : frequencyModeOf(days);
+  if (mode === "daily")
+    return count > 1
+      ? m.timesPerDay.replace("{count}", String(count))
+      : m.everyDay;
+  if (mode === "weekly")
+    return count > 1
+      ? m.timesPerWeek.replace("{count}", String(count))
+      : m.freqWeekly;
+  if (mode === "monthly")
+    return count > 1
+      ? m.timesPerMonth.replace("{count}", String(count))
+      : m.freqMonthly;
+  if (mode === "yearly")
+    return count > 1
+      ? m.timesPerYear.replace("{count}", String(count))
+      : m.freqYearly;
+  return m.everyDays.replace("{days}", String(days));
+}
+
+// Inverse of frequencyText: the select mode and count for an editor.
+export const frequencyMode = frequencyModeOf;
+
+export function frequencyDaysOf(mode: FrequencyMode, count: number): number | null {
+  const c = Math.max(1, Math.round(count) || 1);
+  if (mode === "one-off") return null;
+  if (mode === "daily") return 1 / c;
+  if (mode === "weekly") return 7 / c;
+  if (mode === "monthly") return 30 / c;
+  if (mode === "yearly") return 365 / c;
+  return c;
+}

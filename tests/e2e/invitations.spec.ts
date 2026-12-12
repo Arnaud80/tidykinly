@@ -23,7 +23,7 @@ test('signup, confirmation, create, email invitation with prefilled confirmed si
   await form.locator('#auth-password').fill(password);
   await form.locator('#auth-password-confirmation').fill(password);
   await p.locator('#auth-form').getByRole('button',{name:'Créer un compte',exact:true}).click();
-  await expect(p.getByRole('status')).toContainText('confirmer votre compte');
+  await expect(p.getByRole('status')).toContainText('lien de confirmation');
   const users=await admin.auth.admin.listUsers();
   const user=users.data.users.find(u=>u.email===emails[index]);
   expect(user).toBeTruthy(); ids.push(user!.id);

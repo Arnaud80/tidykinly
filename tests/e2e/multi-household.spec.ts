@@ -38,7 +38,7 @@ test("an account keeps its own household and joins another one, switching betwee
       .locator("#auth-form")
       .getByRole("button", { name: "Créer un compte", exact: true })
       .click();
-    await expect(p.getByRole("status")).toContainText("confirmer votre compte");
+    await expect(p.getByRole("status")).toContainText("lien de confirmation");
     const users = await admin.auth.admin.listUsers();
     const user = users.data.users.find((u) => u.email === emails[index]);
     expect(user).toBeTruthy();

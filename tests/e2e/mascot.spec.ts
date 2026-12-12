@@ -49,10 +49,11 @@ for (const lang of ["fr", "en"] as const)
       expect(loaded.error).toBeNull();
       const id = loaded.data.householdId;
       await expect(page.locator(".companion-card .house-mascot")).toBeVisible();
-      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(4);
+      // Every room shows a score: no room stays without a meter.
+      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
       await expect(
         page.locator(".cleanliness-rooms .unknown-rail"),
-      ).toHaveCount(1);
+      ).toHaveCount(0);
       const columns = await page.locator(".cleanliness-rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
       expect(columns).toBe(info.project.name === "mobile" ? 1 : 2);
       expect(await page.locator(".home-tasks").evaluate(node => Boolean(node.compareDocumentPosition(document.querySelector(".cleanliness-rooms")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
@@ -81,7 +82,7 @@ for (const lang of ["fr", "en"] as const)
       await page.locator("[data-room=bathroom]").click();
       await expect(
         page.getByRole("dialog").locator(".unknown-rail"),
-      ).toHaveCount(1);
+      ).toHaveCount(0);
       await page.locator("[data-initialize=bathroom]").click();
       await expect(page.getByRole("dialog")).not.toBeVisible();
       await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
@@ -110,11 +111,13 @@ for (const lang of ["fr", "en"] as const)
         `update private.households set state=jsonb_set(state,'{initial}','{}') where id='${id}';`,
       );
       await page.reload();
+      // Missing dates fall back to the creation baseline: the house stays
+      // clean instead of dropping to the removed "unknown" state.
       await expect(page.locator(".companion-card .house-mascot")).toHaveClass(
-        /unknown/,
+        /clean/,
       );
-      await expect(page.locator(".cleanliness-score strong")).toHaveText("—");
-      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(0);
+      await expect(page.locator(".cleanliness-score strong")).toHaveText("100");
+      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
       await page.locator("[data-page=settings]").click();
       await expect(
         page.locator("[data-theme],#house-image-settings,#house-image-form"),
@@ -187,7 +190,8 @@ for (const lang of ["fr", "en"] as const)
       await expect(page.locator(".companion-card,.cleanliness-score,.cleanliness-rooms")).toHaveCount(0);
       await page.unroute("**/rest/v1/rpc/household_snapshot");
       await page.locator("#retry-household").click();
-      await expect(page.locator(".companion-card .house-mascot")).toHaveClass(/unknown/);
+      // The household reloads: every room shows a score, so the mascot is clean.
+      await expect(page.locator(".companion-card .house-mascot")).toHaveClass(/clean/);
     } finally {
       await client.auth.signOut();
     }
