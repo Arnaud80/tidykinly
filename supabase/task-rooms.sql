@@ -179,7 +179,7 @@ begin
   rid=coalesce(nullif(payload->>'id',''),gen_random_uuid()::text);
   select value into old from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false);
   if payload ? 'id' and old is null then raise exception 'invalid_room'; end if;
-  if old is null and (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce((x->>'archived')::boolean,false))>=10 then raise exception 'room_limit'; end if;
+  if old is null and (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce((x->>'archived')::boolean,false))>=20 then raise exception 'room_limit'; end if;
   r=r||jsonb_build_object('id',rid,'customName',trim(payload->>'customName'));
   if length(trim(payload->>'customName'))>0 then r=jsonb_set(r,'{name}',jsonb_build_object('fr',trim(payload->>'customName'),'en',trim(payload->>'customName'))); end if;
   if old is null then s=jsonb_set(s,'{rooms}',s->'rooms'||jsonb_build_array(r));

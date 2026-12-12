@@ -87,35 +87,6 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
  }
 });
 
-test('illustrated themes match settings, dynamic room access and permissions',async({page,connectedHousehold},info)=>{
- for(const language of ['fr','en']) {
-  if(language==='en') await page.getByRole('button',{name:'Switch to English'}).click();
-  for(const theme of ['warm','modern','modest']) {
-   await page.getByRole('button',{name:language==='fr'?'Paramètres':'Settings',exact:true}).click();
-   await expect(page.locator('.theme-choice img')).toHaveCount(3);
-   const headings=await page.locator('.settings-card > h2').allTextContents();
-   const themeHeading=language==='fr'?'Choisissez le thème d’illustration de votre foyer':'Choose your household illustration theme';
-   expect(headings[headings.indexOf(themeHeading)+1]).toBe(language==='fr'?'Une maison à votre image':'A home that looks like yours');
-   await page.locator(`[data-theme=${theme}]`).click();
-   await expect(page.locator(`[data-theme=${theme}]`)).toHaveAttribute('aria-pressed','true');
-   await expect.poll(()=>page.locator('.theme-choice img').evaluateAll(es=>es.every(e=>(e as HTMLImageElement).naturalWidth>0))).toBe(true);
-   if(theme==='modest') await page.screenshot({path:`test-results/settings-themes-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
-   await page.getByRole('button',{name:language==='fr'?'Maison':'Home',exact:true}).click();
-   await expect(page.locator('.house-art img')).toHaveAttribute('src',theme==='warm'?'/house.png':`/houses/${theme}.png`);
-   await expect.poll(()=>page.locator('.house-art img').evaluate((e:HTMLImageElement)=>e.naturalWidth)).toBeGreaterThan(0);
-   if(theme==='modest') {
-    const rooms=await page.locator('.room-chip').evaluateAll(es=>es.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom,left:r.left,right:r.right};}));
-    const art=await page.locator('.house-art').boundingBox();
-    expect(rooms).toHaveLength(5);
-    for(const room of rooms) expect(room.top).toBeGreaterThanOrEqual(art!.y+art!.height);
-    for(let i=0;i<rooms.length;i++)for(let j=i+1;j<rooms.length;j++) expect(rooms[i].right<=rooms[j].left || rooms[j].right<=rooms[i].left || rooms[i].bottom<=rooms[j].top || rooms[j].bottom<=rooms[i].top).toBe(true);
-    await page.screenshot({path:`test-results/home-contemporary-${language}-${info.project.name}.png`,fullPage:true,animations:'disabled'});
-   }
-   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
-  }
- }
-});
-
 for(const language of ['fr','en']) test(`existing invited account joins directly or through the concise signed-in confirmation (${language})`,async({browser,connectedHousehold},info)=>{
  test.setTimeout(90000);
  const url=requireLocalSupabase(process.env.VITE_SUPABASE_URL), options={auth:{persistSession:false,autoRefreshToken:false}};

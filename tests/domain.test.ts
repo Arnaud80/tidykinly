@@ -16,7 +16,6 @@ import {
   ranking,
   roomScore,
   scoreStatus,
-  setTheme,
   trophies,
 } from "../src/domain.ts";
 const input = (override = {}) => ({
@@ -141,15 +140,12 @@ test("duplicate across performers and common rooms needs confirmation", () => {
   );
   assert.equal(s.completions.length, 2);
 });
-test("room initialization grants no points; theme owner only", () => {
+test("room initialization grants no points and remains owner-only", () => {
   let s = demoState();
   s = initializeRoom(s, "bathroom");
   assert.equal(roomScore(s, "bathroom"), 100);
   assert.equal(s.completions.length, 0);
-  s = setTheme(s, "modern");
-  assert.equal(s.theme, "modern");
   s.currentMemberId = "lea";
-  assert.throws(() => setTheme(s, "warm"));
   assert.throws(() => initializeRoom(s, "garden"));
 });
 test("calendar periods use household timezone and Monday boundary", () => {

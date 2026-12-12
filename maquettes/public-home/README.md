@@ -10,7 +10,7 @@ The project owner approved the acquisition brief on November 22, 2026. These are
 
 Open `/maquettes/public-home/index.html` on the local Vite server. Each HTML page has a French/English switch and adapts to the viewport. Account and invitation buttons only show a local preview notice; no backend is called. Legal links point to the existing public legal pages. No selection is persisted.
 
-These proposals reuse `/public/house.png` as a generic concept illustration. They contain no household records, member names, scores, invented testimonials, invented usage statistics, or advertising for the proposed custom-generation feature. No image-generation API or paid service was called to create them. The application still displays its neutral account-access screen pending approval.
+These proposals reuse `/maquettes/archives/illustrations/warm.png` as a generic concept illustration. They contain no household records, member names, scores, invented testimonials, invented usage statistics, or advertising for the proposed custom-generation feature. No image-generation API or paid service was called to create them. The application still displays its neutral account-access screen pending approval.
 
 `mockups.js` contains localized copy and the three compositions; `mockups.css` contains shared and variant-specific styles. HTML/CSS is the source of truth. `comparison.png` is the rendered gallery. To regenerate all six French screenshots and verify both languages:
 

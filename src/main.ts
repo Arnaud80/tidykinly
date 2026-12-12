@@ -1,9 +1,14 @@
+import { accountCopy, accountPage, accountDialog, type ProfileDraft } from "./account.ts";
+import "./ui/account.css";
+import type { User } from "@supabase/supabase-js";
+import { appVersion } from "./version.ts";
 import "./style.css";
 import { cleanRecoveryReturn, recoveryRedirect } from "./password-recovery.ts";
 import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import {
   taskCatalog,
+  siteAdministration,
   bindTaskPicker,
   taskEditor,
   readTaskInput,
@@ -32,10 +37,15 @@ import {
   trophies,
   DAY,
   type State,
-  type Theme,
 } from "./domain.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
-import { houseImageSettings, houseImageCopy } from "./house-images.ts";
+import {
+  companion,
+  roomCleanliness,
+  cleanlinessIndicator,
+  motionButton,
+} from "./ui/cleanliness.ts";
+import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
 import { messages, type Lang } from "./i18n.ts";
 import {
   recoveryAuth,
@@ -48,9 +58,6 @@ import {
   invitationRecipient,
   sendInvitation,
   type Invitation,
-  houseImageRequest,
-  houseImageAction,
-  type HouseImageStatus,
 } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
@@ -61,12 +68,20 @@ let recoveryPending = false;
 if (recoveryActive) {
   lang = recoveryReturn.language;
   localStorage.setItem("tidykinly.lang", lang);
-  window.history.replaceState(null, "", cleanRecoveryReturn(new URL(location.href)));
+  window.history.replaceState(
+    null,
+    "",
+    cleanRecoveryReturn(new URL(location.href)),
+  );
 }
 let authenticated = false;
 let householdFailed = false;
 let invitations: Invitation[] = [];
 let catalog: Catalog | null = null;
+let accountIdentity: User | null = null;
+let accountDraft: ProfileDraft | null = null;
+let adminMode=false;
+let accountPending=false;
 let focusOrigin: { attribute: string; value: string } | null = null;
 document.addEventListener(
   "click",
@@ -106,19 +121,9 @@ async function refreshCatalog() {
     catalog = null;
   }
 }
-let houseImage: HouseImageStatus | null = null;
-let houseImageError = "";
-let generatingHouse = false;
 let wantsInvitation = false;
-async function refreshHouseImage() {
-  if (!live) return;
-  try {
-    houseImage = await houseImageRequest();
-  } catch {
-    houseImage = null;
-    catalog = null;
-  }
-}
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let motionPaused = reducedMotion.matches;
 let invitedEmail = "";
 let invitationName = "";
 let invitationCanConfirm = false;
@@ -149,7 +154,6 @@ function emptyState(): State {
     householdId: "",
     name: "",
     timezone: "Europe/Paris",
-    theme: "warm",
     currentMemberId: "",
     members: [],
     rooms: [],
@@ -197,6 +201,9 @@ const icon: Record<string, string> = {
   ranking: "♜",
   history: "◷",
   settings: "⚙",
+  account: "♙",
+  "admin-templates": "☷",
+  "admin-rooms": "▦",
 };
 function persist(next: State) {
   state = next;
@@ -237,27 +244,15 @@ function tasks() {
               configFor(task, id)!.frequencyDays! * DAY <=
               Date.now()),
       );
-      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due">${due.length ? t("due") : "✓"}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
+      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due ${due.length ? "is-due" : "is-done"}">${due.length ? t("due") : t("done")}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
     })
     .join("");
 }
-const themeImage = (theme: Theme) =>
-  theme === "warm" ? "/house.png" : `/houses/${theme}.png`;
 function home() {
-  const score = houseScore(state),
-    known = activeRooms(state).filter(
-      (r) => roomScore(state, r.id) !== null,
-    ).length;
-  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${activeRooms(state).length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme} ${!houseImage?.activeUrl ? "builtin-house" : ""}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || themeImage(state.theme))}" alt=""></div><div class="room-grid">${activeRooms(
-    state,
-  )
-    .map(
-      (r) =>
-        `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${esc(r.icon)} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`,
-    )
-    .join(
-      "",
-    )}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+  const rooms = activeRooms(state),
+    score = houseScore(state),
+    known = rooms.filter((r) => roomScore(state, r.id) !== null).length;
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section class="suggestions home-tasks"><div class="section-heading"><h2>${t("allTasks")}</h2><button class="text-button" data-page="tasks">${lang === "fr" ? "Tout voir" : "View all"}</button></div><div class="task-grid">${tasks()}</div></section><section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div>`;
 }
 function history() {
   return `<h1>${t("history")}</h1><div class="history-list">${
@@ -275,7 +270,16 @@ function history() {
 }
 function invitationSettings() {
   if (!live || !owner()) return "";
-  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
+  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></section>`;
+}
+function invitationResults() {
+  return `${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul>`;
+}
+// Refresh results only: background responses must not detach open editors or settings fields.
+async function refreshInvitationResults() {
+  await refreshInvitations();
+  const results = document.querySelector("#invitation-results");
+  if (results && live && owner()) results.innerHTML = invitationResults();
 }
 async function refreshInvitations() {
   try {
@@ -291,7 +295,7 @@ function setupBody() {
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" aria-label="${t(theme)}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><img src="${themeImage(theme)}" alt=""><span>${t(theme)}</span></button>`).join("")}</div></section>${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -316,11 +320,24 @@ function passwordField(
 function dialog() {
   if (
     !modal ||
-    (!live && !["auth", "signup", "invitation-auth", "setup", "recovery-request", "recovery-sent", "recovery-reset", "recovery-expired", "recovery-success"].includes(modal))
+    (!live &&
+      ![
+        "auth",
+        "signup",
+        "invitation-auth",
+        "setup",
+        "recovery-request",
+        "recovery-sent",
+        "recovery-reset",
+        "recovery-expired",
+        "recovery-success",
+      ].includes(modal))
   )
     return "";
   let body = "";
-  if (modal.startsWith("recovery-")) {
+  if (modal.startsWith("account-")) {
+    body=accountDialog(modal,accountIdentity,lang);
+  } else if (modal.startsWith("recovery-")) {
     const back = `<button type="button" class="text-button recovery-back" data-recovery-back>${t("recoveryBack")}</button>`;
     if (modal === "recovery-request")
       body = `<h2>${t("forgotPassword")}</h2>${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="recovery-form" data-intent="recovery-request" data-language="${lang}"><label for="recovery-email">${t("email")}<input id="recovery-email" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><p id="recovery-error" role="alert" class="form-error"></p><div class="dialog-actions"><button type="submit" class="primary">${t("recoverySend")}</button></div></form>`}${back}`;
@@ -330,7 +347,8 @@ function dialog() {
       body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<p class="recovery-account">${t("recoveryAccount")} <strong>${esc(recoveryAccountEmail)}</strong></p><form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
     else if (modal === "recovery-success")
       body = `<h2>${t("recoverySuccess")}</h2><p role="status">${t("recoverySuccessHelp")}</p><button class="primary" data-recovery-back>${t("connect")}</button>`;
-    else body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
+    else
+      body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
   } else if (modal === "task-editor") {
     body = taskEditor(state, lang, editingTaskId);
   } else if (modal === "room-editor") {
@@ -390,7 +408,7 @@ function dialog() {
   } else if (modal.startsWith("room:")) {
     const id = modal.split(":")[1],
       r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${status(roomScore(state, id))}<ul class="room-tasks">${availableTasks(
+    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${cleanlinessIndicator(roomScore(state, id), r.name[lang] || t("unknown"), lang)}<ul class="room-tasks">${availableTasks(
       state,
       lang,
     )
@@ -406,9 +424,17 @@ function dialog() {
   return `<dialog open aria-modal="true" aria-labelledby="dialog-title"><button class="close" data-close aria-label="${t("back")}">×</button><div>${body.replace("<h2>", '<h2 id="dialog-title">')}</div></dialog><div class="backdrop"></div>`;
 }
 function render() {
-  const currentForm = document.querySelector<HTMLFormElement>("#auth-form, #recovery-form");
+  const currentForm = document.querySelector<HTMLFormElement>(
+    "#auth-form, #recovery-form",
+  );
   const intent =
-    modal === "signup" ? "signup" : modal === "auth" ? "login" : ["recovery-request", "recovery-reset"].includes(modal) ? modal : null;
+    modal === "signup"
+      ? "signup"
+      : modal === "auth"
+        ? "login"
+        : ["recovery-request", "recovery-reset"].includes(modal)
+          ? modal
+          : null;
   // Generated-password tracking depends on continuous DOM attachment, not only
   // node identity or retained values. Do not rebuild an open account dialog.
   if (
@@ -432,18 +458,32 @@ function render() {
     return;
   }
   document.documentElement.lang = lang;
+  document.body.classList.toggle(
+    "paused",
+    motionPaused || reducedMotion.matches,
+  );
   const route = location.hash.slice(1);
   const legal = isLegalPage(route);
   const footer = legalFooter(lang, environment);
+  if(!catalog?.isAdmin){adminMode=false;if(page.startsWith("admin-"))page="home";}
+  document.body.classList.toggle("admin-mode",adminMode);
+  const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","history","settings","account"];
+  const modeButton = authenticated && catalog?.isAdmin ? `<button data-admin-toggle aria-pressed="${adminMode}">${accountCopy[lang][adminMode?"userMode":"adminMode"]}</button>` : "";
+  const accountShortcut = authenticated ? `<button class="text-button account-shortcut" data-page="account">${accountCopy[lang].account}</button>` : "";
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
+  const motionControl = motionButton(
+    lang,
+    motionPaused || reducedMotion.matches,
+    reducedMotion.matches,
+  );
   const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
   const feedback = notice
     ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>`
     : "";
-  if (!live || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+  if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.12.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">${adminMode?accountCopy[lang].admin:esc(state.name)}</span><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -472,91 +512,171 @@ function render() {
   }
 }
 function close() {
+  if(accountPending)return;
   if (recoveryPending) return;
-  if (recoveryActive) { void leaveRecovery(false); return; }
+  if (recoveryActive) {
+    void leaveRecovery(false);
+    return;
+  }
   modal = "";
   duplicate = false;
   render();
 }
-async function applyHouseImage(action: string, payload: unknown) {
-  if (busy) return;
-  busy = true;
-  try {
-    persist(await houseImageAction(action, payload));
-    await refreshHouseImage();
-    notice = t("saved");
-  } catch {
-    notice = t("error");
-  } finally {
-    busy = false;
-    render();
-  }
-}
 function bind() {
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-request]").forEach(button => {
-    button.onclick = () => {
+  document.querySelectorAll<HTMLButtonElement>("[data-admin-toggle]").forEach(button=>button.onclick=()=>{
+    if(!catalog?.isAdmin)return;adminMode=!adminMode;page=adminMode?"admin-templates":"home";modal="";accountDraft=null;render();
+  });
+  const profile=document.querySelector<HTMLFormElement>("#account-profile-form");
+  profile?.addEventListener("input",()=>{const fields=new FormData(profile);accountDraft={firstName:String(fields.get("firstName")||""),householdName:String(fields.get("householdName")||"")};});
+  profile?.addEventListener("submit",async event=>{
+    event.preventDefault();if(busy)return;const fields=new FormData(profile),name=String(fields.get("firstName")||"").trim(),householdName=String(fields.get("householdName")||"").trim();
+    const error=profile.querySelector<HTMLElement>("#account-profile-error")!,button=profile.querySelector<HTMLButtonElement>("[type=submit]")!;
+    if(!name||(owner()&&!householdName)){error.textContent=accountCopy[lang].invalid;return;}
+    busy=true;button.disabled=true;
+    try{const result=await supabase!.rpc("account_profile",{payload:{firstName:name,...(owner()?{householdName}:{})}});if(result.error)throw result.error;persist(result.data);accountDraft=null;notice=accountCopy[lang].saved;render();document.querySelector<HTMLButtonElement>("#account-profile-form [type=submit]")?.focus();}
+    catch{error.textContent=accountCopy[lang].error;}finally{busy=false;button.disabled=false;}
+  });
+  const security=document.querySelector<HTMLFormElement>("#account-security-form");
+  security?.addEventListener("submit",async event=>{
+    event.preventDefault();if(accountPending)return;accountPending=true;
+    const controls=[...document.querySelectorAll<HTMLButtonElement>("dialog button")];controls.forEach(b=>b.disabled=true);
+    try{
+      const verified=await supabase!.auth.getUser();if(verified.error||verified.data.user?.id!==accountIdentity?.id)throw new Error("account_changed");
+      const emailChange=modal === "account-email";
+      if(emailChange){const email=String(new FormData(security).get("email")||"").trim();const result=await supabase!.auth.updateUser({email},{emailRedirectTo:location.origin});if(result.error)throw result.error;accountIdentity=result.data.user;}
+      else{const result=await supabase!.auth.resetPasswordForEmail(verified.data.user!.email!,{redirectTo:recoveryRedirect(location.origin,lang)});if(result.error)throw result.error;}
+      modal="";focusOrigin=null;notice=accountCopy[lang][emailChange?"emailSent":"passwordSent"];render();
+      const feedback=document.querySelector<HTMLElement>("#feedback");if(feedback){feedback.tabIndex=-1;feedback.focus({preventScroll:true});}window.scrollTo(0,0);
+    }catch{security.querySelector<HTMLElement>("#account-security-error")!.textContent=accountCopy[lang].retry;}
+    finally{accountPending=false;controls.forEach(b=>b.disabled=false);}
+  });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-motion]")
+    .forEach((button) => {
+      button.onclick = () => {
+        motionPaused = !motionPaused;
+        document.body.classList.toggle(
+          "paused",
+          motionPaused || reducedMotion.matches,
+        );
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-motion]")
+          .forEach((control) => {
+            const template = document.createElement("template");
+            template.innerHTML = motionButton(
+              lang,
+              motionPaused || reducedMotion.matches,
+              reducedMotion.matches,
+            );
+            const next = template.content.firstElementChild!;
+            control.innerHTML = next.innerHTML;
+            control.setAttribute(
+              "aria-label",
+              next.getAttribute("aria-label")!,
+            );
+            control.setAttribute(
+              "aria-pressed",
+              next.getAttribute("aria-pressed")!,
+            );
+          });
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-request]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (busy || recoveryPending) return;
+        const email =
+          document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
+        modal = "recovery-request";
+        notice = "";
+        render();
+        const recoveryEmail =
+          document.querySelector<HTMLInputElement>("#recovery-email");
+        if (recoveryEmail) recoveryEmail.value = email;
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-back]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (!recoveryPending) void leaveRecovery(true);
+      };
+    });
+  const recoveryForm =
+    document.querySelector<HTMLFormElement>("#recovery-form");
+  if (recoveryForm)
+    recoveryForm.onsubmit = async (event) => {
+      event.preventDefault();
       if (busy || recoveryPending) return;
-      const email = document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
-      modal = "recovery-request";
-      notice = "";
-      render();
-      const recoveryEmail = document.querySelector<HTMLInputElement>("#recovery-email");
-      if (recoveryEmail) recoveryEmail.value = email;
-    };
-  });
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-back]").forEach(button => {
-    button.onclick = () => { if (!recoveryPending) void leaveRecovery(true); };
-  });
-  const recoveryForm = document.querySelector<HTMLFormElement>("#recovery-form");
-  if (recoveryForm) recoveryForm.onsubmit = async event => {
-    event.preventDefault();
-    if (busy || recoveryPending) return;
-    const resetting = recoveryForm.dataset.intent === "recovery-reset";
-    const fields = new FormData(recoveryForm);
-    const errorNode = recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
-    errorNode.textContent = "";
-    if (resetting && fields.get("password") !== fields.get("confirmPassword")) {
-      errorNode.textContent = t("passwordMismatch");
-      recoveryForm.querySelector<HTMLInputElement>("[name=confirmPassword]")!.focus();
-      return;
-    }
-    recoveryPending = true;
-    const controls = document.querySelectorAll<HTMLButtonElement>("dialog button, #language, .public-header button");
-    controls.forEach(button => button.disabled = true);
-    recoveryForm.setAttribute("aria-busy", "true");
-    try {
-      if (resetting) {
-        if (!recoveryReady || !recoveryAuth) throw new Error("recovery_expired");
-        const { error } = await recoveryAuth.updateUser({ password: String(fields.get("password")) });
-        if (error) {
-          if ([401, 403].includes(error.status || 0) || ["session_not_found", "refresh_token_not_found"].includes(error.code || "")) {
-            recoveryReady = false;
-            modal = "recovery-expired";
-          }
-          throw error;
-        }
-        // Drop the temporary recovery session. The ordinary account session is untouched.
-        await recoveryAuth.signOut({ scope: "local" });
-        recoveryReady = false;
-        recoveryAccountEmail = "";
-        modal = "recovery-success";
-      } else {
-        const { error } = await supabase!.auth.resetPasswordForEmail(String(fields.get("email")).trim(), {
-          redirectTo: recoveryRedirect(location.origin, lang),
-        });
-        if (error) throw error;
-        modal = "recovery-sent";
+      const resetting = recoveryForm.dataset.intent === "recovery-reset";
+      const fields = new FormData(recoveryForm);
+      const errorNode =
+        recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
+      errorNode.textContent = "";
+      if (
+        resetting &&
+        fields.get("password") !== fields.get("confirmPassword")
+      ) {
+        errorNode.textContent = t("passwordMismatch");
+        recoveryForm
+          .querySelector<HTMLInputElement>("[name=confirmPassword]")!
+          .focus();
+        return;
       }
-      render();
-    } catch {
-      if (modal === "recovery-expired") render();
-      else errorNode.textContent = t(resetting ? "recoveryUpdateError" : "recoveryRequestError");
-    } finally {
-      recoveryPending = false;
-      recoveryForm.removeAttribute("aria-busy");
-      controls.forEach(button => button.disabled = false);
-    }
-  };
+      recoveryPending = true;
+      const controls = document.querySelectorAll<HTMLButtonElement>(
+        "dialog button, #language, .public-header button",
+      );
+      controls.forEach((button) => (button.disabled = true));
+      recoveryForm.setAttribute("aria-busy", "true");
+      try {
+        if (resetting) {
+          if (!recoveryReady || !recoveryAuth)
+            throw new Error("recovery_expired");
+          const { error } = await recoveryAuth.updateUser({
+            password: String(fields.get("password")),
+          });
+          if (error) {
+            if (
+              [401, 403].includes(error.status || 0) ||
+              ["session_not_found", "refresh_token_not_found"].includes(
+                error.code || "",
+              )
+            ) {
+              recoveryReady = false;
+              modal = "recovery-expired";
+            }
+            throw error;
+          }
+          // Drop the temporary recovery session. The ordinary account session is untouched.
+          await recoveryAuth.signOut({ scope: "local" });
+          recoveryReady = false;
+          recoveryAccountEmail = "";
+          modal = "recovery-success";
+        } else {
+          const { error } = await supabase!.auth.resetPasswordForEmail(
+            String(fields.get("email")).trim(),
+            {
+              redirectTo: recoveryRedirect(location.origin, lang),
+            },
+          );
+          if (error) throw error;
+          modal = "recovery-sent";
+        }
+        render();
+      } catch {
+        if (modal === "recovery-expired") render();
+        else
+          errorNode.textContent = t(
+            resetting ? "recoveryUpdateError" : "recoveryRequestError",
+          );
+      } finally {
+        recoveryPending = false;
+        recoveryForm.removeAttribute("aria-busy");
+        controls.forEach((button) => (button.disabled = false));
+      }
+    };
   bindTaskPicker();
   document
     .querySelector("#discard-invitation")
@@ -569,46 +689,6 @@ function bind() {
       invitationError = "";
       localStorage.removeItem("tidykinly.invitation");
       render();
-    });
-  document
-    .querySelector<HTMLFormElement>("#house-image-form")
-    ?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (generatingHouse || busy) return;
-      const form = event.target as HTMLFormElement;
-      const fields = new FormData(form);
-      generatingHouse = true;
-      houseImageError = "";
-      const description = String(fields.get("description"));
-      render();
-      try {
-        await houseImageRequest({
-          description,
-          confirmed: fields.get("consent") === "on",
-          requestId: crypto.randomUUID(),
-        });
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } catch (error) {
-        const code =
-          error instanceof Error ? error.message : "generation_failed";
-        houseImageError =
-          houseImageCopy[lang][code as keyof typeof houseImageCopy.fr] ||
-          houseImageCopy[lang].generation_failed;
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } finally {
-        generatingHouse = false;
-        render();
-      }
-    });
-  document
-    .querySelector("#refresh-house-image")
-    ?.addEventListener("click", () => void refreshHouseImage().then(render));
-  document
-    .querySelector<HTMLButtonElement>("#apply-house-image")
-    ?.addEventListener("click", (event) => {
-      void applyHouseImage("apply", {
-        id: (event.currentTarget as HTMLButtonElement).dataset.imageId,
-      });
     });
   document
     .querySelector("#retry-household")
@@ -887,11 +967,10 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(
     (b) =>
       (b.onclick = () => {
-        page = b.dataset.page!;
-        if (page === "settings" && live)
-          void Promise.all([refreshInvitations(), refreshHouseImage()]).then(
-            render,
-          );
+        const nextPage=b.dataset.page!;
+        if(page !== nextPage)accountDraft=null;
+        page = nextPage;
+        if (page === "settings" && live) void refreshInvitationResults();
         modal = "";
         notice = "";
         render();
@@ -911,7 +990,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
       (b.onclick = async () => {
-        if (busy || recoveryActive || recoveryPending) return;
+        if (busy || recoveryActive || recoveryPending || accountPending) return;
         wantsInvitation = b.hasAttribute("data-auth-invitation");
         if (pendingInvite && ["signup", "auth"].includes(b.dataset.open!))
           await resolveInvitation();
@@ -952,12 +1031,6 @@ function bind() {
       (b.onclick = async () => {
         period = b.dataset.period as typeof period;
         render();
-      }),
-  );
-  document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
-    (b) =>
-      (b.onclick = async () => {
-        void applyHouseImage("builtin", { theme: b.dataset.theme });
       }),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-initialize]").forEach(
@@ -1104,7 +1177,12 @@ function bind() {
         // Change the existing input in place: browser-managed fields stay attached.
         input.type = visible ? "text" : "password";
         button.setAttribute("aria-pressed", String(visible));
-        const labelKey = input.name === "confirmPassword" ? "confirmPassword" : input.id === "recovery-password" ? "newPassword" : "password";
+        const labelKey =
+          input.name === "confirmPassword"
+            ? "confirmPassword"
+            : input.id === "recovery-password"
+              ? "newPassword"
+              : "password";
         button.setAttribute(
           "aria-label",
           `${t(visible ? "hide" : "show")}: ${t(labelKey)}`,
@@ -1179,6 +1257,7 @@ function bind() {
         const { data, error } = result;
         if (error) throw error;
         if (data.session) {
+          accountIdentity=data.user;
           const name = String(f.get("memberName") || "").trim();
           if (
             pendingInvite &&
@@ -1255,7 +1334,6 @@ function bind() {
     live = false;
     authenticated = false;
     invitations = [];
-    houseImage = null;
     catalog = null;
     state = emptyState();
     page = "home";
@@ -1279,7 +1357,7 @@ function bind() {
         localStorage.removeItem("tidykinly.invitation");
         pendingInvite = "";
         persist(created);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         modal = "";
         render();
       } catch {
@@ -1313,7 +1391,7 @@ function bind() {
         });
         live = true;
         persist(joined);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         pendingInvite = "";
         invitedEmail = "";
         invitationName = "";
@@ -1369,19 +1447,21 @@ function bind() {
     });
   document
     .querySelector("#refresh-invitations")
-    ?.addEventListener("click", () => void refreshInvitations().then(render));
+    ?.addEventListener("click", () => void refreshInvitationResults());
   document
-    .querySelectorAll<HTMLButtonElement>("[data-revoke-invitation]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          void invitationOperation(async () => {
-            await invitationAction("revoke", {
-              id: b.dataset.revokeInvitation,
-            });
-            notice = t("saved");
-          })),
-    );
+    .querySelector("#invitation-results")
+    ?.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        "[data-revoke-invitation]",
+      );
+      if (!button) return;
+      void invitationOperation(async () => {
+        await invitationAction("revoke", {
+          id: button.dataset.revokeInvitation,
+        });
+        notice = t("saved");
+      });
+    });
   document
     .querySelector<HTMLFormElement>("#member-form")
     ?.addEventListener("submit", (e) => {
@@ -1410,16 +1490,26 @@ async function acceptPendingInvitation(name: string) {
   invitationError = "";
   modal = "";
   page = "home";
-  await Promise.all([refreshCatalog(), refreshHouseImage()]);
+  await refreshCatalog();
 }
 async function initializeRecovery() {
   recoveryPending = true;
   try {
-    if (!recoveryAuth || recoveryReturn.failed || !recoveryReturn.accessToken || !recoveryReturn.refreshToken) throw new Error("recovery_expired");
-    const { data, error } = await recoveryAuth.setSession({ access_token: recoveryReturn.accessToken, refresh_token: recoveryReturn.refreshToken });
+    if (
+      !recoveryAuth ||
+      recoveryReturn.failed ||
+      !recoveryReturn.accessToken ||
+      !recoveryReturn.refreshToken
+    )
+      throw new Error("recovery_expired");
+    const { data, error } = await recoveryAuth.setSession({
+      access_token: recoveryReturn.accessToken,
+      refresh_token: recoveryReturn.refreshToken,
+    });
     if (error || !data.session) throw error || new Error("recovery_expired");
     const verified = await recoveryAuth.getUser();
-    if (verified.error || !verified.data.user?.email) throw new Error("recovery_expired");
+    if (verified.error || !verified.data.user?.email)
+      throw new Error("recovery_expired");
     recoveryAccountEmail = verified.data.user.email;
     recoveryReady = true;
     modal = "recovery-reset";
@@ -1462,18 +1552,20 @@ async function restore() {
     return;
   }
   authenticated = true;
+  accountIdentity=(await supabase.auth.getUser()).data.user;
+  await refreshCatalog();
   householdFailed = false;
   try {
     const loaded = await loadHousehold();
     if (loaded) {
       state = loaded;
       live = true;
-      await Promise.all([refreshHouseImage(), refreshCatalog()]);
+      await refreshCatalog();
       modal = "";
     } else {
       live = false;
       state = emptyState();
-      if (!isLegalPage(location.hash.slice(1))) modal = "setup";
+      if (!isLegalPage(location.hash.slice(1)) && page !== "account" && !adminMode) modal = "setup";
     }
     render();
   } catch {
@@ -1491,8 +1583,8 @@ supabase?.auth.onAuthStateChange((event) => {
     householdFailed = false;
     state = emptyState();
     invitations = [];
-    houseImage = null;
     catalog = null;
+    accountIdentity=null;accountDraft=null;adminMode=false;page="home";
     modal = "";
     notice = "";
     render();
@@ -1522,7 +1614,9 @@ window.addEventListener("hashchange", () => {
   }
 });
 const callbackUrl = new URL(location.href);
-const failedOAuthFlow = recoveryActive ? null : consumeOAuthReturn(callbackUrl, sessionStorage);
+const failedOAuthFlow = recoveryActive
+  ? null
+  : consumeOAuthReturn(callbackUrl, sessionStorage);
 if (failedOAuthFlow) {
   window.history.replaceState(
     null,
@@ -1544,7 +1638,13 @@ setInterval(() => {
   if (
     authenticated &&
     !modal &&
+    page !== "account" &&
     !document.querySelector("#task-add-menu:not([hidden])")
   )
     void restore();
 }, 60000);
+
+reducedMotion.addEventListener("change", () => {
+  motionPaused = reducedMotion.matches;
+  render();
+});
