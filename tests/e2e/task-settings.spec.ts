@@ -10,7 +10,7 @@ for (const lang of ["fr"] as const) {
 
     // Group settings applied to all rooms.
     await d.locator("[name=bulk-minutes]").fill("11");
-    await d.locator("[name=bulk-frequencyDays]").fill("30");
+    await d.locator("[name=bulk-frequencyMode]").selectOption("monthly");
     await d.locator("[name=bulk-difficulty]").fill("1");
     await d.locator("[name=bulk-factor]").fill("2");
     await d.locator("[data-apply-group]").click();
@@ -18,7 +18,8 @@ for (const lang of ["fr"] as const) {
     // Per-room overrides: every field, after the group application.
     await d.locator("[data-room-config=living] summary").click();
     await d.locator("[name=room-living-minutes]").fill("9");
-    await d.locator("[name=room-living-frequencyDays]").fill("14");
+    await d.locator("[name=room-living-frequencyMode]").selectOption("other");
+    await d.locator("[name=room-living-frequencyCount]").fill("14");
     await d.locator("[name=room-living-difficulty]").fill("2");
     await d.locator("[name=room-living-factor]").fill("4");
 
@@ -30,7 +31,10 @@ for (const lang of ["fr"] as const) {
     await page.locator("[data-edit-task=vacuum]").click();
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("9");
-    await expect(d.locator("[name=room-living-frequencyDays]")).toHaveValue(
+    await expect(d.locator("[name=room-living-frequencyMode]")).toHaveValue(
+      "other",
+    );
+    await expect(d.locator("[name=room-living-frequencyCount]")).toHaveValue(
       "14",
     );
     await expect(d.locator("[name=room-living-difficulty]")).toHaveValue("2");
@@ -49,7 +53,8 @@ for (const lang of ["fr"] as const) {
     await d.locator("[name=room-living-minutes]").fill("9");
     // Group edits alone must be recorded on save.
     await d.locator("[name=bulk-minutes]").fill("42");
-    await d.locator("[name=bulk-frequencyDays]").fill("90");
+    await d.locator("[name=bulk-frequencyMode]").selectOption("other");
+    await d.locator("[name=bulk-frequencyCount]").fill("90");
     await d
       .getByRole("button", { name: "Enregistrer", exact: true })
       .click();
@@ -61,13 +66,16 @@ for (const lang of ["fr"] as const) {
     // The living room was customized and keeps its settings...
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("9");
-    await expect(d.locator("[name=room-living-frequencyDays]")).toHaveValue(
-      "7",
+    await expect(d.locator("[name=room-living-frequencyMode]")).toHaveValue(
+      "weekly",
     );
     // ...while the room that follows the group recorded the group edits.
     await d.locator("[data-room-config=bedroom] summary").click();
     await expect(d.locator("[name=room-bedroom-minutes]")).toHaveValue("42");
-    await expect(d.locator("[name=room-bedroom-frequencyDays]")).toHaveValue(
+    await expect(d.locator("[name=room-bedroom-frequencyMode]")).toHaveValue(
+      "other",
+    );
+    await expect(d.locator("[name=room-bedroom-frequencyCount]")).toHaveValue(
       "90",
     );
   });

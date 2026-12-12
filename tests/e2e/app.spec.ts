@@ -186,8 +186,15 @@ for (const lang of ["fr", "en"] as const) {
       path: `/tmp/tidykinly-room-saved-no-dialog-${lang}-${page.viewportSize()!.width}.png`,
     });
     const last = page.locator("[data-archive-room]").last();
-    page.once("dialog", (d) => d.accept());
     await last.click();
+    // The design-system confirmation dialog replaces the native prompt.
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: en ? "Delete" : "Supprimer",
+        exact: true,
+      })
+      .click();
     await expect(page.locator(".room-setting-row")).toHaveCount(6);
   });
 }
@@ -200,6 +207,8 @@ test("declaration for a child is immediately validated and cancellation removes 
   await d.locator("[name=performer]").selectOption({ label: "Léa" });
   await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await page.getByRole("button", { name: "Historique", exact: true }).click();
+  // The declaration is performed by Léa: show the whole household history.
+  await page.locator("#history-member").selectOption("all");
   await expect(page.locator(".history-entry")).toContainText("Validée");
   await page.locator("[data-status=cancelled]").click();
   await expect(page.locator(".history-entry")).toContainText("Annulée");

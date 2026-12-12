@@ -41,7 +41,8 @@ for (const language of ['fr','en']) test(`invitation signup confirms unchanged e
   await guest.locator('#auth-password-confirmation').fill(password);
   const normal=guest.waitForRequest(r=>r.url().includes('/auth/v1/signup'));
   await guest.locator('#auth-form button[type=submit]').click();await normal;
-  await expect(guest.locator('.notice')).toContainText(language==='fr'?'confirmer':'confirm');
+  // The signup now shows the design-system confirmation dialog.
+  await expect(guest.getByRole('status')).toContainText(language==='fr'?'lien de confirmation':'confirmation link');
   let users=await admin.auth.admin.listUsers();let user=users.data.users.find(u=>u.email===changed)!;created.push(user.id);
   expect(user.email_confirmed_at).toBeFalsy();
   // Reload the original email link; its recipient is prefilled again.
