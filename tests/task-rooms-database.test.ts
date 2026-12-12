@@ -50,6 +50,7 @@ test("task/room migration, authorization, independent copies, trusted totals and
     await db.exec(await readFile("supabase/task-rooms.sql", "utf8"));
     await db.exec(await readFile("supabase/room-type-catalog.sql", "utf8"));
     await db.exec(await readFile("supabase/migrations/20261212120000_task_effort.sql", "utf8"));
+    await db.exec(await readFile("supabase/migrations/20261212160000_validator_completion_corrections.sql", "utf8"));
     await identity(owner);
     let s = (
       await db.query<{ data: any }>("select public.household_snapshot() data")
@@ -303,6 +304,143 @@ test("migration uses stable remainders and never divides or changes historical t
           [2, 2, 1],
         );
     }
+  } finally {
+    await db.close();
+  }
+});
+
+test("owner and allowed members correct pending declarations, including time spent", async () => {
+  const db = new PGlite();
+  try {
+    await db.exec(
+      `create role anon; create role authenticated; create schema auth; create table auth.users(id uuid primary key); insert into auth.users values('${owner}'),('${other}'); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated;grant execute on function auth.uid() to authenticated;`,
+    );
+    await db.exec(await readFile("supabase/schema.sql", "utf8"));
+    await db.exec(await readFile("supabase/task-rooms.sql", "utf8"));
+    await db.exec(await readFile("supabase/room-type-catalog.sql", "utf8"));
+    await db.exec(
+      await readFile(
+        "supabase/migrations/20261212120000_task_effort.sql",
+        "utf8",
+      ),
+    );
+    await db.exec(
+      await readFile(
+        "supabase/migrations/20261212160000_validator_completion_corrections.sql",
+        "utf8",
+      ),
+    );
+    const identity = async (id: string) =>
+      db.exec(
+        `reset role; select set_config('request.jwt.claim.sub','${id}',false);set role authenticated;`,
+      );
+    const rpc = async (action: string, payload: unknown = {}) =>
+      (
+        await db.query<{ data: any }>(
+          "select public.household_action($1,$2::jsonb) data",
+          [action, JSON.stringify(payload)],
+        )
+      ).rows[0].data;
+    await identity(owner);
+    const created = await rpc("create", { name: "Family", memberName: "Owner" });
+    const adultMembership = "33333333-3333-4333-8333-333333333333";
+    await db.exec(
+      `reset role;insert into private.memberships(id,household_id,user_id,role,can_validate) values('${adultMembership}','${created.householdId}','${other}','adult',false);set role authenticated;`,
+    );
+    const performedAt = new Date(Date.now() - 60000).toISOString();
+    // An adult without validation rights declares a task for themselves.
+    await identity(other);
+    let s = await rpc("declare", {
+      requestId: "adult-1",
+      taskId: "vacuum",
+      performerId: adultMembership,
+      roomIds: ["bedroom", "kitchen"],
+      performedAt,
+    });
+    const pending = s.completions.at(-1);
+    assert.equal(pending.status, "provisional");
+    assert.equal(pending.authorId, adultMembership);
+    assert.equal(pending.minutes, 20);
+    // Imported presets carry the converted effort level (2 → ×1).
+    assert.equal(pending.points, 20);
+    // The author keeps the right to correct their own provisional declaration.
+    s = await rpc("completion-edit", {
+      id: pending.id,
+      requestId: "adult-1",
+      taskId: "vacuum",
+      performerId: adultMembership,
+      roomIds: ["bedroom"],
+      performedAt,
+    });
+    assert.equal(s.completions.at(-1).points, 10);
+    assert.equal(s.completions.at(-1).authorId, adultMembership);
+    // A member without validation rights may not correct someone else's entry.
+    await identity(owner);
+    const own = await rpc("declare", {
+      requestId: "owner-1",
+      taskId: "vacuum",
+      performerId: created.currentMemberId,
+      roomIds: ["bedroom"],
+      performedAt: new Date(Date.now() - 300000).toISOString(),
+    });
+    const ownPending = own.completions.at(-1);
+    await identity(other);
+    await assert.rejects(
+      () =>
+        rpc("completion-edit", {
+          id: ownPending.id,
+          requestId: "owner-1",
+          taskId: "vacuum",
+          performerId: created.currentMemberId,
+          roomIds: ["bedroom"],
+          performedAt: new Date(Date.now() - 300000).toISOString(),
+        }),
+      /forbidden/,
+    );
+    // The owner corrects the pending declaration, adjusting the time spent.
+    await identity(owner);
+    for (const roomMinutes of [
+      "quick",
+      { bedroom: 0 },
+      { bedroom: 1441 },
+      { foreign: 5 },
+    ])
+      await assert.rejects(
+        () =>
+          rpc("completion-edit", {
+            id: pending.id,
+            requestId: "adult-1",
+            taskId: "vacuum",
+            performerId: adultMembership,
+            roomIds: ["bedroom", "kitchen"],
+            performedAt,
+            roomMinutes,
+          }),
+        /invalid_duration|invalid_rooms/,
+      );
+    s = await rpc("completion-edit", {
+      id: pending.id,
+      requestId: "adult-1",
+      taskId: "vacuum",
+      performerId: adultMembership,
+      roomIds: ["bedroom", "kitchen"],
+      performedAt,
+      roomMinutes: { bedroom: 6 },
+    });
+    const corrected = s.completions.find((c: any) => c.id === pending.id);
+    assert.equal(corrected.minutes, 16);
+    assert.equal(corrected.points, 16); // 6 min × 1 + 10 min × 1
+    assert.equal(corrected.authorId, adultMembership);
+    assert.equal(corrected.correctedById, created.currentMemberId);
+    // A correction keeps the declaration pending: validation stays explicit.
+    assert.equal(corrected.status, "provisional");
+    assert.equal(corrected.roomDetails[0].minutes, 6);
+    assert.equal(corrected.roomDetails[0].points, 6);
+    s = await rpc("status", { id: pending.id, status: "validated" });
+    assert.equal(
+      s.completions.find((c: any) => c.id === pending.id).status,
+      "validated",
+    );
   } finally {
     await db.close();
   }

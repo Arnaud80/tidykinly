@@ -2,7 +2,7 @@ import { test, expect } from './fixtures.ts';
 import { createClient } from '@supabase/supabase-js';
 import { requireLocalSupabase } from '../../scripts/local-target.mjs';
 import { randomBytes } from 'node:crypto';
-for (const language of ['fr','en']) test(`invitation signup confirms unchanged email only and protects existing accounts (${language})`,async({page,browser,request,connectedHousehold},info)=>{
+for (const language of ['fr','en']) test(`invitation signup confirms unchanged email only and protects existing accounts (${language})`, { tag: language === 'en' ? '@en-flow' : [] }, async({page,browser,request,connectedHousehold},info)=>{
  test.setTimeout(90000);
  const url=requireLocalSupabase(process.env.VITE_SUPABASE_URL);
  const options={auth:{persistSession:false,autoRefreshToken:false}};

@@ -55,7 +55,9 @@ test('email-only invitations enforce recipient proof, owner authority, single us
   const joined = await rpc('join',{token:invite.token,memberName:'Member',role:'owner'});
   assert.equal(joined.householdId,created.householdId);
   assert.equal(joined.members.at(-1).role,'adult'); assert.equal(joined.canConfigureTasks,false);
-  await assert.rejects(()=>rpc('join',{token:invite.token,memberName:'Again'}),/already_member/);
+  // Joining twice stays impossible: the e-mail invitation is single use, not
+  // the membership (an account may now hold several households).
+  assert.equal((await rpc('join',{token:invite.token,memberName:'Again'})).error,'invalid_invitation');
   assert.equal(await recipient(invite.token),null);
   await identity(2);
   assert.equal((await rpc('join',{token:invite.token,memberName:'Reuse'})).error,'invalid_invitation');

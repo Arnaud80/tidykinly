@@ -4,7 +4,7 @@ language plpgsql security definer set search_path='' as $$
 declare m private.memberships; s jsonb; first_name text; household_name text;
 begin
  if auth.uid() is null then raise exception 'unauthenticated'; end if;
- select * into m from private.memberships where user_id=auth.uid();
+ select * into m from private.active_membership();
  if not found then raise exception 'not_member'; end if;
  if jsonb_typeof(payload->'firstName') is distinct from 'string' then raise exception 'invalid_name'; end if;
  first_name=trim(payload->>'firstName');

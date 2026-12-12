@@ -129,7 +129,7 @@ create or replace function private.snapshot() returns jsonb language plpgsql sec
 declare hid uuid; s jsonb;
 begin
  if auth.uid() is null then raise exception 'unauthenticated'; end if;
- select household_id into hid from private.memberships where user_id=auth.uid();
+ select household_id into hid from private.active_membership();
  if hid is null then return null; end if;
  select state into s from private.households where id=hid for update;
  s=private.upgrade_task_rooms(s);
@@ -164,7 +164,7 @@ begin
   update private.households set state=s where id=hid;
   return private.snapshot();
  end if;
- select * into m from private.memberships where user_id=auth.uid();
+ select * into m from private.active_membership();
  if m.id is null then raise exception 'not_member'; end if;
  select state into s from private.households where id=m.household_id for update;
  s=private.upgrade_task_rooms(s);
@@ -239,7 +239,10 @@ begin
   editing=action='completion-edit';
   if editing then
    select value into old from jsonb_array_elements(s->'completions') x where x->>'id'=payload->>'id';
-   if old is null or old->>'authorId'<>m.id::text or old->>'status'<>'provisional' then raise exception 'forbidden'; end if;
+   if old is null or old->>'status'<>'provisional' then raise exception 'forbidden'; end if;
+   -- The author may correct a provisional declaration; the owner and members
+   -- allowed to validate may also correct someone else's pending declaration.
+   if old->>'authorId'<>m.id::text and not (m.role='owner' or m.can_validate) then raise exception 'forbidden'; end if;
   else
    if coalesce(payload->>'requestId','')='' then raise exception 'invalid_request'; end if;
    if exists(select 1 from jsonb_array_elements(s->'completions') x where x->>'requestId'=payload->>'requestId') then
@@ -252,10 +255,17 @@ begin
   selected=payload->'roomIds';
   if jsonb_typeof(selected) is distinct from 'array' then raise exception 'invalid_rooms'; end if;
   if jsonb_array_length(selected)=0 or (select count(distinct x) from jsonb_array_elements(selected) x)<>jsonb_array_length(selected) then raise exception 'invalid_rooms'; end if;
+  if payload ? 'roomMinutes' and jsonb_typeof(payload->'roomMinutes') is distinct from 'object' then raise exception 'invalid_duration'; end if;
+  if payload ? 'roomMinutes' and exists(select 1 from jsonb_object_keys(payload->'roomMinutes') k where not exists(select 1 from jsonb_array_elements_text(selected) x where x=k)) then raise exception 'invalid_rooms'; end if;
   mins=0; earned=0; details='[]';
   for rid in select jsonb_array_elements_text(selected) loop
    cfg=t->'configs'->rid;
    if not private.valid_task_config(cfg) or not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false)) then raise exception 'invalid_rooms'; end if;
+   -- A validating member may correct the time spent per room.
+   if payload->'roomMinutes' ? rid then
+    if coalesce(payload->'roomMinutes'->>rid,'') !~ '^[0-9]+$' or (payload->'roomMinutes'->>rid)::numeric not between 1 and 1440 then raise exception 'invalid_duration'; end if;
+    cfg=jsonb_set(cfg,'{minutes}',to_jsonb((payload->'roomMinutes'->>rid)::int));
+   end if;
    mins=mins+(cfg->>'minutes')::int; earned=earned+(cfg->>'minutes')::int*(cfg->>'difficulty')::int;
    details=details||jsonb_build_array(cfg||jsonb_build_object('roomId',rid,'points',(cfg->>'minutes')::int*(cfg->>'difficulty')::int));
   end loop;
@@ -265,10 +275,12 @@ begin
    where c->>'taskId'=t->>'id' and c->>'status' in ('provisional','validated') and (not editing or c->>'id'<>old->>'id') and
    date_trunc('minute',(c->>'performedAt')::timestamptz)=date_trunc('minute',performed) and exists(select 1 from jsonb_array_elements_text(selected) x where c->'roomIds' ? x)) then raise exception 'duplicate'; end if;
   entry=jsonb_build_object('id',case when editing then old->>'id' else gen_random_uuid()::text end,
-   'requestId',case when editing then old->>'requestId' else payload->>'requestId' end,'taskId',t->>'id','performerId',performer,'authorId',m.id,'roomIds',selected,
+   'requestId',case when editing then old->>'requestId' else payload->>'requestId' end,'taskId',t->>'id','performerId',performer,'authorId',case when editing then old->>'authorId' else m.id::text end,
+   'correctedById',case when editing and old->>'authorId'<>m.id::text then m.id::text else null end,'roomIds',selected,
    'performedAt',to_char(performed at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
    'createdAt',case when editing then old->>'createdAt' else to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') end,
-   'minutes',mins,'points',earned,'roomDetails',details,'status',case when performer=m.id then 'provisional' else 'validated' end);
+   'minutes',mins,'points',earned,'roomDetails',details,
+   'status',case when editing then old->>'status' else (case when performer=m.id then 'provisional' else 'validated' end) end);
   if editing then s=jsonb_set(s,'{completions}',(select jsonb_agg(case when x->>'id'=old->>'id' then entry else x end) from jsonb_array_elements(s->'completions') x));
   else s=jsonb_set(s,'{completions}',s->'completions'||jsonb_build_array(entry)); end if;
  elsif action='initialize' then

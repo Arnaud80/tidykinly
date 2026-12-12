@@ -84,7 +84,7 @@ language plpgsql security definer set search_path='' as $$
  begin
   if auth.uid() is null then raise exception 'unauthenticated'; end if;
   if action='room-save' then
-   select * into m from private.memberships where user_id=auth.uid();
+   select * into m from private.active_membership();
    if m.id is null then raise exception 'not_member'; end if;
    if not (m.role='owner' or (m.role='adult' and m.can_configure)) then raise exception 'forbidden'; end if;
    -- Match the base action's lock order so concurrent hiding/adding has a clear
