@@ -271,22 +271,6 @@ function history() {
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
 }
-function pendingValidations() {
-  if (!(owner() || user().canValidate)) return "";
-  const pending = state.completions
-    .filter((c) => c.status === "provisional" && c.authorId !== user().id)
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return `<section class="card settings-card" aria-labelledby="pending-validations-heading"><h2 id="pending-validations-heading">${t("pendingValidations")}</h2><p class="muted">${t("pendingValidationsHelp")}</p><div class="history-list">${
-    pending.length
-      ? pending
-          .map((c) => {
-            const task = state.tasks.find((task) => task.id === c.taskId);
-            return `<article class="card history-entry"><div><h3>${task ? label(task.name) : t("unknown")}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t("provisional")}</p><button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button></div></article>`;
-          })
-          .join("")
-      : `<p class="muted">${t("pendingEmpty")}</p>`
-  }</div></section>`;
-}
 function invitationSettings() {
   if (!live || !owner()) return "";
   return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></section>`;
@@ -330,7 +314,7 @@ function householdSwitcher() {
   return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${pendingValidations()}${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
 }
 function accountPrivacyLink() {
   const label =
