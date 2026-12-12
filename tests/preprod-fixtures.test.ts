@@ -20,6 +20,6 @@ test('preproduction fixtures cover meaningful data, roles, statuses and househol
  for(const state of [first,second]) for(const c of state.completions) {
   assert.ok(state.members.some(m=>m.id===c.performerId));
   const task=state.tasks.find(t=>t.id===c.taskId)!;
-  assert.equal(c.points,task.difficulty*c.minutes);
+  assert.equal(c.points,Math.round([0, 8, 10, 15][task.difficulty]*c.minutes/10));
  }
 });
