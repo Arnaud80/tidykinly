@@ -13,6 +13,7 @@ import {
   latest,
   periodKey,
   points,
+  taskTotals,
   ranking,
   roomScore,
   scoreStatus,
@@ -28,7 +29,7 @@ const input = (override = {}) => ({
   ...override,
 });
 test("duration and difficulty bounds", () => {
-  assert.equal(points(5, 1440), 7200);
+  assert.equal(points(3, 1440), 2160);
   for (const [d, m] of [
     [0, 20],
     [6, 20],
@@ -75,7 +76,7 @@ test("other performer is validated, excluded rooms retain deadline, idempotency"
     i = input();
   s = declare(s, i);
   assert.equal(s.completions[0].status, "validated");
-  assert.equal(s.completions[0].points, 60);
+  assert.equal(s.completions[0].points, 30);
   assert.equal(latest(s, "vacuum", "bedroom"), bedroom);
   assert.equal(latest(s, "vacuum", "living"), i.performedAt);
   assert.equal(declare(s, i).completions.length, 1);
@@ -87,7 +88,7 @@ test("rejection restores previous date and removes provisional points", () => {
   s.currentMemberId = "alex";
   s = declare(s, input({ performerId: "alex" }));
   assert.equal(s.completions[0].status, "provisional");
-  assert.equal(ranking(s, "year").find((m) => m.id === "alex")!.points, 60);
+  assert.equal(ranking(s, "year").find((m) => m.id === "alex")!.points, 30);
   assert.throws(() => changeStatus(s, s.completions[0].id, "validated"));
   s.currentMemberId = "camille";
   s = changeStatus(s, s.completions[0].id, "rejected");
@@ -186,7 +187,7 @@ test("task settings preserve historical points and existing per-room dates", () 
     ...old,
     name: "Aspirer",
     language: "fr",
-    difficulty: 5,
+    difficulty: 3,
     minutes: 40,
     frequencyDays: 14,
     factor: 5,
@@ -195,7 +196,7 @@ test("task settings preserve historical points and existing per-room dates", () 
   assert.deepEqual(state.completions, completions);
   assert.deepEqual(state.initial, initial);
   assert.equal(roomScore(state, "garden"), null);
-  assert.equal(state.tasks[0].difficulty, 5);
+  assert.equal(state.tasks[0].difficulty, 3);
   state = declare(
     state,
     input({
@@ -204,8 +205,8 @@ test("task settings preserve historical points and existing per-room dates", () 
       confirmDuplicate: true,
     }),
   );
-  assert.equal(state.completions[0].points, 60);
-  assert.equal(state.completions[1].points, 200);
+  assert.equal(state.completions[0].points, 30);
+  assert.equal(state.completions[1].points, 60);
 });
 
 test("task creation, one-off recurrence and catalog authorization", () => {
@@ -286,10 +287,10 @@ test("per-room settings determine totals, due dates and cleanliness independentl
   const s = demoState(),
     task = s.tasks[0];
   task.configs = {
-    living: { minutes: 7, difficulty: 4, frequencyDays: 1, factor: 5 },
+    living: { minutes: 7, difficulty: 3, frequencyDays: 1, factor: 5 },
     bedroom: { minutes: 9, difficulty: 2, frequencyDays: 14, factor: 1 },
   };
-  assert.deepEqual(taskTotals(s, task), { minutes: 16, points: 46 });
+  assert.deepEqual(taskTotals(s, task), { minutes: 16, points: 20 });
   const next = declare(s, {
     requestId: "calculated",
     taskId: task.id,
@@ -299,7 +300,7 @@ test("per-room settings determine totals, due dates and cleanliness independentl
     minutes: 999,
   });
   assert.equal(next.completions.at(-1)!.minutes, 7);
-  assert.equal(next.completions.at(-1)!.points, 28);
+  assert.equal(next.completions.at(-1)!.points, 11);
   assert.equal(next.completions.at(-1)!.roomDetails![0].factor, 5);
   assert.equal(configFor(task, "bedroom")!.frequencyDays, 14);
   s.initial["vacuum:living"] = new Date(Date.now() - 3 * DAY).toISOString();
@@ -333,4 +334,15 @@ test("room suggestions only include translated, active tasks with a copied compa
   assert.deepEqual(suggestedRoomTasks(state, "bedroom-2", "en"), []);
   task.archived = true;
   assert.deepEqual(suggestedRoomTasks(state, "bedroom-2", "fr"), []);
+});
+
+test("effort multipliers preserve half points until the final sum", () => {
+  assert.deepEqual([1, 2, 3].map(level => points(level, 10)), [8, 10, 15]);
+  assert.throws(() => points(4, 10));
+  const state = demoState();
+  const task = state.tasks[0];
+  const config = { minutes: 7, difficulty: 3, factor: 5, frequencyDays: 7 };
+  task.configs = { living: config, bedroom: { ...config, minutes: 9 } };
+  assert.equal(taskTotals(state, task, ["living"]).points, 11);
+  assert.equal(taskTotals(state, task, ["living", "bedroom"]).points, 24);
 });

@@ -15,10 +15,11 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
 
 1. Fetch `origin`. For each new session or feature, create a fresh working
    branch from `origin/develop`. Use the `codex/` prefix for Codex branches.
-2. Implement locally, run targeted technical/functional checks and inspect the
+2. Implement locally, check only new or changed behavior and inspect the
    affected FR/EN desktop/mobile UI. Start/reuse the local server and give the
    owner its URL immediately. Do not wait for a full suite or CI before testing.
-3. Wait for the owner's local acceptance before pushing this iteration. Then run
+3. Defer all regression tests (TNR), even targeted ones, until the owner explicitly
+   requests preproduction. Once locally accepted and requested for preproduction, run
    the full release checks, push the branch, open a PR into `develop` and wait for
    `Quality`. Keep the working branch until production verification. A separate
    explicit production approval is required for promotion or hosted changes.
@@ -157,9 +158,14 @@ are available in the current language; otherwise the room is simply saved.
 
 **Settings → Household tasks** lets owners and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
-duration, difficulty, recurrence and cleanliness impact. Compact group settings
+duration, effort, recurrence and cleanliness impact. Compact group settings
 apply explicitly to checked rooms; expand **Customize** for individual overrides.
-Difficulty and impact use native 1–5 sliders. Durations range from 1 to 1,440
+Effort uses a native 1–3 slider. Multiply minutes by 0.8, 1 or 1.5 and round
+the combined score once, with halves rounded up. Impact stays on a 1–5 scale.
+The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`
+after the snapshots. It maps levels 1–2 to 1, 3 to 2 and 4–5 to 3 once, retaining
+the `difficulty` JSON key and historical completions.
+Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
 
@@ -579,7 +585,7 @@ provider preferences are preserved independently of this release.
 
 Local acceptance now precedes GitHub push/full CI. Run only the checks relevant
 to the iteration, keep the server available, and give the owner the URL promptly.
-After local acceptance, run release-wide checks and update the develop PR. The
+After local acceptance and an explicit preproduction request, run release-wide checks and update the develop PR. The
 previous mascot baseline passed Quality (128 browser tests) on commit 047772f;
 subsequent local feedback changes have deliberately not been pushed yet.
 

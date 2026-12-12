@@ -31,12 +31,12 @@ for (const lang of ["fr", "en"] as const) {
     const d = page.getByRole("dialog");
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(1);
     await expect(d.locator("#point-preview")).toHaveText(
-      en ? "30 points" : "30 points",
+      en ? "15 points" : "15 points",
     );
     await d.locator("[data-select-all]").click();
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(2);
     await expect(d.locator("#duration-preview")).toHaveText("20 min");
-    await expect(d.locator("#point-preview")).toHaveText("60 points");
+    await expect(d.locator("#point-preview")).toHaveText("30 points");
     await d
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
@@ -48,7 +48,7 @@ for (const lang of ["fr", "en"] as const) {
     await d
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
-    await expect(page.locator(".history-entry .points")).toHaveText("30 pts");
+    await expect(page.locator(".history-entry .points")).toHaveText("15 pts");
   });
   test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`, async ({
     page,
@@ -64,10 +64,12 @@ for (const lang of ["fr", "en"] as const) {
     const d = page.getByRole("dialog");
     await expect(d.locator("details[open]")).toHaveCount(0);
     const slider = d.locator("[name=bulk-difficulty]");
+    await expect(slider).toHaveAccessibleDescription(en ? /Easy .*Moderate .*Hard/ : /Facile .*Moyen .*Difficile/);
+    await expect(d.locator(".rating-control + #bulk-effort-help")).toBeVisible();
     await slider.focus();
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowRight");
-    await expect(slider).toHaveValue("5");
+    await expect(slider).toHaveValue("3");
     await d.locator("[name=bulk-minutes]").fill("12");
     await d.locator("[data-apply-group]").click();
     await d.locator("[data-room-config=living] summary").click();
@@ -85,14 +87,14 @@ for (const lang of ["fr", "en"] as const) {
     await page.locator("[data-edit-task=vacuum]").click();
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("7");
-    await expect(d.locator("[name=room-living-difficulty]")).toHaveValue("5");
+    await expect(d.locator("[name=room-living-difficulty]")).toHaveValue("3");
     await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: en ? "Tasks" : "Tâches", exact: true })
       .click();
     await page.locator("[data-task=vacuum]").click();
     await d.locator("[data-select-all]").click();
-    await expect(d.locator("#point-preview")).toHaveText("95 points");
+    await expect(d.locator("#point-preview")).toHaveText("29 points");
     await expect(page.locator("body")).not.toHaveJSProperty("scrollWidth", 0);
     expect(
       await page.evaluate(
@@ -476,7 +478,7 @@ for (const language of ["fr", "en"])
       const slider = editor.locator("[name=bulk-difficulty]");
       await slider.focus();
       await page.keyboard.press("End");
-      await expect(slider).toHaveValue("5");
+      await expect(slider).toHaveValue("3");
       await editor.locator("[name=bulk-minutes]").fill("12");
       const response = page.waitForResponse((response) =>
         response.url().endsWith("/rpc/household_invitation"),
@@ -491,7 +493,7 @@ for (const language of ["fr", "en"])
           ),
       );
       expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
-      await expect(slider).toHaveValue("5");
+      await expect(slider).toHaveValue("3");
       await expect(editor.locator("[name=bulk-minutes]")).toHaveValue("12");
       await editor.locator("[data-apply-group]").click();
       await editor.locator("[type=submit]").click();
@@ -499,7 +501,7 @@ for (const language of ["fr", "en"])
       await page.locator("[data-edit-task=vacuum]").click();
       await page.locator("[data-room-config=living] summary").click();
       await expect(page.locator("[name=room-living-difficulty]")).toHaveValue(
-        "5",
+        "3",
       );
     } finally {
       release();

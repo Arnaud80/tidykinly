@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 const owner = "11111111-1111-4111-8111-111111111111",
   other = "22222222-2222-4222-8222-222222222222";
-const cfg = (minutes = 7, difficulty = 4) => ({
+const cfg = (minutes = 7, difficulty = 3) => ({
   minutes,
   difficulty,
   frequencyDays: 7,
@@ -48,6 +48,8 @@ test("task/room migration, authorization, independent copies, trusted totals and
     const history = structuredClone(legacy.completions);
     await db.exec("reset role");
     await db.exec(await readFile("supabase/task-rooms.sql", "utf8"));
+    await db.exec(await readFile("supabase/room-type-catalog.sql", "utf8"));
+    await db.exec(await readFile("supabase/migrations/20261212120000_task_effort.sql", "utf8"));
     await identity(owner);
     let s = (
       await db.query<{ data: any }>("select public.household_snapshot() data")
@@ -69,7 +71,7 @@ test("task/room migration, authorization, independent copies, trusted totals and
     const newTask = {
       language: "fr",
       name: "Aspirateur adapté",
-      configs: { living: cfg(7, 4), bedroom: cfg(9, 2) },
+      configs: { living: cfg(7, 3), bedroom: cfg(9, 2) },
     };
     s = await rpc("task-import", { ...newTask, templateId: "vacuum" });
     const imported = s.tasks.at(-1);
@@ -89,7 +91,7 @@ test("task/room migration, authorization, independent copies, trusted totals and
     s = await rpc("declare", input);
     const completion = s.completions.at(-1);
     assert.equal(completion.minutes, 16);
-    assert.equal(completion.points, 46);
+    assert.equal(completion.points, 20);
     assert.equal(completion.roomDetails.length, 2);
     assert.equal(completion.status, "provisional");
     assert.equal(
@@ -114,18 +116,18 @@ test("task/room migration, authorization, independent copies, trusted totals and
       id: completion.id,
       roomIds: ["living"],
     });
-    assert.equal(s.completions.at(-1).points, 28);
+    assert.equal(s.completions.at(-1).points, 11);
     assert.equal(s.completions.at(-1).createdAt, completion.createdAt);
     s = await rpc("task-save", {
       ...newTask,
       id: imported.id,
-      configs: { living: cfg(20, 5) },
+      configs: { living: cfg(20, 3) },
     });
-    assert.equal(s.completions.at(-1).points, 28);
+    assert.equal(s.completions.at(-1).points, 11);
     for (const bad of [
       cfg(0),
       cfg(1441),
-      cfg(1, 6),
+      cfg(1, 4),
       { ...cfg(), factor: 0 },
       { ...cfg(), frequencyDays: 0 },
     ])
