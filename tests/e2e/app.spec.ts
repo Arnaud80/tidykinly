@@ -22,7 +22,7 @@ const sql = (input: string) => {
 };
 for (const lang of ["fr", "en"] as const) {
   const en = lang === "en";
-  test(`${lang}: room-first selection, automatic totals, correction and cancellation`, async ({
+  test(`${lang}: room-first selection, automatic totals, correction and cancellation`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
@@ -50,7 +50,7 @@ for (const lang of ["fr", "en"] as const) {
       .click();
     await expect(page.locator(".history-entry .points")).toHaveText("15 pts");
   });
-  test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`, async ({
+  test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
@@ -105,7 +105,7 @@ for (const lang of ["fr", "en"] as const) {
       path: `/tmp/tidykinly-completion-${lang}-${page.viewportSize()!.width}.png`,
     });
   });
-  test(`${lang}: catalog copy, private task, repeated/custom rooms and archival`, async ({
+  test(`${lang}: catalog copy, private task, repeated/custom rooms and archival`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
@@ -390,7 +390,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
 });
 
 for (const lang of ["fr", "en"] as const)
-  test(`${lang}: unified task dropdown supports keyboard, dismissal and custom creation`, async ({
+  test(`${lang}: unified task dropdown supports keyboard, dismissal and custom creation`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }, info) => {
     if (lang === "en") await page.locator("#language").click();
@@ -453,7 +453,7 @@ for (const lang of ["fr", "en"] as const)
   });
 
 for (const language of ["fr", "en"])
-  test(`${language}: late invitation refresh preserves the attached task editor`, async ({
+  test(`${language}: late invitation refresh preserves the attached task editor`, { tag: language === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (language === "en") await page.locator("#language").click();
