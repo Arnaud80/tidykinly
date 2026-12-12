@@ -333,7 +333,7 @@ max_frequency = "5s"
 # Enable locally only after installing a dedicated preproduction OAuth client.
 # Credentials are loaded by the CLI from the ignored root .env file.
 [auth.external.google]
-enabled = false
+enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_SECRET)"
 skip_nonce_check = false
@@ -341,7 +341,7 @@ email_optional = false
 
 # OAuth 2.0 X provider; do not use the legacy OAuth 1.0a twitter provider.
 [auth.external.x]
-enabled = false
+enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_X_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_X_SECRET)"
 email_optional = false
