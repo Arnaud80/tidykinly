@@ -1,6 +1,6 @@
-# Tidykinly — PRD v0.24
+# Tidykinly — PRD v0.25
 
-**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.16.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
+**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.17.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
 
 ## Objectif et public
 
@@ -94,7 +94,8 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 ### Validation, corrections et trophées
 
 - Une déclaration individuelle pour soi compte dès l'enregistrement pour les points, le classement et l'état de la maison. Elle est provisoire. Un autre membre habilité peut la valider ou la refuser. Sans refus, elle est automatiquement validée après 72 heures.
-- Le responsable du foyer et les membres habilités à la validation disposent, en tête des paramètres, d'une section « Déclarations en attente » listant les déclarations provisoires des autres membres, avec des actions pour les valider, les refuser ou les corriger. L'historique propose les mêmes actions sur ces entrées.
+- Le responsable du foyer et les membres habilités à la validation retrouvent, dans l'historique, les déclarations provisoires des autres membres avec des actions pour les valider, les refuser ou les corriger. Aucune section dupliquée dans les paramètres : l'historique est l'unique surface de validation (décision du 12 décembre 2026).
+- Un refus conserve la réalisation dans l'historique avec le statut « Refusée » : ses points ne comptent ni dans le classement ni dans l'état de la maison, elle ne bloque pas une nouvelle déclaration de la même tâche, et elle n'est jamais validée automatiquement.
 - La correction par une personne habilitée ouvre l'éditeur de la déclaration et permet notamment d'ajuster le temps passé de chaque pièce concernée ; les points sont recalculés côté serveur selon la pénibilité de chaque pièce. L'auteur d'origine reste crédité et identifié comme auteur de la saisie ; la personne qui corrige est conservée en traçabilité. Une correction laisse la déclaration provisoire : la validation reste explicite.
 - Une déclaration individuelle pour autrui est validée immédiatement. Les points reviennent au membre qui a effectué la tâche. L'historique indique qui a saisi et qui a réalisé la tâche.
 - L'auteur peut corriger une déclaration provisoire. Une fois la déclaration validée, le responsable ou une personne habilitée peut l'annuler, notamment en cas d'erreur ou de doublon.
@@ -136,7 +137,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Le responsable autorise l’accès d’un enfant à son compte existant. L’enfant retrouve les tâches, les points et les trophées déjà enregistrés.
 - Le responsable modifie l'heure du bilan. Le prochain envoi suit le nouveau réglage dans le fuseau du foyer.
 
-- Un membre déclare pour lui une tâche ; le responsable ouvre les paramètres et retrouve la déclaration dans « Déclarations en attente ». Il corrige le temps passé d’une pièce, enregistre : la déclaration reste provisoire avec les points recalculés, puis il la valide et elle disparaît de la section. Vérifier en FR/EN et sur mobile qu’un membre non habilité ne voit ni la section ni les actions.
+- Un membre déclare pour lui une tâche ; le responsable ouvre l'historique et retrouve la déclaration provisoire. Il corrige le temps passé d’une pièce, enregistre : la déclaration reste provisoire avec les points recalculés, puis il la valide et elle passe « Validée ». En cas de refus, elle passe « Refusée », reste visible dans l'historique sans compter ses points, et le membre peut déclarer à nouveau la même tâche. Vérifier en FR/EN et sur mobile qu’un membre non habilité ne voit ni les actions de validation ni le bouton de correction des autres.
 
 - Faire varier le score général du foyer et retrouver la même mascotte dans les quatre états attendus. Vérifier les seuils exacts 40/70/90, les valeurs proches des limites, les pièces manquantes, l’absence totale de score, le chargement, l’erreur, la pause et la réduction des animations. Les barres conservent leurs libellés et les accès aux pièces en FR/EN sur mobile et ordinateur.
 - Un foyer configure un jardin : il apparaît dans la représentation sur ordinateur et mobile. Une tâche récurrente de jardinage réalisée relance son échéance et actualise son état. Un jardin non initialisé apparaît « À renseigner » ; une fois renseigné, il participe au score du foyer. Un foyer sans jardin ne présente ni cet espace ni une initialisation manquante correspondante.
@@ -215,6 +216,8 @@ Le score du foyer est la moyenne des scores des pièces renseignées. L’accuei
 - Utiliser les styles et modèles partagés ; documenter les surfaces affectées, vérifier la propagation et actualiser la charte et le journal dans la même itération. Les maquettes historiques restent des archives explicites.
 
 ## Validation et journal des décisions
+
+- **12 décembre 2026 — une seule surface de validation (v0.25).** Recette du porteur : la section « Déclarations en attente » des paramètres fait doublon avec la page Historique, qui propose déjà validation, refus et correction. Suppression de la section et de ses libellés ; l'historique devient l'unique surface de validation. Règle de refus confirmée et documentée : la réalisation reste dans l'historique avec le statut « Refusée », ses points ne comptent plus (classement et état de la maison), elle ne bloque pas une nouvelle déclaration de la même tâche et n'est jamais validée automatiquement après 72 h. Parcours e2e étendu au refus et à la re-déclaration. Livraison 0.17.0 en recette locale ; aucun déploiement ni changement du périmètre V2.
 
 - **12 décembre 2026 — foyers multiples par compte (v0.24).** Recette du porteur : un utilisateur doit pouvoir gérer son propre foyer et faire des tâches dans un autre foyer. Arbitrages appliqués : adhésions multiples illimitées par compte, création limitée à un foyer possédé (rejoindre reste toujours possible), le foyer rejoint devient le foyer actif, la sélection active est mémorisée côté serveur (`private.user_settings`) et résolue par `private.active_membership()` dans toutes les fonctions foyer. Interface : sélecteur de foyer dans la barre supérieure (FR/EN), dialogue « Mes foyers » pour rejoindre ou créer, invitation ouverte par un compte déjà membre = acceptation explicite. Isolation et droits inchangés par foyer. Migration hébergée idempotente `20261213120000_multi_household_membership.sql` (réécriture des fonctions installées, sans signature modifiée). Livraison 0.16.0 en recette locale ; aucun déploiement ni changement du périmètre V2. Le signalement précédent (réalisations d’Altar invisibles dans l’historique DUDU) correspondait à l’isolation normale par foyer ; cette itération offre désormais l’adhésion croisée.
 
@@ -320,6 +323,10 @@ Vercel Production est renommé « tidykinly » et le projet Vercel Préprod est 
 ## État de l’implémentation — 0.5.0
 
 Le parcours d’inscription propose la confirmation e-mail, puis la création ou l’adhésion à un foyer. Les paramètres du responsable permettent l’envoi d’invitations e-mail, la génération/rotation d’un code partagé, la consultation et la révocation des invitations. Les contrôles serveur couvrent les droits, l’adresse confirmée du destinataire, l’expiration, l’usage unique des liens e-mail, la limitation des tentatives et l’unicité du foyer par compte. Les invitations sont capturées dans la boîte locale en préproduction. La migration est appliquée à la stack locale sans réinitialisation. L’envoi externe nécessite les paramètres serveur Resend et un expéditeur vérifié ; la migration hébergée et le déploiement de cette tranche restent à effectuer. Les tests métier/SQL, de livraison simulée et les parcours navigateur ordinateur/mobile passent. Aucun changement du périmètre V2.
+
+## État de l’implémentation — 0.17.0
+
+La section « Déclarations en attente » des paramètres est supprimée ; validation, refus et correction des déclarations provisoires se font uniquement depuis l’historique, en FR/EN sur mobile et ordinateur. Un refus conserve l’entrée « Refusée » dans l’historique, sans compter ses points, sans bloquer une nouvelle déclaration et sans validation automatique. Le parcours e2e couvre la correction, le refus, la re-déclaration et la validation finale. TNR différés jusqu’à demande de préproduction explicite.
 
 ## État de l’implémentation — 0.16.0
 

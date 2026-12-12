@@ -207,15 +207,21 @@ hosted databases by rewriting the installed function bodies in place.
 
 ### Pending declaration validation — 0.15.0
 
-Owners and members allowed to validate see a **Pending declarations** section at
-the top of Settings (FR/EN). It lists provisional declarations made by other
-members with **Validate**, **Reject** and **Correct** actions; without action,
-declarations are validated automatically after 72 hours. Correcting opens the
+Owners and members allowed to validate find provisional declarations made by
+other members in **History** (FR/EN) with **Validate**, **Reject** and
+**Correct** actions; without action, declarations are validated automatically
+after 72 hours. A rejected completion keeps its **Rejected** status in history:
+its points stop counting toward the ranking and the household state, it never
+auto-validates, and it does not block declaring the same task again. Correcting
+opens the
 completion editor with a per-room **Time spent** input for the validator; the
 server accepts the overrides under the `roomMinutes` payload key, keeps the
 original author, records the corrector in `correctedById` and keeps the
 declaration provisional until explicit validation. The same actions are
 available on provisional history entries.
+
+The dedicated Settings section introduced in 0.15.0 was removed in 0.17.0:
+History is the single validation surface, as requested by the owner.
 
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute

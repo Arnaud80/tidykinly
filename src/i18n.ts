@@ -120,10 +120,6 @@ export const messages = {
     by: "Saisie par",
     for: "Réalisée par",
     noHistory: "Aucune réalisation pour le moment.",
-    pendingValidations: "Déclarations en attente",
-    pendingValidationsHelp:
-      "Déclarations des autres membres à valider, refuser ou corriger. Sans action, elles sont validées automatiquement après 72 h.",
-    pendingEmpty: "Aucune déclaration en attente.",
     timeSpent: "Temps passé (min)",
     email: "Adresse e-mail",
     show: "Afficher",
@@ -296,10 +292,6 @@ export const messages = {
     by: "Logged by",
     for: "Completed by",
     noHistory: "No completions yet.",
-    pendingValidations: "Pending declarations",
-    pendingValidationsHelp:
-      "Other members' declarations to validate, reject or correct. Without action, they are validated automatically after 72 hours.",
-    pendingEmpty: "No pending declarations.",
     timeSpent: "Time spent (min)",
     email: "Email address",
     show: "Show",
