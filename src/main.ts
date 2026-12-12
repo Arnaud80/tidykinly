@@ -26,6 +26,7 @@ import {
   configuredRooms,
   configFor,
   taskTotals,
+  roomPoints,
   type Catalog,
   availableTasks,
   canConfigureTasks,
@@ -393,7 +394,7 @@ function dialog() {
     body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
       .map((r) => {
         const cfg = configFor(task, r.id)!;
-        return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)} <small>· ${cfg.minutes} min · ${cfg.minutes * cfg.difficulty} pts</small></label>`;
+        return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)} <small>· ${cfg.minutes} min · ${roomPoints(cfg.difficulty, cfg.minutes).toLocaleString(lang)} pts</small></label>`;
       })
       .join(
         "",
