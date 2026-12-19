@@ -4,6 +4,8 @@ export type Member = {
   name: string;
   role: "owner" | "adult" | "child";
   canValidate: boolean;
+  canAdmin?: boolean;
+  accountLinked?: boolean;
   avatar: string;
   // Author acknowledgment timestamp hiding in-app refusal notices.
   rejectedSeenAt?: string;
@@ -36,6 +38,7 @@ export type TaskConfig = {
 };
 export type TaskTemplate = {
   id: string;
+  icon?: string;
   name: Label;
   presets: Record<string, TaskConfig>;
   published: boolean;
@@ -54,6 +57,7 @@ export type Catalog = {
   roomTypes?: RoomType[];
 };
 export type Task = {
+  icon?: string;
   configs?: Record<string, TaskConfig>;
   originTemplateId?: string;
   suggestedPresets?: Record<string, TaskConfig>;
@@ -200,9 +204,10 @@ export function scoreStatus(score: number | null) {
           ? "dirty"
           : "late";
 }
+export type RankingPeriod = "day" | "week" | "month" | "year";
 export function periodKey(
   date: string,
-  period: "week" | "month" | "year",
+  period: RankingPeriod,
   timezone: string,
 ) {
   const p = new Intl.DateTimeFormat("en-CA", {
@@ -213,6 +218,7 @@ export function periodKey(
   }).formatToParts(new Date(date));
   const get = (type: string) => p.find((x) => x.type === type)!.value;
   const day = `${get("year")}-${get("month")}-${get("day")}`;
+  if (period === "day") return day;
   if (period === "year") return day.slice(0, 4);
   if (period === "month") return day.slice(0, 7);
   const d = new Date(`${day}T12:00:00Z`);
@@ -221,7 +227,7 @@ export function periodKey(
 }
 export function ranking(
   state: State,
-  period: "week" | "month" | "year",
+  period: RankingPeriod,
   now = new Date().toISOString(),
 ) {
   return state.members
@@ -245,6 +251,89 @@ export function ranking(
         ),
     }))
     .sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+export type PointsEvolution = {
+  buckets: string[];
+  members: (Member & { points: number[]; provisional: number[] })[];
+};
+const pad2 = (value: number) => String(value).padStart(2, "0");
+function shiftDay(day: string, amount: number) {
+  const date = new Date(`${day}T12:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + amount);
+  return date.toISOString().slice(0, 10);
+}
+function hourKey(date: string, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone,
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(new Date(date));
+  return `${periodKey(date, "day", timezone)}T${parts.find((part) => part.type === "hour")?.value ?? "00"}`;
+}
+// Cumulative active points per participant for the active calendar period.
+// Day uses hourly buckets, Week/Month daily buckets and Year monthly buckets.
+export function pointsEvolution(
+  state: State,
+  period: RankingPeriod,
+  now = new Date(),
+): PointsEvolution {
+  const currentDay = periodKey(now.toISOString(), "day", state.timezone);
+  let buckets: string[];
+  if (period === "day") {
+    buckets = Array.from({ length: 24 }, (_, hour) => `${currentDay}T${pad2(hour)}`);
+  } else if (period === "week") {
+    const weekday = new Date(`${currentDay}T12:00:00Z`).getUTCDay();
+    const monday = shiftDay(currentDay, -((weekday + 6) % 7));
+    buckets = Array.from({ length: 7 }, (_, index) => shiftDay(monday, index));
+  } else if (period === "month") {
+    const [year, month] = currentDay.split("-").map(Number);
+    const count = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    buckets = Array.from({ length: count }, (_, index) =>
+      `${currentDay.slice(0, 7)}-${pad2(index + 1)}`,
+    );
+  } else {
+    buckets = Array.from({ length: 12 }, (_, index) =>
+      `${currentDay.slice(0, 4)}-${pad2(index + 1)}`,
+    );
+  }
+  const allowed = new Set(buckets);
+  const keyFor = (date: string) =>
+    period === "day"
+      ? hourKey(date, state.timezone)
+      : period === "year"
+        ? periodKey(date, "month", state.timezone)
+        : periodKey(date, "day", state.timezone);
+  const completions = state.completions.filter(
+    (completion) =>
+      active(completion) &&
+      Date.parse(completion.performedAt) <= now.getTime() &&
+      allowed.has(keyFor(completion.performedAt)),
+  );
+  return {
+    buckets,
+    members: state.members.map((member) => {
+      const points = Array<number>(buckets.length).fill(0);
+      const provisional = Array<number>(buckets.length).fill(0);
+      let total = 0;
+      let provisionalTotal = 0;
+      buckets.forEach((bucket, index) => {
+        completions
+          .filter(
+            (completion) =>
+              completion.performerId === member.id &&
+              keyFor(completion.performedAt) === bucket,
+          )
+          .forEach((completion) => {
+            total += completion.points;
+            if (completion.status === "provisional")
+              provisionalTotal += completion.points;
+          });
+        points[index] = total;
+        provisional[index] = provisionalTotal;
+      });
+      return { ...member, points, provisional };
+    }),
+  };
 }
 export function trophies(state: State, memberId: string) {
   const cs = state.completions.filter(
@@ -360,6 +449,25 @@ export function changeStatus(
     ),
   };
 }
+export function deleteCompletion(state: State, id: string): State {
+  const completion = state.completions.find((entry) => entry.id === id);
+  const member = state.members.find(
+    (entry) => entry.id === state.currentMemberId,
+  );
+  if (
+    !completion ||
+    !member ||
+    (completion.authorId !== member.id &&
+      member.role !== "owner" &&
+      member.canAdmin !== true)
+  ) {
+    throw new Error("forbidden");
+  }
+  return {
+    ...state,
+    completions: state.completions.filter((entry) => entry.id !== id),
+  };
+}
 export function autoValidate(state: State, now = Date.now()): State {
   return {
     ...state,
@@ -419,6 +527,12 @@ export function canConfigureTasks(state: State): boolean {
     member?.role === "owner" ||
     (member?.role === "adult" && state.canConfigureTasks === true)
   );
+}
+export function canAdministerHousehold(state: State): boolean {
+  const member = state.members.find(
+    (member) => member.id === state.currentMemberId,
+  );
+  return member?.role === "owner" || member?.canAdmin === true;
 }
 
 export function saveTask(state: State, input: TaskInput): State {
@@ -517,6 +631,21 @@ export function saveTask(state: State, input: TaskInput): State {
 
 export const activeRooms = (state: State) =>
   state.rooms.filter((room) => !room.archived);
+export function roomNeed(state: State, roomId: string, now = Date.now()) {
+  const needs = state.tasks
+    .filter((task) => !task.archived && configFor(task, roomId))
+    .map((task) => roomTaskNeed(state, task, roomId, now));
+  return needs.length ? Math.max(...needs) : 0;
+}
+export function roomsByNecessity(state: State, now = Date.now()) {
+  return activeRooms(state).sort(
+    (a, b) =>
+      (roomScore(state, a.id, now) ?? -1) -
+        (roomScore(state, b.id, now) ?? -1) ||
+      roomNeed(state, b.id, now) - roomNeed(state, a.id, now) ||
+      String(a.name.fr ?? "").localeCompare(String(b.name.fr ?? "")),
+  );
+}
 export function configFor(task: Task, roomId: string): TaskConfig | undefined {
   if (task.configs) return task.configs[roomId];
   if (!task.roomIds.includes(roomId)) return undefined;
@@ -602,6 +731,18 @@ export function taskDueDate(
 }
 export function configuredRooms(state: State, task: Task): Room[] {
   return activeRooms(state).filter((room) => !!configFor(task, room.id));
+}
+export function taskCleanliness(
+  state: State,
+  task: Task,
+  now = Date.now(),
+): number | null {
+  const scores = configuredRooms(state, task)
+    .map((room) => roomScore(state, room.id, now))
+    .filter((score): score is number => score !== null);
+  return scores.length
+    ? scores.reduce((total, score) => total + score, 0) / scores.length
+    : null;
 }
 // A multi-room task is as urgent as its most urgent room: declaring it can
 // address that room immediately. The due-date tie-breaker is handled by the UI.

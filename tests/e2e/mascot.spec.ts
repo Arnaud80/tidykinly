@@ -58,10 +58,10 @@ for (const lang of ["fr", "en"] as const)
       expect(columns).toBe(info.project.name === "mobile" ? 1 : 2);
       await expect(page.locator(".home-tasks")).toHaveCount(0);
       await page.locator("[data-page=tasks]").click();
-      await expect(page.locator(".task-action.is-due").first()).toContainText(lang === "fr" ? "À faire" : "To do");
-      await expect(page.locator(".task-action.is-due").first()).toContainText("%");
-      await expect(page.locator(".task-action.is-done").first()).toContainText(lang === "fr" ? "Fait" : "Done");
-      await expect(page.locator(".task-action.is-done").first()).toContainText("%");
+      await expect(page.locator(".task-action-card.is-due").first()).toContainText(lang === "fr" ? "À faire maintenant" : "Do it now");
+      await expect(page.locator(".task-action-card.is-due").first()).toContainText("%");
+      await expect(page.locator(".task-action-card.is-planned").first()).toContainText(lang === "fr" ? "A prévoir" : "To plan");
+      await expect(page.locator(".task-action-card.is-planned").first()).toContainText("%");
       await page.locator("[data-page=home]").click();
       await page.screenshot({
         path: `test-results/live-mascot-${lang}-${info.project.name}.png`,
@@ -90,9 +90,7 @@ for (const lang of ["fr", "en"] as const)
       await expect(page.getByRole("dialog")).toHaveCount(0);
       await expect(page.locator("#room-details-bathroom")).toBeVisible();
       await expect(page.locator(".cleanliness-room-content meter")).toHaveCount(5);
-      await expect(page.locator(".coverage")).toContainText(
-        lang === "fr" ? "5 pièces renseignées sur 5" : "5 of 5 rooms assessed",
-      );
+      await expect(page.locator(".coverage")).toHaveCount(0);
       const records = await client.rpc("household_snapshot");
       expect(records.data.completions).toHaveLength(0);
       // Disposable fixture only: the UI still reads the real local snapshot RPC.

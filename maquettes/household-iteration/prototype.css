@@ -1,0 +1,57 @@
+@import url("../../src/ui/tokens.css");
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.prototype-header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px 5%; border-bottom: 1px solid var(--color-line); }
+.brand { color: var(--color-ink); font-size: 26px; font-weight: 750; text-decoration: none; }
+.badge, .eyebrow { color: var(--color-muted); font-size: 13px; }
+.badge { padding: 4px 10px; border-radius: 999px; background: var(--color-sage); }
+#language { margin-left: auto; }
+main { width: min(1180px, 92%); margin: 0 auto; padding: 32px 0 64px; }
+h1 { margin: 8px 0; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; }
+h2 { margin: 4px 0 12px; font-size: 24px; }
+p { margin: 8px 0 18px; }
+.card { margin: 24px 0; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.section-heading { display: flex; align-items: start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+button, input { min-height: 44px; padding: 9px 13px; border: 1px solid #bcc9b6; border-radius: var(--radius-control); background: var(--color-surface); color: var(--color-ink); font: inherit; }
+button { cursor: pointer; box-shadow: none; }
+button:hover { background: var(--color-sage); }
+button.active, button[aria-pressed="true"] { border-color: var(--color-action); background: var(--color-action); color: white; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 3px; }
+.segments { display: flex; gap: 6px; flex-wrap: wrap; }
+.chart { min-height: 280px; margin: 18px 0 8px; overflow-x: auto; }
+.chart svg { display: block; width: 100%; height: auto; min-height: 260px; }
+.chart text { fill: var(--color-muted); font-size: 14px; }
+.chart .grid-line { stroke: var(--color-line); stroke-width: 1; }
+.chart .axis-label { fill: var(--color-ink); font-weight: 650; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 8px 0 16px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend i { display: inline-block; width: 22px; height: 4px; border-radius: 4px; }
+.data-table summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 650; }
+.data-table table { width: 100%; border-collapse: collapse; }
+.data-table th, .data-table td { padding: 8px; border-bottom: 1px solid var(--color-line); text-align: left; }
+.icon-editors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+fieldset { min-width: 0; margin: 0; padding: 18px; border: 1px solid var(--color-line); border-radius: 18px; }
+legend { padding: 0 6px; font-weight: 700; }
+.current-icon { margin: 4px 0 12px; font-size: 42px; line-height: 1; }
+.emoji-grid { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 7px; margin: 12px 0 18px; }
+.emoji-grid button { min-width: 44px; padding: 6px; font-size: 25px; }
+.emoji-grid button[aria-pressed="true"] { border-color: var(--color-action); background: var(--color-sage); color: var(--color-ink); }
+label { display: block; margin: 10px 0 6px; font-weight: 650; }
+.icon-input-row { display: flex; gap: 8px; }
+.icon-input-row input { min-width: 0; width: 100%; font-size: 24px; text-align: center; }
+.icon-input-row button { flex-shrink: 0; }
+#notice:not(:empty) { padding: 14px; border-radius: 14px; background: var(--color-sage); }
+@media (max-width: 700px) {
+  .prototype-header { padding: 14px; gap: 10px; }
+  .brand { font-size: 22px; }
+  #language { margin-left: 0; }
+  main { width: calc(100% - 28px); padding-top: 20px; }
+  .card { padding: 16px; border-radius: 20px; }
+  .icon-editors { grid-template-columns: 1fr; }
+  .chart { min-height: 220px; }
+  .chart svg { min-width: 640px; min-height: 220px; }
+  .emoji-grid { grid-template-columns: repeat(6, minmax(40px, 1fr)); }
+  .data-table { overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; transition: none !important; } }

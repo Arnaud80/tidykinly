@@ -29,13 +29,16 @@ for (const lang of ["fr", "en"] as const) {
     await expect(page.locator(".room-action")).toHaveCount(0);
     await page.locator('[data-room="living"] .cleanliness-room-name strong').click();
     await expect(page.locator("#room-details-living")).toBeVisible();
-    const taskAction = page.locator("#room-details-living .task-action").first();
+    const taskAction = page.locator("#room-details-living .task-action-card").first();
     await expect(taskAction).toBeVisible();
     expect(await taskAction.evaluate((element) => element.tagName)).toBe("BUTTON");
     await expect(taskAction).toContainText("%");
+    await expect(page.locator("#room-details-living")).toContainText(
+      en ? "Due date" : "Échéance",
+    );
     await expect(page.locator("#room-details-living .execution-need")).toHaveCount(0);
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await page.locator("#room-details-living [data-task=vacuum]").click();
+    await page.locator("#room-details-living [data-task=vacuum] .task-copy").click();
     const d = page.getByRole("dialog");
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(1);
     await expect(d.locator("#point-preview")).toHaveText(
@@ -402,7 +405,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   await expect(
     page
       .locator(".catalog-list")
-      .getByRole("heading", { name: "Vitres adaptées", exact: true }),
+      .getByRole("heading", { name: /Vitres adaptées/ }),
   ).toHaveCount(1);
   await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
 });

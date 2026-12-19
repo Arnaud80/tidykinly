@@ -14,6 +14,7 @@ create table private.memberships (
  role text not null check (role in ('owner','adult','child')),
  can_validate boolean not null default false,
  can_configure boolean not null default false,
+ can_admin boolean not null default false,
  -- One account may hold several household memberships; actions resolve the
  -- active household through private.active_membership(), not a single row.
  created_at timestamptz not null default now(),
@@ -60,7 +61,10 @@ begin
  select state into s from private.households where id=m.household_id for update;
  s=jsonb_set(s,'{completions}',coalesce((select jsonb_agg(case when c->>'status'='provisional' and (c->>'createdAt')::timestamptz+interval '72 hours'<=now() then jsonb_set(c,'{status}','"validated"') else c end) from jsonb_array_elements(s->'completions') c),'[]'));
  update private.households set state=s where id=m.household_id;
- return s || jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));
+ -- Keep account and household-admin metadata derived from trusted memberships,
+ -- including rows created before the admin flag was introduced.
+ s=jsonb_set(s,'{members}',coalesce((select jsonb_agg(case when mm.id is not null then jsonb_set(jsonb_set(x,'{canAdmin}',to_jsonb(mm.role='owner' or mm.can_admin)),'{accountLinked}',to_jsonb(mm.user_id is not null)) else x end) from jsonb_array_elements(s->'members') x left join private.memberships mm on mm.id=(x->>'id')::uuid and mm.household_id=m.household_id),'[]'));
+ return s || jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canAdmin',m.role='owner' or m.can_admin,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));
 end $$;
 create function private.action(action text,payload jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -80,12 +84,12 @@ begin
   hid=gen_random_uuid(); mid=gen_random_uuid();
   -- Start with a configurable catalog, without initial points or clean dates.
   seed='{"timezone":"Europe/Paris","initial":{},"completions":[],"rooms":[{"id":"living","name":{"fr":"Salon","en":"Living room"},"icon":"🛋️"},{"id":"bedroom","name":{"fr":"Chambre","en":"Bedroom"},"icon":"🛏️"},{"id":"kitchen","name":{"fr":"Cuisine","en":"Kitchen"},"icon":"🍲"},{"id":"bathroom","name":{"fr":"Salle de bain","en":"Bathroom"},"icon":"🛁"}],"tasks":[{"id":"vacuum","name":{"fr":"Passer l’aspirateur","en":"Vacuum the floor"},"roomIds":["living","bedroom"],"difficulty":3,"minutes":20,"frequencyDays":7,"factor":3},{"id":"counter","name":{"fr":"Nettoyer le plan de travail","en":"Clean the kitchen counter"},"roomIds":["kitchen"],"difficulty":2,"minutes":10,"frequencyDays":1,"factor":4},{"id":"bath","name":{"fr":"Nettoyer la salle de bain","en":"Clean the bathroom"},"roomIds":["bathroom"],"difficulty":3,"minutes":25,"frequencyDays":7,"factor":4}]}'::jsonb;
-  s=seed||jsonb_build_object('householdId',hid,'name',trim(payload->>'name'),'currentMemberId',mid,'members',jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','owner','canValidate',true,'avatar',upper(left(trim(payload->>'memberName'),1)))));
+  s=seed||jsonb_build_object('householdId',hid,'name',trim(payload->>'name'),'currentMemberId',mid,'members',jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','owner','canValidate',true,'canAdmin',true,'accountLinked',true,'avatar',upper(left(trim(payload->>'memberName'),1)))));
   insert into private.households(id,state) values(hid,s);
   insert into private.memberships(id,household_id,user_id,role,can_validate) values(mid,hid,auth.uid(),'owner',true);
   insert into private.user_settings(user_id,active_household_id) values(auth.uid(),hid)
    on conflict(user_id) do update set active_household_id=excluded.active_household_id;
-  return s||jsonb_build_object('households',private.my_households());
+  return s||jsonb_build_object('households',private.my_households(),'currentMemberId',mid,'canAdmin',true);
  end if;
  if m.id is null then raise exception 'not_member'; end if;
  select state into s from private.households where id=m.household_id for update;
@@ -136,7 +140,7 @@ begin
   if length(trim(payload->>'name')) not between 1 and 60 or payload->>'name' is null or coalesce(payload->>'role','') not in ('adult','child') then raise exception 'invalid_member'; end if;
   mid=gen_random_uuid();
   insert into private.memberships(id,household_id,role) values(mid,m.household_id,payload->>'role');
-  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'name'),'role',payload->>'role','canValidate',false,'avatar',upper(left(trim(payload->>'name'),1)))));
+  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'name'),'role',payload->>'role','canValidate',false,'canAdmin',false,'accountLinked',false,'avatar',upper(left(trim(payload->>'name'),1)))));
  elsif action='initialize' then
   if m.role<>'owner' then raise exception 'forbidden'; end if;
   rid=payload->>'roomId';
@@ -147,7 +151,7 @@ begin
  elsif action='declare' then
   if coalesce(payload->>'requestId','')='' then raise exception 'invalid_request'; end if;
   select c into existing from jsonb_array_elements(s->'completions') c where c->>'requestId'=payload->>'requestId';
-  if existing is not null then return s||jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure)); end if;
+  if existing is not null then return s||jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canAdmin',m.role='owner' or m.can_admin,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure)); end if;
   tid=payload->>'taskId';
   select t into task from jsonb_array_elements(s->'tasks') t where t->>'id'=tid;
   performer=(payload->>'performerId')::uuid;
@@ -165,6 +169,36 @@ begin
   new_status=case when performer=m.id then 'provisional' else 'validated' end;
   entry=jsonb_build_object('id',gen_random_uuid(),'requestId',payload->>'requestId','taskId',tid,'performerId',performer,'authorId',m.id,'roomIds',selected,'performedAt',to_char(performed at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'createdAt',to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'minutes',mins,'points',difficulty*mins,'status',new_status);
   s=jsonb_set(s,'{completions}',(s->'completions')||jsonb_build_array(entry));
+ elsif action in ('room-icon-save','task-icon-save') then
+  if m.role<>'owner' and not m.can_admin then raise exception 'forbidden'; end if;
+  if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+  if action='room-icon-save' then
+   rid=payload->>'id';
+   select x into existing from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false);
+   if existing is null then raise exception 'invalid_room'; end if;
+   existing=jsonb_set(existing,'{icon}',to_jsonb(trim(payload->>'icon')));
+   s=jsonb_set(s,'{rooms}',(select jsonb_agg(case when x->>'id'=rid then existing else x end) from jsonb_array_elements(s->'rooms') x));
+  else
+   tid=payload->>'id';
+   select x into task from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce((x->>'archived')::boolean,false);
+   if task is null then raise exception 'task_not_found'; end if;
+   task=jsonb_set(task,'{icon}',to_jsonb(trim(payload->>'icon')));
+   s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when x->>'id'=tid then task else x end) from jsonb_array_elements(s->'tasks') x));
+  end if;
+ elsif action='admin-save' then
+  -- Household admins are connected adult members; ownership cannot be delegated.
+  if m.role<>'owner' and not m.can_admin then raise exception 'forbidden'; end if;
+  if payload->>'memberId' is null or jsonb_typeof(payload->'canAdmin') is distinct from 'boolean' then raise exception 'invalid_admin'; end if;
+  mid=(payload->>'memberId')::uuid;
+  if not exists(select 1 from private.memberships where id=mid and household_id=m.household_id and role='adult' and user_id is not null) then raise exception 'invalid_admin'; end if;
+  update private.memberships set can_admin=(payload->>'canAdmin')::boolean where id=mid and household_id=m.household_id;
+  s=jsonb_set(s,'{members}',(select jsonb_agg(case when x->>'id'=mid::text then jsonb_set(jsonb_set(x,'{canAdmin}',to_jsonb((payload->>'canAdmin')::boolean)),'{accountLinked}',to_jsonb(true)) else x end) from jsonb_array_elements(s->'members') x));
+ elsif action='completion-delete' then
+  -- Authors may delete their own entries; household admins may delete any entry.
+  select c into entry from jsonb_array_elements(s->'completions') c where c->>'id'=payload->>'id';
+  if entry is null then raise exception 'invalid_completion'; end if;
+  if entry->>'authorId'<>m.id::text and not (m.role='owner' or m.can_admin) then raise exception 'forbidden'; end if;
+  s=jsonb_set(s,'{completions}',coalesce((select jsonb_agg(c) from jsonb_array_elements(s->'completions') c where c->>'id'<>entry->>'id'),'[]'));
  elsif action='status' then
   if m.role<>'owner' and not m.can_validate then raise exception 'forbidden'; end if;
   select c into entry from jsonb_array_elements(s->'completions') c where c->>'id'=payload->>'id';
@@ -189,7 +223,7 @@ begin
   s=jsonb_set(s,'{members}',(select jsonb_agg(case when x->>'id'=m.id::text then jsonb_set(x,'{rejectedSeenAt}',to_jsonb(to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))) else x end) from jsonb_array_elements(s->'members') x));
  else raise exception 'unknown_action'; end if;
  update private.households set state=s where id=m.household_id;
- return s||jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));
+ return s||jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canAdmin',m.role='owner' or m.can_admin,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));
 end $$;
 -- Explicit household switch: membership is checked, then the selection persists.
 create function private.switch_household(hid uuid) returns jsonb
