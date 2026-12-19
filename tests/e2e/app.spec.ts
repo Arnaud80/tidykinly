@@ -26,8 +26,16 @@ for (const lang of ["fr", "en"] as const) {
     page,
   }) => {
     if (en) await page.locator("#language").click();
-    await page.locator("[data-room=living]").click();
-    await page.getByRole("dialog").locator("[data-task=vacuum]").click();
+    await expect(page.locator(".room-action")).toHaveCount(0);
+    await page.locator('[data-room="living"] .cleanliness-room-name strong').click();
+    await expect(page.locator("#room-details-living")).toBeVisible();
+    const taskAction = page.locator("#room-details-living .task-action").first();
+    await expect(taskAction).toBeVisible();
+    expect(await taskAction.evaluate((element) => element.tagName)).toBe("BUTTON");
+    await expect(taskAction).toContainText("%");
+    await expect(page.locator("#room-details-living .execution-need")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.locator("#room-details-living [data-task=vacuum]").click();
     const d = page.getByRole("dialog");
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(1);
     await expect(d.locator("#point-preview")).toHaveText(
@@ -201,6 +209,7 @@ for (const lang of ["fr", "en"] as const) {
 test("declaration for a child is immediately validated and cancellation removes points", async ({
   page,
 }) => {
+  await page.locator("[data-page=tasks]").click();
   await page.locator("[data-task=vacuum]").first().click();
   const d = page.getByRole("dialog");
   await d.locator("[data-select-all]").click();

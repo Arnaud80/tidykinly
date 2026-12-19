@@ -457,8 +457,11 @@ main {
   flex-shrink: 0;
   font-size: 2rem;
 }
-.task-copy {
+.task-card-body {
   flex: 1;
+  min-width: 0;
+}
+.task-copy {
   min-width: 0;
 }
 .task-copy strong {
@@ -471,13 +474,33 @@ main {
   margin-top: 5px;
   font-size: 0.8rem;
 }
-.task-due {
-  font-size: 0.75rem;
-  color: #956732;
+.task-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  margin-top: 8px;
+  padding: 7px 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
 }
-.plus {
-  font-size: 1.5rem;
-  color: #6c7758;
+.task-action.is-due {
+  color: #85430d;
+  background: #fff0d3;
+}
+.task-action.is-done {
+  color: var(--color-clean);
+  background: #e8f0df;
+}
+.task-action.is-due:hover {
+  background: #f6dfb2;
+}
+.task-action.is-done:hover {
+  background: #d9e9cc;
 }
 footer {
   font-size: 0.75rem;
@@ -764,9 +787,6 @@ body:has(dialog) {
     width: 45px;
     height: 55px;
     font-size: 1.5rem;
-  }
-  .task-card .plus {
-    display: none;
   }
   .task-card .points {
     font-size: 0.75rem;

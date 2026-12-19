@@ -37,17 +37,21 @@ import {
   nextDue,
   ranking,
   roomScore,
+  roomTaskNeed,
+  taskDueDate,
+  taskNeed,
   scoreStatus,
   trophies,
   type State,
+  type Task,
 } from "./domain.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
 import {
   companion,
   roomCleanliness,
-  cleanlinessIndicator,
   motionButton,
 } from "./ui/cleanliness.ts";
+import { taskActionButton } from "./ui/task-action.ts";
 import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
 import { foldToggle } from "./ui/fold.ts";
 import { messages, type Lang } from "./i18n.ts";
@@ -118,6 +122,7 @@ let editingRoomType = "";
 let editingTemplateId = "",
   editingRoomId = "",
   selectedRoom = "",
+  expandedRoomId = "",
   editingCompletionId = "";
 async function refreshCatalog() {
   try {
@@ -248,28 +253,81 @@ function board() {
   const rows = ranking(state, period);
   return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["week", "month", "year"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
 }
+function taskIsDue(task: Task, roomId: string, now: number) {
+  const at = latest(state, task.id, roomId);
+  const config = configFor(task, roomId);
+  return (
+    !at ||
+    (!!config?.frequencyDays && nextDue(at, config) <= now)
+  );
+}
 function tasks() {
+  const now = Date.now();
   return listedTasks(state, lang)
     .filter((task) => configuredRooms(state, task).length)
     .map((task) => {
       const roomIds = configuredRooms(state, task).map((r) => r.id);
       const total = taskTotals(state, task);
-      const due = roomIds.filter(
-        (id) =>
-          !latest(state, task.id, id) ||
-          (configFor(task, id)?.frequencyDays &&
-            nextDue(latest(state, task.id, id)!, configFor(task, id)!) <=
-              Date.now()),
-      );
-      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due ${due.length ? "is-due" : "is-done"}">${due.length ? t("due") : t("done")}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
+      const due = roomIds.filter((id) => taskIsDue(task, id, now));
+      return {
+        task,
+        roomIds,
+        total,
+        due,
+        need: taskNeed(state, task, now),
+        dueAt: Math.min(
+          ...roomIds.map((id) => taskDueDate(state, task, id) ?? 0),
+        ),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.need - a.need ||
+        a.dueAt - b.dueAt ||
+        String(a.task.name[lang] ?? "").localeCompare(
+          String(b.task.name[lang] ?? ""),
+        ),
+    )
+    .map(({ task, roomIds, total, due, need }) => {
+      return `<article class="task-card"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><div class="task-card-body"><div class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small></div>${taskActionButton({ id: task.id, name: task.name[lang] ?? t("awaitingTranslation"), due: due.length > 0, need, lang })}</div><span class="points">${total.points} pts</span></article>`;
     })
     .join("");
+}
+function roomDetails(roomId: string) {
+  const now = Date.now();
+  const roomTasks = listedTasks(state, lang)
+    .filter((task) =>
+      configuredRooms(state, task).some((room) => room.id === roomId),
+    )
+    .map((task) => ({
+      task,
+      need: roomTaskNeed(state, task, roomId, now),
+      dueDate: taskDueDate(state, task, roomId),
+      isDue: taskIsDue(task, roomId, now),
+    }))
+    .sort(
+      (a, b) =>
+        b.need - a.need ||
+        (a.dueDate ?? 0) - (b.dueDate ?? 0) ||
+        String(a.task.name[lang] ?? "").localeCompare(
+          String(b.task.name[lang] ?? ""),
+        ),
+    );
+  const list = roomTasks.length
+    ? `<ul class="room-tasks room-task-details">${roomTasks
+        .map(
+          ({ task, need, dueDate, isDue }) =>
+            `<li><div class="room-task-copy"><strong>${label(task.name)}</strong><small>${dueDate === null ? t("unknown") : esc(dateText(new Date(dueDate).toISOString()))}</small></div>${taskActionButton({ id: task.id, name: task.name[lang] ?? t("awaitingTranslation"), due: isDue, need, lang, roomId })}</li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="muted">${t("noRoomTasks")}</p>`;
+  return `${list}${owner() ? `<div class="room-initialize"><p class="muted">${t("initHelp")}</p><button class="primary" data-initialize="${esc(roomId)}">${t("initialize")}</button></div>` : ""}`;
 }
 function home() {
   const rooms = activeRooms(state),
     score = houseScore(state),
     known = rooms.length;
-  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section class="suggestions home-tasks"><div class="section-heading"><h2>${t("allTasks")}</h2><div class="section-actions"><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button><button class="text-button" data-page="tasks">${lang === "fr" ? "Tout voir" : "View all"}</button></div></div><div class="task-grid">${tasks()}</div></section><section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang)).join("")}</div></section></div>${board()}</div>`;
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, known, rooms.length, lang)}<section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang, { expanded: expandedRoomId === r.id, details: expandedRoomId === r.id ? roomDetails(r.id) : "" })).join("")}</div></section></div>${board()}</div>`;
 }
 function historyEntries() {
   // "all" shows the whole household history; otherwise filter by performer.
@@ -500,21 +558,6 @@ function dialog() {
     body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t(pendingInvite && invitedEmail && invitationCanConfirm ? "invitedSignupHelp" : "signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${!signup && (pendingInvite || wantsInvitation) ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required value="${esc(pendingInvite ? invitedEmail : "")}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${pendingInvite && invitedEmail ? `<label for="auth-name">${t("yourName")}<input id="auth-name" name="memberName" maxlength="60" autocomplete="given-name" required></label>` : ""}${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(pendingInvite && invitedEmail ? (signup ? "signupJoin" : "signinJoin") : signup ? "signup" : "connect")}</button></div></form>${!signup ? `<button type="button" class="text-button recovery-back" data-recovery-request>${t("forgotPassword")}</button>` : ""}<p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
     body = setupBody();
-  } else if (modal.startsWith("room:")) {
-    const id = modal.split(":")[1],
-      r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${cleanlinessIndicator(roomScore(state, id), r.name[lang] || t("unknown"), lang)}<ul class="room-tasks">${listedTasks(
-      state,
-      lang,
-    )
-      .filter((task) => task.roomIds.includes(id))
-      .map(
-        (task) =>
-          `<li><strong>${label(task.name)}</strong><small>${latest(state, task.id, id) ? esc(dateText(new Date(nextDue(latest(state, task.id, id)!, configFor(task, id)!)).toISOString())) : t("unknown")}</small><button data-task="${task.id}" data-from-room="${id}">${t("declare")}</button></li>`,
-      )
-      .join(
-        "",
-      )}</ul>${owner() ? `<p>${t("initHelp")}</p><button class="primary" data-initialize="${id}">${t("initialize")}</button>` : ""}`;
   }
   return `<dialog open aria-modal="true" aria-labelledby="dialog-title"><button class="close" data-close aria-label="${t("back")}">×</button><div>${body.replace("<h2>", '<h2 id="dialog-title">')}</div></dialog><div class="backdrop"></div>`;
 }
@@ -1145,8 +1188,9 @@ function bind() {
     .forEach((b) => (b.onclick = close));
   document.querySelectorAll<HTMLButtonElement>("[data-room]").forEach(
     (b) =>
-      (b.onclick = async () => {
-        modal = `room:${b.dataset.room}`;
+      (b.onclick = () => {
+        expandedRoomId = expandedRoomId === b.dataset.room ? "" : b.dataset.room!;
+        modal = "";
         render();
       }),
   );
