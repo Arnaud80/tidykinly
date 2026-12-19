@@ -3,6 +3,9 @@ export const cleanlinessCopy = {
     title: "Propreté du foyer",
     rooms: "Les pièces",
     open: "Ouvrir",
+    need: "Besoin d’exécution",
+    expand: "Déplier",
+    collapse: "Replier",
     unknownHelp: "Renseignez une pièce pour découvrir l’état du foyer.",
     partial: "Les pièces non renseignées sont exclues de la moyenne.",
     coverage: (known: number, total: number) =>
@@ -30,6 +33,9 @@ export const cleanlinessCopy = {
     title: "Household cleanliness",
     rooms: "Rooms",
     open: "Open",
+    need: "Execution need",
+    expand: "Expand",
+    collapse: "Collapse",
     unknownHelp: "Assess a room to discover how your household is doing.",
     partial: "Unassessed rooms are excluded from the average.",
     coverage: (known: number, total: number) =>

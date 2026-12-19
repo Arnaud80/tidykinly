@@ -23,12 +23,18 @@ export function roomCleanliness(
   room: Pick<Room, "id" | "name" | "icon">,
   score: number | null,
   lang: Lang,
+  options?: { expanded?: boolean; details?: string },
 ) {
   const c = cleanlinessCopy[lang],
     name =
       room.name[lang] ||
-      (lang === "fr" ? "Traduction en attente" : "Awaiting translation");
-  return `<article class="cleanliness-room"><span class="cleanliness-icon" aria-hidden="true">${esc(room.icon)}</span><div class="cleanliness-room-content"><div class="cleanliness-room-name"><strong>${esc(name)}</strong><small>${score === null ? c.states.unknown : `${Math.round(score)} % · ${c.states[scoreStatus(score)]}`}</small></div>${cleanlinessMeter(score, name, lang)}</div><button class="room-action" data-room="${esc(room.id)}" aria-label="${c.open} : ${esc(name)}">${score === null ? "+" : "⋯"}</button></article>`;
+      (lang === "fr" ? "Traduction en attente" : "Awaiting translation"),
+    expanded = options?.expanded ?? false,
+    detailsId = `room-details-${room.id}`,
+    disclosure = options
+      ? `aria-expanded="${expanded}"${expanded ? ` aria-controls="${esc(detailsId)}"` : ""}`
+      : "";
+  return `<article class="cleanliness-room${options ? " is-expandable" : ""}${expanded ? " is-expanded" : ""}"><button type="button" class="room-toggle" data-room="${esc(room.id)}" ${disclosure} aria-label="${options ? (expanded ? c.collapse : c.expand) : c.open} : ${esc(name)}"><span class="cleanliness-icon" aria-hidden="true">${esc(room.icon)}</span><span class="cleanliness-room-content"><span class="cleanliness-room-name"><strong>${esc(name)}</strong><small>${score === null ? c.states.unknown : `${Math.round(score)} % · ${c.states[scoreStatus(score)]}`}</small></span>${cleanlinessMeter(score, name, lang)}</span></button>${expanded && options ? `<div class="room-details" id="${esc(detailsId)}">${options.details ?? ""}</div>` : ""}</article>`;
 }
 export function companion(
   score: number | null,
