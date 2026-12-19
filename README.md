@@ -200,6 +200,15 @@ trusted totals. Each new completion stores its per-room settings and points.
 Authors can correct their provisional completions. Existing validation, rejection,
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
 
+The connected home does not duplicate the household task list; it remains in the
+**Tasks** menu. Click a room card to expand it and see its tasks, task action buttons styled as “To do” / “Done” pills
+with percentages and localized accessible labels, plus declaration/initialization
+actions. Need grows from 0% after a completion to 100% at the next due date and
+stays there while overdue. One-off
+tasks are needed until completed. Multi-room tasks use their most urgent room;
+the Tasks page and expanded room lists sort by descending need, then earliest
+due date. This presentation does not change the cleanliness score.
+
 ### Multiple households per account — 0.16.0
 
 An account can manage its own household and take part in other households at the
