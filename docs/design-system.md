@@ -886,7 +886,7 @@ services hébergés restent inchangés jusqu’à l’approbation de cette direc
 
 - Le porteur demande une boucle locale rapide : modifications, contrôles ciblés, URL pour sa recette, puis GitHub/CI après son acceptation locale. Ne plus retarder la remise de la préproduction pour attendre une suite complète ou la CI.
 - Autorisation de supprimer les éléments obsolètes et leurs données pour assainir code et base ; ne pas effacer les comptes, rôles, foyers ou contributions utiles à l’application sous prétexte de nettoyage. Préparer/appliquer localement les suppressions ciblées d’images, quotas et clés de thème ; les changements hébergés restent dans une livraison explicitement autorisée.
-- Pièces sur deux colonnes lorsque la largeur le permet, une colonne sur écran étroit. Tâches au-dessus des pièces ; badges explicites et contrastés « À faire » / « Fait ». Limite portée à 20 pièces actives, contrôlée et sérialisée côté serveur.
+- Pièces sur deux colonnes lorsque la largeur le permet, une colonne sur écran étroit. L’accueil ne duplique pas les tâches du foyer ; une pièce dépliée occupe toute la largeur de la grille et affiche les besoins d’exécution triés. La page « Tâches » conserve les badges explicites et contrastés « À faire » / « Fait » et trie par besoin décroissant. Limite portée à 20 pièces actives, contrôlée et sérialisée côté serveur.
 - Nouvelle page « Mon compte » : modification du prénom personnel (maximum 60 caractères) et du nom de son foyer (maximum 80, responsable uniquement), informations du compte, e-mail vérifié, fournisseurs de connexion et accès aux changements sécurisés d’e-mail et de mot de passe. Une proposition de ces nouveaux écrans est requise avant intégration visuelle.
 - Basculer explicitement entre mode utilisateur et mode Administrateur pour les comptes présents dans la table privée des administrateurs. Les fonctions existantes de gestion des modèles/types de pièces passent dans ce mode distinct ; le bouton ne modifie aucun droit serveur.
 - Administrateur constaté par lecture des bases : `arnaud@duhamel.biz` (hébergé et local). `camille@tidykinly.invalid` reste administrateur fictif local. `arnaud+tidykinly@duhamel.biz` désigne le destinataire CI/CD documenté, pas l’identité de connexion constatée.
@@ -924,3 +924,13 @@ and declaration previews show exact values. Round the combined score once.
 Earlier five-level difficulty mockups are archived.
 
 Place each linked effort hint immediately below its slider ticks in every editor.
+
+### Task priority and room disclosure — December 19, 2026
+
+The connected home no longer repeats the household task list. Room disclosure
+uses the whole shared cleanliness card as a keyboard-accessible button with
+`aria-expanded` and no separate “+” action, a full-width expanded
+row and shared task action buttons styled as “To do” / “Done” pills with percentages and accessible labels. Task and
+room lists sort by descending execution need, then by the earliest due date. Declaration and owner room
+initialization remain available in the expanded content. FR/EN desktop and
+mobile checks cover the changed journey; no hosted deployment is included.

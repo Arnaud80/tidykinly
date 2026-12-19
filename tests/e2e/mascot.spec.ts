@@ -50,15 +50,19 @@ for (const lang of ["fr", "en"] as const)
       const id = loaded.data.householdId;
       await expect(page.locator(".companion-card .house-mascot")).toBeVisible();
       // Every room shows a score: no room stays without a meter.
-      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
+      await expect(page.locator(".cleanliness-room-content meter")).toHaveCount(5);
       await expect(
         page.locator(".cleanliness-rooms .unknown-rail"),
       ).toHaveCount(0);
       const columns = await page.locator(".cleanliness-rooms").evaluate(node => getComputedStyle(node).gridTemplateColumns.split(" ").length);
       expect(columns).toBe(info.project.name === "mobile" ? 1 : 2);
-      expect(await page.locator(".home-tasks").evaluate(node => Boolean(node.compareDocumentPosition(document.querySelector(".cleanliness-rooms")!) & Node.DOCUMENT_POSITION_FOLLOWING))).toBe(true);
-      await expect(page.locator(".task-due.is-due").first()).toHaveText(lang === "fr" ? "À faire" : "To do");
-      await expect(page.locator(".task-due.is-done").first()).toHaveText(lang === "fr" ? "Fait" : "Done");
+      await expect(page.locator(".home-tasks")).toHaveCount(0);
+      await page.locator("[data-page=tasks]").click();
+      await expect(page.locator(".task-action.is-due").first()).toContainText(lang === "fr" ? "À faire" : "To do");
+      await expect(page.locator(".task-action.is-due").first()).toContainText("%");
+      await expect(page.locator(".task-action.is-done").first()).toContainText(lang === "fr" ? "Fait" : "Done");
+      await expect(page.locator(".task-action.is-done").first()).toContainText("%");
+      await page.locator("[data-page=home]").click();
       await page.screenshot({
         path: `test-results/live-mascot-${lang}-${info.project.name}.png`,
         fullPage: true,
@@ -80,12 +84,12 @@ for (const lang of ["fr", "en"] as const)
           .evaluate((node) => getComputedStyle(node).animationPlayState),
       ).toBe("paused");
       await page.locator("[data-room=bathroom]").click();
-      await expect(
-        page.getByRole("dialog").locator(".unknown-rail"),
-      ).toHaveCount(0);
+      await expect(page.locator("#room-details-bathroom")).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       await page.locator("[data-initialize=bathroom]").click();
-      await expect(page.getByRole("dialog")).not.toBeVisible();
-      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page.locator("#room-details-bathroom")).toBeVisible();
+      await expect(page.locator(".cleanliness-room-content meter")).toHaveCount(5);
       await expect(page.locator(".coverage")).toContainText(
         lang === "fr" ? "5 pièces renseignées sur 5" : "5 of 5 rooms assessed",
       );
@@ -117,7 +121,7 @@ for (const lang of ["fr", "en"] as const)
         /clean/,
       );
       await expect(page.locator(".cleanliness-score strong")).toHaveText("100");
-      await expect(page.locator(".cleanliness-rooms meter")).toHaveCount(5);
+      await expect(page.locator(".cleanliness-room-content meter")).toHaveCount(5);
       await page.locator("[data-page=settings]").click();
       await expect(
         page.locator("[data-theme],#house-image-settings,#house-image-form"),

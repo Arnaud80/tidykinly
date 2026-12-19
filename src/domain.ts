@@ -573,8 +573,43 @@ export function nextDue(from: string, config: TaskConfig): number {
   }
   return base + days * DAY;
 }
+// The need of one task/room assignment grows from 0 % just after a completion
+// to 100 % at its next due date. Overdue assignments stay at 100 %. One-off
+// tasks need execution once and are done after their latest active completion.
+export function roomTaskNeed(
+  state: State,
+  task: Task,
+  roomId: string,
+  now = Date.now(),
+): number {
+  const config = configFor(task, roomId);
+  if (!config) return 0;
+  const at = latest(state, task.id, roomId);
+  if (!config.frequencyDays) return at ? 0 : 100;
+  if (!at) return 100;
+  const from = Date.parse(at);
+  const period = Math.max(1, nextDue(at, config) - from);
+  return Math.min(100, Math.max(0, ((now - from) / period) * 100));
+}
+export function taskDueDate(
+  state: State,
+  task: Task,
+  roomId: string,
+): number | null {
+  const config = configFor(task, roomId);
+  const at = latest(state, task.id, roomId);
+  return config && at ? nextDue(at, config) : null;
+}
 export function configuredRooms(state: State, task: Task): Room[] {
   return activeRooms(state).filter((room) => !!configFor(task, room.id));
+}
+// A multi-room task is as urgent as its most urgent room: declaring it can
+// address that room immediately. The due-date tie-breaker is handled by the UI.
+export function taskNeed(state: State, task: Task, now = Date.now()): number {
+  const needs = configuredRooms(state, task).map((room) =>
+    roomTaskNeed(state, task, room.id, now),
+  );
+  return needs.length ? Math.max(...needs) : 0;
 }
 export function taskTotals(
   state: State,
