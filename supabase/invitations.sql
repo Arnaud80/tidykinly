@@ -54,7 +54,7 @@ begin
   insert into private.memberships(id,household_id,user_id,role) values(mid,inv.household_id,auth.uid(),'adult');
   insert into private.user_settings(user_id,active_household_id) values(auth.uid(),inv.household_id)
    on conflict(user_id) do update set active_household_id=excluded.active_household_id;
-  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','adult','canValidate',false,'avatar',upper(left(trim(payload->>'memberName'),1)))));
+  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','adult','canValidate',false,'canAdmin',false,'accountLinked',true,'avatar',upper(left(trim(payload->>'memberName'),1)))));
   update private.households set state=s where id=inv.household_id;
   if inv.kind='email' then update private.household_invites set accepted_by=auth.uid(),accepted_at=now() where id=inv.id; end if;
   return s||jsonb_build_object('households',private.my_households(),'currentMemberId',mid,'canConfigureTasks',false);

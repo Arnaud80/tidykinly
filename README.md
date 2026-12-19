@@ -1,4 +1,4 @@
-# Tidykinly — 0.12.0
+# Tidykinly — 0.20.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -18,10 +18,11 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
 2. Implement locally, check only new or changed behavior and inspect the
    affected FR/EN desktop/mobile UI. Start/reuse the local server and give the
    owner its URL immediately. Do not wait for a full suite or CI before testing.
-3. Defer all regression tests (TNR), even targeted ones, until the owner explicitly
-   requests preproduction. Once locally accepted and requested for preproduction, run
-   the full release checks, push the branch, open a PR into `develop` and wait for
-   `Quality`. Keep the working branch until production verification. A separate
+3. Defer the full regression suite (TNR) until the owner explicitly requests
+   preproduction. Once locally accepted and requested for preproduction, push the
+   branch, open a PR into `develop` and wait for `Quality`. The CI runs the full
+   release checks in a clean environment; do not duplicate the full TNR locally
+   before the push. Keep the working branch until production verification. A separate
    explicit production approval is required for promotion or hosted changes.
    After approval, open a promotion PR from the repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
@@ -42,6 +43,8 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
    normal push. If the branches have diverged, preserve the additional
    changes and reconcile them before cleanup. Confirm that both remote
    branches have the same commit, then delete the delivered working branches.
+
+**Version rule:** For every feature or release iteration, bump SemVer before committing or pushing. Update `package.json` and `package-lock.json` together, align current README/PRD version references, and verify `src/version.ts` exposes the new version. Use patch for fixes, minor for features, and major only with explicit owner approval; never push an unchanged version.
 
 Only the synchronization in step 6 uses a direct update to a shared branch.
 GitHub automatic head-branch deletion is disabled to preserve `develop` and
@@ -154,7 +157,7 @@ npm audit --audit-level=low
 
 The tests cover domain rules, embedded PostgreSQL permissions, translation jobs, real local Auth/RPC flows, and desktop/mobile Chromium. Safari and Firefox remain to be verified.
 
-GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The Quality workflow cancels superseded runs per ref, starts the Docker stack in the background while the browser install and unit/build checks run, and caches the Playwright browsers and the Supabase Docker images between runs; the e2e suite runs with two workers on the 2-vCPU CI runners. Pull-request runs skip the `@en-flow`-tagged English scenario duplicates (FR scenarios and the dedicated localization specs still run); pushes to `develop` and `main` always run the full suite. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
+GitHub Actions builds its own disposable Docker stack and runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit. No hosted database credentials are needed in CI. After validating the production PR source, the Quality workflow runs `unit-build`, `audit` and `e2e` in parallel; the aggregate `verify` job preserves the branch-protection status. It cancels superseded runs per ref, starts the Docker stack in the background while the browser install runs, and caches the Playwright browsers and Supabase Docker images between runs; the e2e suite runs with two workers on the 2-vCPU CI runners. Pull-request runs skip the `@en-flow`-tagged English scenario duplicates (FR scenarios and the dedicated localization specs still run); pushes to `develop` and `main` always run the full suite. Local iterations use targeted checks and owner review; the full TNR is delegated to Quality after an explicit preproduction request instead of being duplicated locally. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
 
 ## Task catalog, rooms and per-room settings
 
@@ -175,7 +178,8 @@ the combined score once, with halves rounded up. Impact stays on a 0–5 scale,
 where 0 means no cleanliness impact.
 The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`,
 `supabase/migrations/20261212160000_validator_completion_corrections.sql` and
-`supabase/migrations/20261212220000_declaration_comfort.sql` after the snapshots.
+`supabase/migrations/20261212220000_declaration_comfort.sql` and
+`supabase/migrations/20261219160000_household_admin_completion.sql` after the snapshots.
 The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
 to 3 once, retaining the `difficulty` JSON key and historical completions.
 The declaration-comfort migration sets a recurring task’s baseline date at
@@ -201,13 +205,36 @@ Authors can correct their provisional completions. Existing validation, rejectio
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
 
 The connected home does not duplicate the household task list; it remains in the
-**Tasks** menu. Click a room card to expand it and see its tasks, task action buttons styled as “To do” / “Done” pills
-with percentages and localized accessible labels, plus declaration/initialization
-actions. Need grows from 0% after a completion to 100% at the next due date and
-stays there while overdue. One-off
-tasks are needed until completed. Multi-room tasks use their most urgent room;
-the Tasks page and expanded room lists sort by descending need, then earliest
-due date. This presentation does not change the cleanliness score.
+**Tasks** menu. Click a room card to expand it and see its tasks. Task action
+buttons are labeled “Do it now” when the task is due or overdue in at least one
+configured room and “To plan” otherwise, with percentages and localized
+accessible labels, plus declaration/initialization actions. The entire task card
+is a single button, and room task cards and Tasks page cards share the same
+structure and alignment. Need grows from 0%
+after a completion to 100% at the next due date and stays there while overdue.
+One-off tasks are needed until completed. Multi-room tasks use their most urgent
+room; the Tasks page and expanded room lists sort by descending need, then
+earliest due date. Home rooms are sorted by cleanliness and then by task need.
+Room-card action buttons show the room cleanliness percentage with a labelled
+due date; the Tasks page shows the average cleanliness of configured rooms for a
+multi-room task. Execution need determines the necessity label and is also used
+for sorting and priority. The home coverage counter is removed.
+
+### Household administration and iteration prototype
+
+The household owner can designate connected adult members as household
+administrators. Administrators can designate or revoke other adults, manage
+room and task icons, and delete completions. These permissions are separate
+from the existing task-configuration and validation flags; ownership and
+account-less/child profiles cannot be delegated. Authors can delete their own
+completions, while household administrators can delete any household completion
+after confirmation. Deletion recalculates points, ranking, trophies, cleanliness
+and duplicate checks.
+
+The ranking includes a Day filter. The single FR/EN prototype for the cumulative
+chart and room/task icon selectors is at
+`/maquettes/household-iteration/`; the approved prototype is integrated locally and retained as an archive. The
+incremental migration is `20261219160000_household_admin_completion.sql`.
 
 ### Multiple households per account — 0.16.0
 
@@ -672,7 +699,7 @@ provider preferences are preserved independently of this release.
 
 Local acceptance now precedes GitHub push/full CI. Run only the checks relevant
 to the iteration, keep the server available, and give the owner the URL promptly.
-After local acceptance and an explicit preproduction request, run release-wide checks and update the develop PR. The
+After local acceptance and an explicit preproduction request, push the branch and update the develop PR; Quality runs the release-wide checks. The
 previous mascot baseline passed Quality (128 browser tests) on commit 047772f;
 subsequent local feedback changes have deliberately not been pushed yet.
 

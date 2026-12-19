@@ -436,7 +436,11 @@ main {
   margin-top: 18px;
 }
 .task-card {
+  width: 100%;
+  min-width: 0;
   text-align: left;
+  color: inherit;
+  font: inherit;
   background: #fffcf6;
   border-radius: 20px;
   box-shadow: var(--button-shadow);
@@ -445,7 +449,9 @@ main {
   align-items: center;
   padding: 19px;
   border: 1px solid #e9dfd0;
-  min-width: 0;
+}
+.task-card:hover {
+  background: #f2f4e9;
 }
 .task-icon {
   display: grid;
@@ -492,14 +498,14 @@ main {
   color: #85430d;
   background: #fff0d3;
 }
-.task-action.is-done {
+.task-action.is-planned {
   color: var(--color-clean);
   background: #e8f0df;
 }
-.task-action.is-due:hover {
+.task-action-card:hover .task-action.is-due {
   background: #f6dfb2;
 }
-.task-action.is-done:hover {
+.task-action-card:hover .task-action.is-planned {
   background: #d9e9cc;
 }
 footer {
