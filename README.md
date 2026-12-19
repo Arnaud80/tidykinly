@@ -29,13 +29,21 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
    unreleased changes when it is time to synchronize it.
 4. Verify that Vercel marks the deployment for the exact `main` commit Ready,
    the production domain points to that deployment, and a smoke check passes.
-5. Fetch both branches. Verify `origin/develop` is an ancestor of
+5. Apply every pending SQL migration from `supabase/migrations/` to the hosted
+   Supabase production project **at the same time as the production
+   deployment** — for example through the Supabase MCP connector
+   (`apply_migration`) or the Management API. A deployment whose hosted
+   database has not received its migrations is incomplete. Verify the
+   migration afterwards (registered in the migration list, functions and
+   backfills behave as expected). Keep local Docker preproduction in sync the
+   same way before requesting preproduction acceptance.
+6. Fetch both branches. Verify `origin/develop` is an ancestor of
    `origin/main`, then fast-forward `develop` to `origin/main` using a
    normal push. If the branches have diverged, preserve the additional
    changes and reconcile them before cleanup. Confirm that both remote
    branches have the same commit, then delete the delivered working branches.
 
-Only the synchronization in step 5 uses a direct update to a shared branch.
+Only the synchronization in step 6 uses a direct update to a shared branch.
 GitHub automatic head-branch deletion is disabled to preserve `develop` and
 defer working-branch cleanup until production is verified.
 
