@@ -17,6 +17,9 @@ import {
   taskTotals,
   ranking,
   roomScore,
+  roomTaskNeed,
+  taskDueDate,
+  taskNeed,
   scoreStatus,
   trophies,
   listedTasks,
@@ -438,4 +441,27 @@ test("unlisted tasks stay out of catalogs but remain in lookups", () => {
   assert.equal(availableTasks(state, "fr").some((t) => t.id === "adhoc-1"), true);
   assert.equal(listedTasks(state, "fr").some((t) => t.id === "adhoc-1"), false);
   assert.equal(state.tasks.find((t) => t.id === "adhoc-1")?.name.fr, "Mettre la table");
+});
+
+test("task need follows the assignment frequency and the most urgent room", () => {
+  const state = demoState();
+  const now = Date.parse("2026-12-19T12:00:00.000Z");
+  const task = state.tasks[0];
+  state.initial = {
+    "vacuum:living": new Date(now - 3 * DAY).toISOString(),
+    "vacuum:bedroom": new Date(now - 5 * DAY).toISOString(),
+  };
+  assert.ok(Math.abs(roomTaskNeed(state, task, "living", now) - (3 / 7) * 100) < 0.001);
+  assert.ok(Math.abs(roomTaskNeed(state, task, "bedroom", now) - (5 / 7) * 100) < 0.001);
+  assert.ok(Math.abs(taskNeed(state, task, now) - (5 / 7) * 100) < 0.001);
+  assert.equal(taskDueDate(state, task, "living"), now + 4 * DAY);
+  state.initial["vacuum:living"] = new Date(now - 8 * DAY).toISOString();
+  assert.equal(roomTaskNeed(state, task, "living", now), 100);
+
+  const oneOff = { ...task, id: "one-off", frequencyDays: null, roomIds: ["living"] };
+  state.tasks.push(oneOff);
+  delete state.initial["one-off:living"];
+  assert.equal(roomTaskNeed(state, oneOff, "living", now), 100);
+  state.initial["one-off:living"] = new Date(now).toISOString();
+  assert.equal(roomTaskNeed(state, oneOff, "living", now), 0);
 });
