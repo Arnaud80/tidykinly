@@ -1,6 +1,7 @@
 import {
   activeRooms,
   canConfigureTasks,
+  canAdministerHousehold,
   availableTasks,
   suggestedRoomTasks,
   configFor,
@@ -67,16 +68,18 @@ export function taskCatalog(
 ): string {
   const t = messages[lang],
     c = roomCopy[lang],
-    editable = canConfigureTasks(state);
+    editable = canConfigureTasks(state),
+    admin = canAdministerHousehold(state);
   return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
     availableTasks(state, lang)
       .map((task) => {
-        const total = taskTotals(state, task);
-        return `<article class="catalog-task"><div><h3>${esc(task.name[lang])}</h3><p>${
+        const total = taskTotals(state, task),
+          taskIcon = task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓";
+        return `<article class="catalog-task"><div><h3>${esc(taskIcon)} ${esc(task.name[lang])}</h3><p>${
           configuredRooms(state, task)
             .map((r) => esc(r.name[lang]))
             .join(" · ") || c.noRooms
-        }</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}${task.adhoc ? `<small>${messages[lang].adhocHelp}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable ? `<div class="catalog-actions"><button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${task.adhoc ? messages[lang].promote : t.editTask}</button><button data-archive-task="${esc(task.id)}">${c.archive}</button></div>` : ""}</article>`;
+        }</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}${task.adhoc ? `<small>${messages[lang].adhocHelp}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable || admin ? `<div class="catalog-actions">${editable ? `<button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${task.adhoc ? messages[lang].promote : t.editTask}</button>` : ""}${admin ? `<button type="button" data-edit-task-icon="${esc(task.id)}" aria-label="${t.editTask} — ${c.icon} : ${esc(task.name[lang])}">${c.icon}</button>` : ""}${editable ? `<button data-archive-task="${esc(task.id)}">${c.archive}</button>` : ""}</div>` : ""}</article>`;
       })
       .join("") || `<p>${t.emptyCatalog}</p>`
   }</div></div></section>`;
