@@ -7,6 +7,7 @@ import {
   availableTasks,
   autoValidate,
   changeStatus,
+  deleteCompletion,
   declare,
   houseScore,
   initializeRoom,
@@ -14,12 +15,15 @@ import {
   nextDue,
   periodKey,
   points,
+  pointsEvolution,
   taskTotals,
   ranking,
   roomScore,
   roomTaskNeed,
+  roomsByNecessity,
   taskDueDate,
   taskNeed,
+  taskCleanliness,
   scoreStatus,
   trophies,
   listedTasks,
@@ -464,4 +468,103 @@ test("task need follows the assignment frequency and the most urgent room", () =
   assert.equal(roomTaskNeed(state, oneOff, "living", now), 100);
   state.initial["one-off:living"] = new Date(now).toISOString();
   assert.equal(roomTaskNeed(state, oneOff, "living", now), 0);
+});
+
+test("daily ranking uses the household calendar day", () => {
+  const state = demoState();
+  const performedAt = "2026-12-19T23:30:00Z";
+  state.completions = [{
+    id: "day-entry",
+    requestId: "day-request",
+    taskId: "vacuum",
+    performerId: "alex",
+    authorId: "alex",
+    roomIds: ["living"],
+    performedAt,
+    createdAt: performedAt,
+    minutes: 20,
+    points: 30,
+    status: "validated",
+  }];
+  assert.equal(periodKey(performedAt, "day", "Europe/Paris"), "2026-12-20");
+  assert.equal(ranking(state, "day", "2026-12-20T12:00:00Z").find((member) => member.id === "alex")?.points, 30);
+  assert.equal(ranking(state, "day", "2026-12-19T12:00:00Z").find((member) => member.id === "alex")?.points, 0);
+});
+
+test("rooms are ordered by cleanliness and then by task need", () => {
+  const state = demoState();
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  state.initial = {
+    "vacuum:living": new Date(now - 8 * DAY).toISOString(),
+    "vacuum:bedroom": new Date(now).toISOString(),
+    "counter:kitchen": new Date(now).toISOString(),
+    "bath:bathroom": new Date(now).toISOString(),
+    "garden-task:garden": new Date(now).toISOString(),
+  };
+  const ordered = roomsByNecessity(state, now).map((room) => room.id);
+  assert.equal(ordered[0], "living");
+  assert.ok(ordered.indexOf("living") < ordered.indexOf("bedroom"));
+});
+
+test("authors and household admins can delete completions, other members cannot", () => {
+  const authorState = demoState();
+  authorState.currentMemberId = "alex";
+  let state = declare(authorState, input({ performerId: "alex" }));
+  const id = state.completions[0].id;
+  state.currentMemberId = "lea";
+  assert.throws(() => deleteCompletion(state, id), /forbidden/);
+  state.currentMemberId = "alex";
+  state = deleteCompletion(state, id);
+  assert.equal(state.completions.length, 0);
+
+  state = declare(demoState(), input({ performerId: "alex" }));
+  state.members.find((member) => member.id === "lea")!.canAdmin = true;
+  state.currentMemberId = "lea";
+  state = deleteCompletion(state, state.completions[0].id);
+  assert.equal(state.completions.length, 0);
+});
+
+test("points evolution follows calendar buckets and includes provisional points", () => {
+  const state = demoState();
+  const completion = {
+    id: "evolution-entry",
+    requestId: "evolution-request",
+    taskId: "vacuum",
+    performerId: "alex",
+    authorId: "alex",
+    roomIds: ["living"],
+    performedAt: "2026-12-19T23:30:00Z",
+    createdAt: "2026-12-19T23:30:00Z",
+    minutes: 20,
+    points: 30,
+    status: "provisional" as const,
+  };
+  state.completions = [completion];
+  const now = new Date("2026-12-20T12:00:00Z");
+  const day = pointsEvolution(state, "day", now);
+  assert.equal(day.buckets.length, 24);
+  assert.equal(day.buckets[0], "2026-12-20T00");
+  assert.equal(day.members.find((member) => member.id === "alex")?.points.at(-1), 30);
+  assert.equal(day.members.find((member) => member.id === "alex")?.provisional.at(-1), 30);
+  const week = pointsEvolution(state, "week", now);
+  assert.equal(week.buckets.length, 7);
+  assert.equal(week.buckets[0], "2026-12-14");
+  assert.equal(week.members.find((member) => member.id === "alex")?.points.at(-1), 30);
+  const year = pointsEvolution(state, "year", now);
+  assert.equal(year.buckets.length, 12);
+  assert.equal(year.members.find((member) => member.id === "alex")?.points.at(-1), 30);
+  state.completions[0].status = "rejected";
+  assert.equal(pointsEvolution(state, "day", now).members.find((member) => member.id === "alex")?.points.at(-1), 0);
+});
+
+test("task buttons use the average cleanliness of configured rooms", () => {
+  const state = demoState();
+  const now = Date.parse("2026-12-19T12:00:00Z");
+  state.initial = {
+    "vacuum:living": new Date(now - 14 * DAY).toISOString(),
+    "vacuum:bedroom": new Date(now).toISOString(),
+  };
+  assert.equal(taskCleanliness(state, state.tasks[0], now), 50);
+  state.initial["vacuum:bedroom"] = new Date(now - 14 * DAY).toISOString();
+  assert.equal(taskCleanliness(state, state.tasks[0], now), 0);
 });
