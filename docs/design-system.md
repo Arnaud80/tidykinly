@@ -2,6 +2,13 @@
 
 **Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.13.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
 
+## Itération foyer — 19 décembre 2026
+
+- Accueil : tri des pièces par propreté croissante puis besoin décroissant ; suppression de l’indication de couverture. Les cartes dépliées libellent l’échéance ; chaque carte tâche entière est un bouton affichant « À faire maintenant » / « A prévoir » selon la nécessité, avec la propreté de la pièce. Les cartes des pièces et de la page Tâches partagent la même structure et l’alignement ; la page Tâches affiche la moyenne de la propreté des pièces configurées pour une tâche multi-pièces ; le besoin d’exécution détermine le libellé et reste utilisé pour le tri.
+- Classement : filtre quotidien dans le fuseau du foyer. Le graphique cumulé suit le filtre actif et utilise les mêmes tokens, contrastes, libellés accessibles et alternatives tabulaires que les composants existants.
+- Administration du foyer : désignation d’adultes connectés, icônes de pièces et de tâches avec grille d’emojis et saisie personnalisée. Les sélecteurs visuels et le graphique sont intégrés depuis le prototype unique approuvé `maquettes/household-iteration/`, conservé comme archive.
+- Historique : suppression confirmée par l’auteur ou un administrateur, avec recalcul des indicateurs ; les boutons restent sans ombre et le focus vert est conservé.
+
 ## Objectif et public
 
 Aider les familles à entretenir leur maison ensemble et à reconnaître la contribution de chacun, quel que soit son âge ou son accès à un téléphone. L'accueil met en avant l'état de la maison et le classement des contributions, et donne accès aux tâches à faire. L'expérience web est ludique, simple et adaptée aux petits comme aux grands. Elle fonctionne sur smartphone et dans les principaux navigateurs. La V1 est disponible en français et en anglais et prévoit l'ajout d'autres langues.
@@ -33,7 +40,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - **Itération demandée le 6 décembre 2026 :** proposer une mascotte ressemblant à une petite maison. Le prototype présente cette alternative par défaut ; le personnage végétal initial reste consultable avec `?mascot=leaf`. Le porteur choisit ensuite la mascotte maison et autorise son intégration. Le personnage végétal devient une proposition non retenue.
 - La mascotte animée remplace la représentation illustrée de la maison. Son expression dépend de la propreté générale du foyer : triste, encrassée et accompagnée d’effluves lorsque le foyer est très sale ; progressivement plus vive, contente et pimpante lorsqu’il est propre. La même géométrie de personnage doit rendre les états reconnaissables. La forme de petite maison et ses mouvements du prototype sont approuvés.
-- Conserver le calcul de propreté existant et ses seuils non arrondis : moins de 40, 40 à moins de 70, 70 à moins de 90, puis 90 à 100. Distinguer une mascotte neutre sans donnée d’un foyer à 0 %. Afficher combien de pièces ont un score, car les pièces non renseignées sont exclues de la moyenne. Chargement et erreur ne créent pas un état de saleté fictif.
+- Conserver le calcul de propreté existant et ses seuils non arrondis : moins de 40, 40 à moins de 70, 70 à moins de 90, puis 90 à 100. Distinguer une mascotte neutre sans donnée d’un foyer à 0 %. Ne pas afficher le nombre de pièces renseignées : les pièces non renseignées restent exclues du calcul de la moyenne, sans indication de couverture sur l’accueil. Chargement et erreur ne créent pas un état de saleté fictif.
 - Chaque pièce présente une barre de niveau de propreté, un pourcentage et un libellé. Une pièce à renseigner a une barre neutre distincte de 0 %, avec accès à l’initialisation existante. Les tâches, contributions, points, droits et historiques restent indépendants de la présentation.
 - Retirer les thèmes, leur sélection et la génération personnalisée de maison par IA. L’intégration devra supprimer les commandes publiques/paramètres, les appels clients, les routes/traitements serveur, les quotas et budgets propres aux illustrations, les configurations et contenus associés, et les tests devenus sans objet. Un ancien client ne devra plus déclencher une génération directement. La traduction des noms de tâches est distincte et reste prévue.
 - La suppression des fonctionnalités ne signifie pas une purge immédiate des images privées et données historiques existantes : proposer leur traitement et une migration compatible avant toute destruction. Les archives de maquettes et le journal restent identifiés comme historiques.
@@ -177,7 +184,7 @@ Pour chaque tâche récurrente de la pièce, le retard relatif correspond à la 
 | **À nettoyer** | De 40 à moins de 70 |
 | **Très en retard** | De 0 à moins de 40 |
 
-Le score du foyer est la moyenne des scores des pièces renseignées. L’accueil indique combien de pièces restent à renseigner. Si aucune pièce n’a de score, le foyer affiche **À renseigner**. Si une tâche est arrivée à échéance, elle figure dans les tâches à faire même si l’état reste **Propre**. Avec deux tâches de même poids, un retard d’une demi-fréquence pour l’une et aucun retard pour l’autre donnent un score de 75, soit **À entretenir**.
+Le score du foyer est la moyenne des scores des pièces renseignées. L’accueil ne présente pas de compteur de pièces renseignées. Si aucune pièce n’a de score, le foyer affiche **À renseigner**. Si une tâche est arrivée à échéance, elle figure dans les tâches à faire même si l’état reste **Propre**. Avec deux tâches de même poids, un retard d’une demi-fréquence pour l’une et aucun retard pour l’autre donnent un score de 75, soit **À entretenir**.
 
 ### Trophées
 
@@ -930,7 +937,7 @@ Place each linked effort hint immediately below its slider ticks in every editor
 The connected home no longer repeats the household task list. Room disclosure
 uses the whole shared cleanliness card as a keyboard-accessible button with
 `aria-expanded` and no separate “+” action, a full-width expanded
-row and shared task action buttons styled as “To do” / “Done” pills with percentages and accessible labels. Task and
+row and shared task action cards labeled “Do it now” / “To plan” according to necessity, with percentages and accessible labels. The entire card is the button, with the same structure in room disclosures and the Tasks page. Task and
 room lists sort by descending execution need, then by the earliest due date. Declaration and owner room
 initialization remain available in the expanded content. FR/EN desktop and
 mobile checks cover the changed journey; no hosted deployment is included.
