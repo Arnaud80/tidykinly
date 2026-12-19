@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tidykinly · Household iteration prototype</title>
+  <link rel="stylesheet" href="prototype.css" />
+  <body>
+    <header class="prototype-header">
+      <a class="brand" href="#ranking">⌃ tidykinly</a>
+      <span class="badge">Archive · prototype approuvé</span>
+      <button id="language" type="button" aria-label="Switch to English">English</button>
+    </header>
+    <main>
+      <p class="eyebrow">Prototype approuvé · intégré à l’application</p>
+      <h1 id="page-title">Classement et icônes</h1>
+      <p id="intro">Un aperçu responsive en français et en anglais, sans donnée réelle.</p>
+
+      <section class="card" id="ranking" aria-labelledby="ranking-title">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="ranking-eyebrow">Contributions de la famille</p>
+            <h2 id="ranking-title">Évolution des points</h2>
+          </div>
+          <div class="segments" aria-label="Période du classement">
+            <button type="button" data-period="day" aria-pressed="false">Jour</button>
+            <button type="button" data-period="week" aria-pressed="true" class="active">Semaine</button>
+            <button type="button" data-period="month" aria-pressed="false">Mois</button>
+            <button type="button" data-period="year" aria-pressed="false">Année</button>
+          </div>
+        </div>
+        <p id="chart-help">Points cumulés par participant pendant la période sélectionnée. Les points provisoires sont inclus, comme dans le classement.</p>
+        <div id="chart" class="chart" role="img" aria-label="Graphique fictif des points cumulés"></div>
+        <div id="legend" class="legend" aria-label="Légende"></div>
+        <details class="data-table">
+          <summary>Voir les données du graphique</summary>
+          <div id="chart-data"></div>
+        </details>
+      </section>
+
+      <section class="card" aria-labelledby="icons-title">
+        <p class="eyebrow">Administration du foyer</p>
+        <h2 id="icons-title">Icônes de représentation</h2>
+        <p id="icons-help">Choisir un emoji dans la grille ou saisir une icône personnalisée. Seul un administrateur du foyer peut enregistrer ces choix.</p>
+        <div class="icon-editors">
+          <fieldset>
+            <legend id="room-icon-title">Pièce · Cuisine</legend>
+            <div class="current-icon" id="room-current" aria-hidden="true">🍲</div>
+            <div class="emoji-grid" id="room-icons" aria-label="Icônes de la pièce"></div>
+            <label for="room-custom">Icône personnalisée</label>
+            <div class="icon-input-row">
+              <input id="room-custom" maxlength="16" value="🍲" autocomplete="off" />
+              <button type="button" data-save-icon="room">Enregistrer</button>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend id="task-icon-title">Tâche · Passer l’aspirateur</legend>
+            <div class="current-icon" id="task-current" aria-hidden="true">🧹</div>
+            <div class="emoji-grid" id="task-icons" aria-label="Icônes de la tâche"></div>
+            <label for="task-custom">Icône personnalisée</label>
+            <div class="icon-input-row">
+              <input id="task-custom" maxlength="16" value="🧹" autocomplete="off" />
+              <button type="button" data-save-icon="task">Enregistrer</button>
+            </div>
+          </fieldset>
+        </div>
+      </section>
+      <p id="notice" role="status" aria-live="polite"></p>
+    </main>
+    <script type="module" src="prototype.js"></script>
+  </body>
+</html>

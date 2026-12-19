@@ -11,9 +11,9 @@ concurrency:
   group: quality-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  verify:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - name: Check production PR source
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
@@ -26,6 +26,39 @@ jobs:
             echo "::error::Production pull requests must come from this repository's develop branch."
             exit 1
           fi
+  unit-build:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+  audit:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm audit --audit-level=high
+  e2e:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -48,7 +81,7 @@ jobs:
         if: steps.supabase-images.outputs.cache-hit == 'true'
         run: docker load --input /tmp/supabase-images.tar || true
       # Start the stack in the background and overlap its Docker boot with
-      # the browser install and the unit/build checks.
+      # the browser install.
       - name: Start local preproduction (background)
         run: |
           nohup npm run preprod:start > preprod.log 2>&1 &
@@ -65,7 +98,6 @@ jobs:
             npx playwright install chromium
           fi
           npx playwright install-deps chromium
-      - run: npm run check
       - name: Wait for local preproduction
         run: |
           for _ in $(seq 1 120); do
@@ -100,7 +132,22 @@ jobs:
           else
             npx playwright test
           fi
-      - run: npm audit --audit-level=high
       - name: Stop local preproduction
         if: always()
         run: npm run preprod:stop
+  # Keep the original job id as the aggregate status for branch protection.
+  verify:
+    if: always()
+    needs: [unit-build, audit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required checks
+        run: |
+          for result in "${{ needs.unit-build.result }}" "${{ needs.audit.result }}" "${{ needs.e2e.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::One or more Quality checks did not pass."
+              exit 1
+            fi
+          done
+          echo "All Quality checks passed"

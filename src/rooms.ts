@@ -3,6 +3,7 @@ import {
   activeRooms,
   roomScore,
   canConfigureTasks,
+  canAdministerHousehold,
   type State,
   type RoomType,
   type Catalog,
@@ -13,8 +14,9 @@ import { foldToggle } from "./ui/fold.ts";
 export function roomSettings(state: State, lang: Lang) {
   const t = roomCopy[lang],
     editable = canConfigureTasks(state),
+    admin = canAdministerHousehold(state),
     rooms = activeRooms(state);
-  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}${foldToggle("fold-rooms", t.rooms)}</div><div id="fold-rooms" class="fold-body">${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable ? `<div class="catalog-actions"><button data-edit-room="${esc(r.id)}">${t.edit}</button><button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button></div>` : ""}</div>`).join("")}</div></section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}${foldToggle("fold-rooms", t.rooms)}</div><div id="fold-rooms" class="fold-body">${rooms.map((r) => `<div class="compact-room room-setting-row"><div class="room-setting-score"><span>${esc(r.icon)} ${esc(r.name[lang])}</span>${cleanlinessIndicator(roomScore(state, r.id), r.name[lang] || t.rooms, lang)}</div>${editable || admin ? `<div class="catalog-actions">${editable ? `<button data-edit-room="${esc(r.id)}">${t.edit}</button>` : ""}${admin ? `<button type="button" data-edit-room-icon="${esc(r.id)}" aria-label="${t.edit} — ${t.icon} : ${esc(r.name[lang])}">${t.icon}</button>` : ""}${editable ? `<button data-archive-room="${esc(r.id)}" ${rooms.length === 1 ? "disabled" : ""}>${t.archive}</button>` : ""}</div>` : ""}</div>`).join("")}</div></section>`;
 }
 export function roomEditor(
   state: State,
