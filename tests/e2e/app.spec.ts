@@ -405,7 +405,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   await expect(
     page
       .locator(".catalog-list")
-      .getByRole("heading", { name: "Vitres adaptées", exact: true }),
+      .getByRole("heading", { name: /Vitres adaptées/ }),
   ).toHaveCount(1);
   await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
 });

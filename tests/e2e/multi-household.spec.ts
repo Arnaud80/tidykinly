@@ -132,7 +132,7 @@ test("an account keeps its own household and joins another one, switching betwee
     // create a second household from the menu.
     await page.reload();
     await page.getByRole("button", { name: "Paramètres", exact: true }).click();
-    await expect(page.locator(".member")).toHaveCount(2);
+    await expect(page.locator("#fold-family .member")).toHaveCount(2);
     await expect(page.locator(".household-switcher [role=menuitem]")).toHaveText([
       `Foyer A ${suffix}`,
       "Rejoindre un foyer",

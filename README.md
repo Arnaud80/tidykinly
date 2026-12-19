@@ -44,6 +44,8 @@ The former Vercel project `tidykinly-preprod` was deleted. Production was rename
    changes and reconcile them before cleanup. Confirm that both remote
    branches have the same commit, then delete the delivered working branches.
 
+**Version rule:** For every feature or release iteration, bump SemVer before committing or pushing. Update `package.json` and `package-lock.json` together, align current README/PRD version references, and verify `src/version.ts` exposes the new version. Use patch for fixes, minor for features, and major only with explicit owner approval; never push an unchanged version.
+
 Only the synchronization in step 6 uses a direct update to a shared branch.
 GitHub automatic head-branch deletion is disabled to preserve `develop` and
 defer working-branch cleanup until production is verified.

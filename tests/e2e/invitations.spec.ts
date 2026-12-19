@@ -79,7 +79,7 @@ test('signup, confirmation, create, email invitation with prefilled confirmed si
    await expect(guest.locator('#invite-form')).toHaveCount(0);
   }
   await page.reload(); await page.getByRole('button',{name:'Paramètres',exact:true}).click();
-  await expect(page.locator('.member')).toHaveCount(2);
+  await expect(page.locator('#fold-family .member')).toHaveCount(2);
   await expect(page.locator('.invitation-list')).toContainText('Acceptée');
  } finally {
   for(const c of contexts) await c.close();
