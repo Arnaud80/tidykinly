@@ -65,7 +65,7 @@ export const roomCopy = {
     draft: "Brouillon",
     refresh: "Actualiser",
     permission:
-      "Configuration réservée au responsable et aux adultes habilités.",
+      "Configuration réservée aux responsables du foyer et aux adultes habilités.",
   },
   en: {
     roomTypes: "Suggested room types",
@@ -130,6 +130,6 @@ export const roomCopy = {
     defaults: "Default settings",
     draft: "Draft",
     refresh: "Refresh",
-    permission: "Only the owner and authorized adults can configure tasks.",
+    permission: "Only household managers and authorized adults can configure tasks.",
   },
 };

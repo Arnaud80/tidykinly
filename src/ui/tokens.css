@@ -14,6 +14,8 @@
   --color-care: #5c712b;
   --color-dirty: #9c571b;
   --color-late: #984531;
+  --color-danger: #984531;
+  --color-danger-hover: #7d301f;
   --color-unknown: #69746b;
   --button-shadow: none;
   --radius-control: 12px;

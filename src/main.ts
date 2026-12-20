@@ -32,7 +32,7 @@ import {
   availableTasks,
   listedTasks,
   canConfigureTasks,
-  canAdministerHousehold,
+  canManageHousehold,
   houseScore,
   latest,
   nextDue,
@@ -45,6 +45,7 @@ import {
   taskCleanliness,
   scoreStatus,
   trophies,
+  trophyEntries,
   type State,
   type Task,
   type RankingPeriod,
@@ -56,7 +57,7 @@ import {
   motionButton,
 } from "./ui/cleanliness.ts";
 import { taskActionCard } from "./ui/task-action.ts";
-import { pointsChart } from "./ui/points-chart.ts";
+import { pointsChart, bindPointsChart } from "./ui/points-chart.ts";
 import { iconPicker, type IconKind } from "./ui/icon-picker.ts";
 import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
 import { foldToggle } from "./ui/fold.ts";
@@ -117,7 +118,7 @@ document.addEventListener(
       "data-toggle-room-type",
       "data-correct-completion",
       "data-delete-completion",
-      "data-admin-member",
+      "data-manager-member",
     ]) {
       if (button.hasAttribute(attribute)) {
         focusOrigin = { attribute, value: button.getAttribute(attribute)! };
@@ -199,8 +200,9 @@ let pendingArchive: {
   id: string;
   name: string;
 } | null = null;
-// History filter: "me" first, then any household member id.
+// History and trophies share the same member filter: "me" first, then any id.
 let historyMember = "me";
+let trophiesMember = "me";
 // Collapsed settings sections survive re-renders within the session.
 const foldedSections = new Set<string>();
 // The email address waiting for confirmation after a signup.
@@ -223,7 +225,7 @@ const taskIcon = (task: Task) =>
   task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓";
 const user = () => state.members.find((m) => m.id === state.currentMemberId)!;
 const owner = () => user()?.role === "owner";
-const householdAdmin = () => canAdministerHousehold(state);
+const householdManager = () => canManageHousehold(state);
 const dateText = (d: string) =>
   new Intl.DateTimeFormat(lang, {
     dateStyle: "medium",
@@ -237,6 +239,7 @@ const icon: Record<string, string> = {
   tasks: "✓",
   ranking: "♜",
   history: "◷",
+  trophies: "🏆",
   settings: "⚙",
   account: "♙",
   "admin-templates": "☷",
@@ -265,7 +268,7 @@ async function action(name: string, payload: unknown) {
 }
 function board() {
   const rows = ranking(state, period);
-  return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["day", "week", "month", "year"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
+  return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["day", "week", "month", "12months"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
 }
 function taskIsDue(task: Task, roomId: string, now: number) {
   const at = latest(state, task.id, roomId);
@@ -358,7 +361,7 @@ function roomDetails(roomId: string) {
         )
         .join("")}</ul>`
     : `<p class="muted">${t("noRoomTasks")}</p>`;
-  return `${list}${owner() ? `<div class="room-initialize"><p class="muted">${t("initHelp")}</p><button class="primary" data-initialize="${esc(roomId)}">${t("initialize")}</button></div>` : ""}`;
+  return `${list}${householdManager() ? `<div class="room-initialize"><p class="muted">${t("initHelp")}</p><button class="primary" data-initialize="${esc(roomId)}">${t("initialize")}</button></div>` : ""}`;
 }
 function home() {
   const rooms = roomsByNecessity(state),
@@ -369,12 +372,16 @@ function historyEntries() {
   // "all" shows the whole household history; otherwise filter by performer.
   const entries = [...state.completions]
     .filter((c) => historyMember === "all" || c.performerId === (historyMember === "me" ? state.currentMemberId : historyMember))
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const allowed = owner() || user().canValidate;
+    .sort(
+      (a, b) =>
+        b.performedAt.localeCompare(a.performedAt) ||
+        b.createdAt.localeCompare(a.createdAt),
+    );
+  const allowed = householdManager() || user().canValidate;
   return entries
     .map((c) => {
       const task = state.tasks.find((t) => t.id === c.taskId)!;
-      return `<article class="card history-entry"><div><h3>${task ? `${esc(taskIcon(task))} ${label(task.name)}` : ""}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}${(c.authorId === user().id || householdAdmin()) ? `<button class="danger" data-delete-completion="${c.id}">${t("deleteCompletion")}</button>` : ""}</div></article>`;
+      return `<article class="card history-entry" data-performed-at="${esc(c.performedAt)}"><div><h3>${task ? `${esc(taskIcon(task))} ${label(task.name)}` : ""}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}${(c.authorId === user().id || householdManager()) ? `<button class="danger" data-delete-completion="${c.id}">${t("deleteCompletion")}</button>` : ""}</div></article>`;
     })
     .join("");
 }
@@ -391,6 +398,45 @@ function history() {
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
 }
+function trophiesPage() {
+  const others = state.members.filter((m) => m.id !== state.currentMemberId);
+  const selectedId =
+    trophiesMember === "me" ? state.currentMemberId : trophiesMember;
+  const selected =
+    trophiesMember === "all"
+      ? state.members
+      : state.members.filter((member) => member.id === selectedId);
+  const cards = selected
+    .map((member) => {
+      const entries = trophyEntries(state, member.id);
+      const firstTasks = entries.filter(
+        (entry) => entry.kind === "first-task",
+      );
+      const milestones = entries.filter(
+        (entry) => entry.kind === "milestone",
+      );
+      return `<section class="card trophy-member"><div class="member"><span class="avatar">${esc(member.avatar)}</span><strong>${esc(member.name)}</strong><small>${entries.length} ${t("trophies")}</small></div>${entries.length ? `<ul class="trophy-list">${firstTasks
+        .map((entry) => {
+          if (entry.kind !== "first-task") return "";
+          const task = state.tasks.find((item) => item.id === entry.taskId);
+          return `<li><span aria-hidden="true">🏅</span><div><strong>${task ? label(task.name) : esc(t("unknownTask"))}</strong><small>${t("firstTaskTrophy")}</small></div></li>`;
+        })
+        .join("")}${milestones
+        .map((entry) => {
+          if (entry.kind !== "milestone") return "";
+          return `<li><span aria-hidden="true">🏆</span><div><strong>${esc(t("milestoneTrophy").replace("{count}", String(entry.milestone)))}</strong><small>${t("validatedTasks")}</small></div></li>`;
+        })
+        .join("")}</ul>` : `<p class="muted">${t("noTrophies")}</p>`}</section>`;
+    })
+    .join("");
+  return `<h1>${t("trophiesTitle")}</h1><label class="history-filter">${t("memberFilter")}<select id="trophies-member"><option value="all" ${trophiesMember === "all" ? "selected" : ""}>${t("allMembers")}</option><option value="me" ${trophiesMember === "me" ? "selected" : ""}>${t("myTrophies")}</option>${others
+    .map(
+      (m) =>
+        `<option value="${esc(m.id)}" ${trophiesMember === m.id ? "selected" : ""}>${esc(m.name)}</option>`,
+    )
+    .join("")}</select></label><div class="trophies-list">${cards || `<p class="card">${t("noTrophies")}</p>`}</div>`;
+}
+
 // In-app notification: refused declarations of the current member that are
 // newer than the member's acknowledgment timestamp stay visible until acked.
 function refusalNotices() {
@@ -453,15 +499,15 @@ function householdSwitcher() {
   const owns = state.households.some((h) => h.role === "owner");
   return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
 }
-function householdAdminSettings() {
-  if (!householdAdmin()) return "";
+function householdManagerSettings() {
+  if (!householdManager()) return "";
   const eligible = state.members.filter(
     (member) => member.role === "adult" && member.accountLinked,
   );
-  return `<section class="card settings-card" aria-labelledby="household-admins-heading"><div class="catalog-heading"><h2 id="household-admins-heading">${t("householdAdmins")}</h2>${foldToggle("fold-household-admins", t("householdAdmins"))}</div><div id="fold-household-admins" class="fold-body"><p>${t("householdAdminHelp")}</p>${eligible.length ? `<div class="admin-member-list">${eligible.map((member) => `<div class="member"><span class="avatar">${esc(member.avatar)}</span><strong>${esc(member.name)}</strong>${member.canAdmin ? `<small>${t("administrator")}</small>` : ""}<button type="button" data-admin-member="${esc(member.id)}" data-admin-value="${member.canAdmin ? "false" : "true"}">${member.canAdmin ? t("revokeAdmin") : t("makeAdmin")}</button></div>`).join("")}</div>` : `<p class="muted">${t("noAdminEligible")}</p>`}</div></section>`;
+  return `<section class="card settings-card" aria-labelledby="household-managers-heading"><div class="catalog-heading"><h2 id="household-managers-heading">${t("householdManagers")}</h2>${foldToggle("fold-household-managers", t("householdManagers"))}</div><div id="fold-household-managers" class="fold-body"><p>${t("householdManagerHelp")}</p>${eligible.length ? `<div class="manager-member-list">${eligible.map((member) => `<div class="member"><span class="avatar">${esc(member.avatar)}</span><strong>${esc(member.name)}</strong>${member.canManage ? `<small>${t("manager")}</small>` : ""}<button type="button" data-manager-member="${esc(member.id)}" data-manager-value="${member.canManage ? "false" : "true"}">${member.canManage ? t("revokeManager") : t("makeManager")}</button></div>`).join("")}</div>` : `<p class="muted">${t("noManagerEligible")}</p>`}</div></section>`;
 }
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}${householdAdminSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><div class="catalog-heading"><h2>${t("family")}</h2>${foldToggle("fold-family", t("family"))}</div><div id="fold-family" class="fold-body">${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</div></section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${householdManagerSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><div class="catalog-heading"><h2>${t("family")}</h2>${foldToggle("fold-family", t("family"))}</div><div id="fold-family" class="fold-body">${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</div></section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -660,7 +706,7 @@ function render() {
   const footer = legalFooter(lang, environment);
   if(!catalog?.isAdmin){adminMode=false;if(page.startsWith("admin-"))page="home";}
   document.body.classList.toggle("admin-mode",adminMode);
-  const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","history","settings","account"];
+  const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","trophies","history","settings","account"];
   const modeButton = authenticated && catalog?.isAdmin ? `<button data-admin-toggle aria-pressed="${adminMode}">${accountCopy[lang][adminMode?"userMode":"adminMode"]}</button>` : "";
   const accountShortcut = authenticated ? `<button class="text-button account-shortcut" data-page="account">${accountCopy[lang].account}</button>` : "";
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
@@ -676,7 +722,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -924,7 +970,7 @@ function bind() {
     .querySelectorAll<HTMLButtonElement>("[data-edit-room-icon]")
     .forEach((button) => {
       button.onclick = () => {
-        if (!householdAdmin()) return;
+        if (!householdManager()) return;
         editingRoomId = button.dataset.editRoomIcon!;
         modal = "room-icon-editor";
         render();
@@ -934,20 +980,20 @@ function bind() {
     .querySelectorAll<HTMLButtonElement>("[data-edit-task-icon]")
     .forEach((button) => {
       button.onclick = () => {
-        if (!householdAdmin()) return;
+        if (!householdManager()) return;
         editingTaskId = button.dataset.editTaskIcon!;
         modal = "task-icon-editor";
         render();
       };
     });
   document
-    .querySelectorAll<HTMLButtonElement>("[data-admin-member]")
+    .querySelectorAll<HTMLButtonElement>("[data-manager-member]")
     .forEach((button) => {
       button.onclick = () => {
-        if (!householdAdmin() || busy) return;
-        void action("admin-save", {
-          memberId: button.dataset.adminMember,
-          canAdmin: button.dataset.adminValue === "true",
+        if (!householdManager() || busy) return;
+        void action("manager-save", {
+          memberId: button.dataset.managerMember,
+          canManage: button.dataset.managerValue === "true",
         });
       };
     });
@@ -1602,6 +1648,15 @@ function bind() {
     render();
     document.querySelector<HTMLSelectElement>("#history-member")?.focus();
   });
+  const trophiesSelect = document.querySelector<HTMLSelectElement>(
+    "#trophies-member",
+  );
+  trophiesSelect?.addEventListener("change", () => {
+    trophiesMember = trophiesSelect.value;
+    render();
+    document.querySelector<HTMLSelectElement>("#trophies-member")?.focus();
+  });
+  bindPointsChart();
   // Settings sections fold/unfold; the collapsed set survives re-renders.
   document.querySelectorAll<HTMLButtonElement>("[data-fold]").forEach((b) => {
     const id = b.dataset.fold!,

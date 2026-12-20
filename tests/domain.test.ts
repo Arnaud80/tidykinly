@@ -16,6 +16,8 @@ import {
   periodKey,
   points,
   pointsEvolution,
+  rollingMonthKeys,
+  trophyEntries,
   taskTotals,
   ranking,
   roomScore,
@@ -506,7 +508,7 @@ test("rooms are ordered by cleanliness and then by task need", () => {
   assert.ok(ordered.indexOf("living") < ordered.indexOf("bedroom"));
 });
 
-test("authors and household admins can delete completions, other members cannot", () => {
+test("authors and household managers can delete completions, other members cannot", () => {
   const authorState = demoState();
   authorState.currentMemberId = "alex";
   let state = declare(authorState, input({ performerId: "alex" }));
@@ -518,7 +520,7 @@ test("authors and household admins can delete completions, other members cannot"
   assert.equal(state.completions.length, 0);
 
   state = declare(demoState(), input({ performerId: "alex" }));
-  state.members.find((member) => member.id === "lea")!.canAdmin = true;
+  state.members.find((member) => member.id === "lea")!.canManage = true;
   state.currentMemberId = "lea";
   state = deleteCompletion(state, state.completions[0].id);
   assert.equal(state.completions.length, 0);
@@ -567,4 +569,51 @@ test("task buttons use the average cleanliness of configured rooms", () => {
   assert.equal(taskCleanliness(state, state.tasks[0], now), 50);
   state.initial["vacuum:bedroom"] = new Date(now - 14 * DAY).toISOString();
   assert.equal(taskCleanliness(state, state.tasks[0], now), 0);
+});
+
+test("rolling twelve months include the current month and eleven previous months", () => {
+  const now = new Date("2027-01-15T12:00:00Z");
+  assert.deepEqual(rollingMonthKeys(now, "Europe/Paris"), [
+    "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07",
+    "2026-08", "2026-09", "2026-10", "2026-11", "2026-12", "2027-01",
+  ]);
+  const state = demoState();
+  state.completions = [
+    { ...state.completions[0], id: "old", requestId: "old", performerId: "alex", authorId: "alex", taskId: "vacuum", roomIds: ["living"], performedAt: "2026-02-10T12:00:00Z", createdAt: "2026-02-10T12:00:00Z", points: 10, status: "validated" },
+    { ...state.completions[0], id: "outside", requestId: "outside", performerId: "alex", authorId: "alex", taskId: "vacuum", roomIds: ["living"], performedAt: "2026-01-10T12:00:00Z", createdAt: "2026-01-10T12:00:00Z", points: 20, status: "validated" },
+  ];
+  const evolution = pointsEvolution(state, "12months", now);
+  assert.equal(evolution.buckets.length, 12);
+  assert.equal(evolution.buckets[0], "2026-02");
+  assert.equal(evolution.buckets.at(-1), "2027-01");
+  assert.equal(evolution.members.find((member) => member.id === "alex")?.points.at(-1), 10);
+  assert.equal(ranking(state, "12months", now.toISOString()).find((member) => member.id === "alex")?.points, 10);
+});
+
+test("trophy entries expose first-task and contribution milestones", () => {
+  const state = demoState();
+  state.completions = Array.from({ length: 5 }, (_, index) => ({
+    id: `trophy-${index}`,
+    requestId: `trophy-request-${index}`,
+    taskId: index === 0 ? "vacuum" : `task-${index}`,
+    performerId: "alex",
+    authorId: "alex",
+    roomIds: ["living"],
+    performedAt: new Date(Date.now() - index * DAY).toISOString(),
+    createdAt: new Date(Date.now() - index * DAY).toISOString(),
+    minutes: 10,
+    points: 10,
+    status: "validated" as const,
+  }));
+  state.tasks.push(...Array.from({ length: 4 }, (_, index) => ({
+    ...state.tasks[0], id: `task-${index + 1}`, name: { fr: `Tâche ${index + 1}` },
+  })));
+  assert.deepEqual(trophyEntries(state, "alex"), [
+    { kind: "first-task", taskId: "vacuum" },
+    { kind: "first-task", taskId: "task-1" },
+    { kind: "first-task", taskId: "task-2" },
+    { kind: "first-task", taskId: "task-3" },
+    { kind: "first-task", taskId: "task-4" },
+    { kind: "milestone", milestone: 5 },
+  ]);
 });
