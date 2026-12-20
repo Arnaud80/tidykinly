@@ -1,13 +1,14 @@
-# Tidykinly — PRD v0.22
+# Tidykinly — Design System / PRD v0.27
 
-**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.13.0 en recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
+**Statut** — Référence courante pour la version 0.21.0 en recette locale. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
 
-## Itération foyer — 19 décembre 2026
+## Itération droits, graphique et trophées — 20 décembre 2026
 
-- Accueil : tri des pièces par propreté croissante puis besoin décroissant ; suppression de l’indication de couverture. Les cartes dépliées libellent l’échéance ; chaque carte tâche entière est un bouton affichant « À faire maintenant » / « A prévoir » selon la nécessité, avec la propreté de la pièce. Les cartes des pièces et de la page Tâches partagent la même structure et l’alignement ; la page Tâches affiche la moyenne de la propreté des pièces configurées pour une tâche multi-pièces ; le besoin d’exécution détermine le libellé et reste utilisé pour le tri.
-- Classement : filtre quotidien dans le fuseau du foyer. Le graphique cumulé suit le filtre actif et utilise les mêmes tokens, contrastes, libellés accessibles et alternatives tabulaires que les composants existants.
-- Administration du foyer : désignation d’adultes connectés, icônes de pièces et de tâches avec grille d’emojis et saisie personnalisée. Les sélecteurs visuels et le graphique sont intégrés depuis le prototype unique approuvé `maquettes/household-iteration/`, conservé comme archive.
-- Historique : suppression confirmée par l’auteur ou un administrateur, avec recalcul des indicateurs ; les boutons restent sans ombre et le focus vert est conservé.
+- Responsables du foyer : plusieurs adultes connectés peuvent être désignés par un responsable. Ils gèrent les tâches, pièces, icônes et déclarations du foyer. L’ancien rôle d’administrateur du foyer est retiré.
+- Administration du site : seul le compte vérifié `arnaud@duhamel.biz` peut modifier le catalogue commun et accéder au Design System. Cette habilitation est distincte de la responsabilité d’un foyer.
+- Classement : le filtre « Année » est remplacé par **12 mois glissants**. La légende associe couleur et membre ; le survol, le tactile ou le focus affiche une info-bulle avec le nom, la période et la valeur. Le graphique ne provoque pas de défilement horizontal sur smartphone.
+- Trophées et historique : un menu Trophées utilise les mêmes filtres de membre que l’historique. L’historique est trié par date/heure d’exécution décroissante.
+- Suppression : le bouton de confirmation utilise le token `--color-danger` (`#984531`) à plat, sans dégradé ni ombre ; le focus clavier reste vert. Les sélecteurs visuels et le graphique partagent les sources du prototype approuvé `maquettes/household-iteration/`, conservé comme archive.
 
 ## Objectif et public
 
@@ -71,13 +72,14 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Foyer et habilitations
 
-- Le créateur est le responsable du foyer. Il gère les invitations, les comptes des enfants et les habilitations de validation. Il peut déléguer la configuration des pièces et des tâches.
+- Le créateur est le responsable du foyer. Plusieurs responsables peuvent être désignés parmi les adultes connectés ; l’ancien rôle d’administrateur du foyer est supprimé. Les responsables gèrent les tâches, pièces et déclarations du foyer. Seul `arnaud@duhamel.biz` est administrateur du site pour le catalogue commun et le Design System.
+- Le créateur gère les invitations, le renommage du foyer et la création de profils ; les délégations existantes de configuration et de validation sont conservées.
 - Le responsable crée un compte pour l’enfant, même si celui-ci n’a ni téléphone ni adresse e-mail personnelle. Le compte peut recevoir des points, des trophées et un historique dès sa création. L’enfant accède à ce même compte lorsque le responsable l’autorise et retrouve alors son historique.
 - Le foyer configure le nombre et le type de pièces ou d'espaces. L'application propose un catalogue modifiable adapté à ces espaces, par exemple l'aspirateur, les vitres, les sols, la literie et le jardinage.
 
 ### Tâches et récurrence
 
-- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, récurrence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
+- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, récurrence et impact sur la propreté. La configuration est réservée aux responsables du foyer et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
 
 - Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une pénibilité, une récurrence facultative et un impact sur la propreté. Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
 - Une tâche récurrente est définie par une fréquence. Chaque pièce sélectionnée voit son délai repartir de la date de réalisation. Les autres pièces conservent leur échéance.
@@ -101,14 +103,14 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - Une déclaration individuelle pour autrui est validée immédiatement. Les points reviennent au membre qui a effectué la tâche. L'historique indique qui a saisi et qui a réalisé la tâche.
 - L'auteur peut corriger une déclaration provisoire. Une fois la déclaration validée, le responsable ou une personne habilitée peut l'annuler, notamment en cas d'erreur ou de doublon.
 - Un refus ou une annulation retire les points, recalcule le classement et rétablit, pour chaque pièce concernée, l'échéance issue de sa dernière réalisation encore comptabilisée.
-- Les trophées récompensent la première réalisation de chaque tâche et les paliers de contribution. Ils sont attribués à la validation et recalculés après une annulation.
+- Les trophées récompensent la première réalisation de chaque tâche et les paliers de contribution. Ils sont attribués à la validation et recalculés après une annulation. Le menu Trophées utilise les mêmes filtres de membre que l’historique, trié par date d’exécution décroissante.
 
 ### Mascotte, pièces et classements
 
 - Le tableau de bord met la mascotte et le score de propreté du foyer en avant, puis donne accès aux pièces par leurs barres de niveau. L’illustration de maison et ses variantes par thème sont remplacées dans la prochaine intégration approuvée.
 - Le jardin, lorsqu’il existe, utilise la même barre, les règles d’initialisation et les calculs des autres espaces. Les pièces archivées ne participent pas aux actions ni au score actif.
 - Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à sa fréquence ; la formule validée reste inchangée.
-- Le classement de contributions reste accessible et distinct du score de propreté. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer ; les corrections ultérieures restent prises en compte.
+- Le classement de contributions reste accessible et distinct du score de propreté. Les points sont rattachés à la date de réalisation, avec des semaines du lundi au dimanche, des mois et **12 mois glissants** dans le fuseau du foyer ; les corrections ultérieures restent prises en compte. La légende associe chaque courbe à sa couleur et à son membre, avec info-bulle au survol, au tactile ou au focus et largeur mobile sans défilement horizontal.
 
 ### Rappels et bilan
 
@@ -215,6 +217,8 @@ Le score du foyer est la moyenne des scores des pièces renseignées. L’accuei
 - Utiliser les styles et modèles partagés ; documenter les surfaces affectées, vérifier la propagation et actualiser la charte et le journal dans la même itération. Les maquettes historiques restent des archives explicites.
 
 ## Validation et journal des décisions
+
+- **20 décembre 2026 — v0.21.** Séparation des responsables de foyer et de l’administrateur du site unique `arnaud@duhamel.biz` ; retrait des administrateurs du foyer. Ajout du graphique à 12 mois glissants avec légende, info-bulles et adaptation mobile, du menu Trophées avec filtres d’historique, du tri d’exécution décroissant et du token danger aplati pour les suppressions. Les points du graphique sont alignés sur les sommets des courbes, sans décalage horizontal ; le filtre Trophées « me » s’intitule « Mes trophés ». Recette locale seulement à ce stade.
 
 - **23 novembre 2026 — modèle Auth Supabase.** Le porteur demande l’installation du modèle e-mail validé dans Supabase. Le modèle de confirmation FR/EN et son objet bilingue sont ajoutés à la configuration de production. Le lien officiel de confirmation et la langue fournie à l’inscription sont conservés. L’export produit également la copie de production afin de garder un rendu commun. Vérifier l’application distante après le circuit de PR.
 
@@ -662,6 +666,8 @@ d’une pièce ne récupère pas silencieusement une modification du catalogue.
 La correction par l’auteur d’une déclaration provisoire utilise le même calcul.
 Les droits viennent de la base ; aucun rôle administrateur n’est auto-attribuable.
 Le compte fictif Camille est administrateur uniquement en préproduction locale.
+(Archive — règle remplacée au 20 décembre 2026 : seul `arnaud@duhamel.biz` est
+administrateur du site.)
 
 La branche part du develop GitHub courant. Les changements déjà approuvés
 d’invitations et d’illustrations de la PR #15 sont intégrés localement pour
@@ -897,6 +903,7 @@ services hébergés restent inchangés jusqu’à l’approbation de cette direc
 - Nouvelle page « Mon compte » : modification du prénom personnel (maximum 60 caractères) et du nom de son foyer (maximum 80, responsable uniquement), informations du compte, e-mail vérifié, fournisseurs de connexion et accès aux changements sécurisés d’e-mail et de mot de passe. Une proposition de ces nouveaux écrans est requise avant intégration visuelle.
 - Basculer explicitement entre mode utilisateur et mode Administrateur pour les comptes présents dans la table privée des administrateurs. Les fonctions existantes de gestion des modèles/types de pièces passent dans ce mode distinct ; le bouton ne modifie aucun droit serveur.
 - Administrateur constaté par lecture des bases : `arnaud@duhamel.biz` (hébergé et local). `camille@tidykinly.invalid` reste administrateur fictif local. `arnaud+tidykinly@duhamel.biz` désigne le destinataire CI/CD documenté, pas l’identité de connexion constatée.
+  (Archive — la présence de `camille@tidykinly.invalid` est superseded au 20 décembre 2026 : la migration `20261220190000_household_managers.sql` épingle la table `private.site_administrators` à `arnaud@duhamel.biz` uniquement.)
 
 - **Recette locale rapide — 6 décembre 2026.** Ajustements locaux disponibles : tâches avant pièces, badges explicites, grille deux colonnes/une sur petit écran et plafond 20. Quatre parcours navigateur de propreté, deux tests d’ajouts concurrents et les contrôles SQL ciblés passent. Le nettoyage local a retiré les tables d’images/quotas, les clés héritées et le bucket vide, sans supprimer les comptes ou données utiles. Prototype Mon compte/Administration testé en FR/EN sur mobile et ordinateur (quatre tests), sans API ; validation visuelle attendue avant raccordement réel. Aucun push de cette nouvelle itération avant recette du porteur.
 
