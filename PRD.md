@@ -1,6 +1,6 @@
-# Tidykinly — PRD v0.26
+# Tidykinly — PRD v0.27
 
-**Statut** — Nouvelle orientation confirmée le 6 décembre 2026 : mascotte animée et barres de propreté, retrait des thèmes et de la génération d’illustrations. Mascotte maison choisie et implémentation autorisée le 6 décembre 2026. Version 0.20.0 en préparation pour la recette locale ; production 0.12.0 inchangée. Les décisions antérieures restent historisées.
+**Statut** — Itération du 20 décembre 2026 : séparation des responsables de foyer et de l’administrateur du site unique, graphique à 12 mois glissants, trophées et historique trié. Version 0.21.0 en préparation pour la recette locale ; production inchangée jusqu’à approbation explicite. Les décisions antérieures restent historisées.
 
 ## Objectif et public
 
@@ -66,15 +66,16 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 ### Foyer et habilitations
 
-- Le créateur est le responsable du foyer. Il gère les invitations, les comptes des enfants et les habilitations de validation. Il peut déléguer la configuration des pièces et des tâches.
-- Le responsable peut désigner un ou plusieurs administrateurs du foyer parmi les adultes ayant un compte connecté. Les administrateurs peuvent à leur tour désigner ou révoquer d’autres adultes, gérer les icônes des pièces et des tâches et supprimer les réalisations. La propriété du foyer ne peut pas être déléguée. Les droits `can_admin` sont distincts des droits existants de configuration et de validation ; les profils enfants ou sans compte ne sont pas éligibles.
+- Le créateur est le responsable du foyer. Plusieurs responsables peuvent être désignés parmi les adultes ayant un compte connecté ; toute désignation ou révocation est faite par un responsable, jamais par un administrateur du foyer (ce rôle est supprimé). Les profils enfants ou sans compte ne sont pas éligibles.
+- Les responsables gèrent les tâches, les pièces, leurs icônes, l’initialisation et les déclarations du foyer, y compris la correction, la validation, le refus, l’annulation et la suppression des réalisations. Les invitations, le renommage du foyer et la création de profils restent réservés au créateur ; les délégations existantes de configuration et de validation sont conservées.
+- L’administrateur du site est unique et réservé au compte vérifié `arnaud@duhamel.biz`. Seul cet administrateur peut modifier le catalogue commun des tâches et accéder au Design System ; être responsable d’un foyer ne donne aucun de ces droits.
 - Le responsable crée un compte pour l’enfant, même si celui-ci n’a ni téléphone ni adresse e-mail personnelle. Le compte peut recevoir des points, des trophées et un historique dès sa création. L’enfant accède à ce même compte lorsque le responsable l’autorise et retrouve alors son historique.
 - Le foyer configure le nombre et le type de pièces ou d'espaces. L'application propose un catalogue modifiable adapté à ces espaces, par exemple l'aspirateur, les vitres, les sols, la literie et le jardinage.
 
 ### Tâches et récurrence
 
-- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, fréquence et impact sur la propreté. La configuration est réservée au responsable et aux adultes habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
-- Le responsable et les administrateurs du foyer peuvent choisir une icône de représentation pour chaque pièce et chaque tâche, avec une grille d’emojis et une saisie personnalisée limitée à 16 caractères. Les icônes sont des métadonnées de présentation : elles ne modifient ni les points, ni les droits, ni les historiques.
+- Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, fréquence et impact sur la propreté. La configuration est réservée aux responsables du foyer et aux adultes explicitement habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
+- Les responsables du foyer peuvent choisir une icône de représentation pour chaque pièce et chaque tâche, avec une grille d’emojis et une saisie personnalisée limitée à 16 caractères. Les icônes sont des métadonnées de présentation : elles ne modifient ni les points, ni les droits, ni les historiques.
 - Dans l’éditeur de tâche, les réglages groupés suivent en direct les pièces dont la configuration ne s’en écarte pas : modifier un champ groupé (durée, fréquence, pénibilité, impact) puis enregistrer suffit, sans clic intermédiaire. Les pièces personnalisées individuellement conservent leurs réglages ; le bouton d’application aux pièces cochées reste le moyen explicite d’écraser toutes les pièces sélectionnées. Un bouton « Tout sélectionner » coche toutes les pièces de l’éditeur en une action.
 
 - Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une pénibilité, une fréquence facultative et un impact sur la propreté (échelle 0 à 5, où 0 signifie aucun impact). Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
@@ -98,14 +99,15 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 ### Validation, corrections et trophées
 
 - Une déclaration individuelle pour soi compte dès l'enregistrement pour les points, le classement et l'état de la maison. Elle est provisoire. Un autre membre habilité peut la valider ou la refuser. Sans refus, elle est automatiquement validée après 72 heures.
-- Le responsable du foyer et les membres habilités à la validation retrouvent, dans l'historique, les déclarations provisoires des autres membres avec des actions pour les valider, les refuser ou les corriger. Aucune section dupliquée dans les paramètres : l'historique est l'unique surface de validation (décision du 12 décembre 2026).
+- Les responsables du foyer et les membres habilités à la validation retrouvent, dans l'historique, les déclarations provisoires des autres membres avec des actions pour les valider, les refuser ou les corriger. Aucune section dupliquée dans les paramètres : l'historique est l'unique surface de validation (décision du 12 décembre 2026).
 - Un refus conserve la réalisation dans l'historique avec le statut « Refusée » : ses points ne comptent ni dans le classement ni dans l'état de la maison, elle ne bloque pas une nouvelle déclaration de la même tâche, et elle n'est jamais validée automatiquement. L'auteur est notifié du refus (bandeau sur son écran) jusqu'à ce qu'il l'accuse réception ; le responsable peut joindre un motif de refus, facultatif, affiché au maximum 280 caractères.
 - La correction par une personne habilitée ouvre l'éditeur de la déclaration et permet notamment d'ajuster le temps passé de chaque pièce concernée ; les points sont recalculés côté serveur selon la pénibilité de chaque pièce. L'auteur d'origine reste crédité et identifié comme auteur de la saisie ; la personne qui corrige est conservée en traçabilité. Une correction laisse la déclaration provisoire : la validation reste explicite.
 - Une déclaration individuelle pour autrui est validée immédiatement. Les points reviennent au membre qui a effectué la tâche. L'historique indique qui a saisi et qui a réalisé la tâche.
-- L'auteur peut corriger une déclaration provisoire. Une fois la déclaration validée, le responsable ou une personne habilitée peut l'annuler, notamment en cas d'erreur ou de doublon.
-- Dans l’historique, l’auteur peut supprimer définitivement sa propre réalisation, quel que soit son statut. Le responsable et les administrateurs du foyer peuvent supprimer toute réalisation du foyer. La suppression est confirmée et recalcule les points, le classement, les trophées, la propreté et les doublons ; elle ne se confond pas avec l’annulation qui conserve la trace.
+- L'auteur peut corriger une déclaration provisoire. Une fois la déclaration validée, un responsable du foyer ou une personne habilitée peut l'annuler, notamment en cas d'erreur ou de doublon.
+- Dans l’historique, l’auteur peut supprimer définitivement sa propre réalisation, quel que soit son statut. Les responsables du foyer peuvent supprimer toute réalisation du foyer. La suppression est confirmée et recalcule les points, le classement, les trophées, la propreté et les doublons ; elle ne se confond pas avec l’annulation qui conserve la trace.
 - Un refus ou une annulation retire les points, recalcule le classement et rétablit, pour chaque pièce concernée, l'échéance issue de sa dernière réalisation encore comptabilisée.
 - Les trophées récompensent la première réalisation de chaque tâche et les paliers de contribution. Ils sont attribués à la validation et recalculés après une annulation.
+- Un menu **Trophées** présente les récompenses gagnées avec les mêmes filtres de membre que l’historique (tous, moi, puis chaque membre). L’historique est trié par date et heure d’exécution décroissantes, avec la date de saisie comme critère secondaire.
 
 ### Mascotte, pièces et classements
 
@@ -113,7 +115,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - L’accueil ne répète pas la section « Les tâches du foyer », déjà accessible depuis le menu « Tâches ». Les pièces sont triées par propreté croissante, puis par besoin de tâche décroissant en cas d’égalité. Un clic sur la carte d’une pièce déplie son contenu et affiche ses tâches triées par besoin décroissant. Dans ces cartes et sur la page « Tâches », la carte tâche entière est un bouton et son libellé indique la nécessité : « À faire maintenant » si la tâche est due ou en retard dans au moins une pièce concernée, sinon « A prévoir ». Le pourcentage affiché reste la propreté de la pièce dans les cartes et la moyenne de la propreté des pièces configurées pour une tâche multi-pièces sur la page « Tâches » ; le besoin d’exécution reste utilisé pour le tri. La date affichée est explicitement libellée « Échéance ». La déclaration et l’initialisation restent disponibles dans ce contenu, et l’indication « x pièces renseignées sur x » est retirée.
 - Le jardin, lorsqu’il existe, utilise la même barre, les règles d’initialisation et les calculs des autres espaces. Les pièces archivées ne participent pas aux actions ni au score actif.
 - Le réglage « Impact sur la propreté » pondère la contribution de chaque tâche à l’indicateur de la pièce. La pénalité augmente avec le retard relatif à sa fréquence ; la formule validée reste inchangée.
-- Le classement de contributions reste accessible et distinct du score de propreté. Les points sont rattachés à la date de réalisation, avec un filtre quotidien, des semaines du lundi au dimanche, des mois et des années calendaires dans le fuseau du foyer ; les corrections ultérieures restent prises en compte. Le graphique d’évolution cumulative suit le filtre actif (heures pour le jour, périodes pour la semaine/le mois, mois pour l’année) et inclut les points provisoires comme le classement. Le graphique et les sélecteurs d’icônes sont intégrés après approbation du prototype unique du 19 décembre 2026.
+- Le classement de contributions reste accessible et distinct du score de propreté. Les points sont rattachés à la date de réalisation, avec un filtre quotidien, des semaines du lundi au dimanche, des mois et **12 mois glissants** dans le fuseau du foyer ; les corrections ultérieures restent prises en compte. Le graphique d’évolution cumulative suit le filtre actif (heures pour le jour, périodes pour la semaine/le mois, mois pour les 12 mois glissants) et inclut les points provisoires comme le classement. La légende associe chaque courbe à sa couleur et à son membre ; le survol, le tactile ou le focus affiche le nom, la période et la valeur dans une info-bulle. Le graphique tient dans la largeur du smartphone sans défilement horizontal. Le graphique et les sélecteurs d’icônes sont intégrés après approbation du prototype unique du 19 décembre 2026.
 
 ### Rappels et bilan
 
@@ -166,6 +168,10 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 - La page Design System partage ses sources avec les composants montrés ; ses états couvrent focus, désactivé, chargement, erreur, vide, réussite, valeur inconnue et mouvement réduit. Les maquettes historiques restent explicitement archivées.
 
 - Deux pièces de 7 et 9 minutes au niveau difficile rapportent 24 points (10,5 + 13,5). Une seule pièce de 7 minutes rapporte 11 points après arrondi.
+
+- Un responsable désigne un adulte connecté comme responsable supplémentaire, puis le révoque. Le nouvel adulte peut créer/modifier/supprimer une tâche ou une pièce du foyer et gérer ses déclarations, mais ne peut ni désigner d’administrateur du foyer ni accéder au catalogue commun ou au Design System. Le compte `arnaud@duhamel.biz` est le seul administrateur du site.
+- Le bouton de confirmation de suppression d’une tâche du catalogue utilise la couleur danger partagée, sans dégradé ni ombre. Le graphique affiche la couleur et le nom dans sa légende, une info-bulle au survol, au tactile ou au focus, et reste dans la largeur d’un smartphone. Le filtre « 12 mois » couvre le mois courant et les onze mois précédents.
+- Le menu Trophées reprend les filtres de membre de l’historique et présente les premières réalisations et les paliers. L’historique affiche les réalisations les plus récentes en premier selon leur date d’exécution.
 
 ## Mesure de réussite
 
@@ -226,6 +232,8 @@ Le besoin d’exécution sert au tri et à la priorité des tâches, sans modifi
 - Utiliser les styles et modèles partagés ; documenter les surfaces affectées, vérifier la propagation et actualiser la charte et le journal dans la même itération. Les maquettes historiques restent des archives explicites.
 
 ## Validation et journal des décisions
+
+- **20 décembre 2026 — responsables, administration du site et tableau de bord (v0.21).** Le porteur corrige la confusion entre administrateur du foyer et administrateur du site : la désignation d’administrateurs du foyer est retirée ; plusieurs responsables de foyer peuvent être désignés par un responsable. L’administration du catalogue commun et du Design System reste unique et réservée à `arnaud@duhamel.biz`. Les responsables gèrent les tâches, pièces et déclarations de leur foyer. Le bouton danger de suppression est aplati avec le token partagé. Le graphique ajoute légende colorée, info-bulles survol/tactile/focus, 12 mois glissants et largeur mobile sans défilement. Un menu Trophées partage les filtres de l’historique, qui est trié par exécution décroissante. Migration locale `20261220190000_household_managers.sql` ; aucun déploiement hébergé sans recette et autorisation explicite. Corrections de recette porteur : les points du graphique sont alignés exactement sur les sommets des courbes (le décalage horizontal anti-chevauchement est retiré ; les points confondus sont regroupés en un point cliquable dont l’info-bulle nomme tous les membres concernés) et le filtre Trophées « me » est renommé « Mes trophés » / "My trophies", distinct du filtre « Mes tâches » de l’historique.
 
 - **19 décembre 2026 — règle de bump SemVer.** Pour éviter tout oubli dans les prochaines sessions, l’incrément SemVer est désormais obligatoire avant chaque commit ou push de fonctionnalité/release : synchroniser `package.json` et `package-lock.json`, aligner les références courantes et vérifier `src/version.ts`. Ce commit de documentation et de tests ne change pas la version applicative 0.20.0.
 
@@ -357,6 +365,10 @@ Le parcours d’inscription propose la confirmation e-mail, puis la création ou
 ## État de l’implémentation — 0.18.0
 
 L'auteur d'une déclaration refusée est notifié par un bandeau d'avertissement (FR/EN, mobile et ordinateur) listant ses réalisations refusées non vues : tâche, personne ayant refusé et motif éventuel ; « J'ai compris » pose `rejectedSeenAt` et masque la bannière. Le responsable joint au refus un motif facultatif (280 caractères maximum) via une boîte de dialogue depuis l'historique ; la justification n'est jamais exigée. Les entrées refusées de l'historique affichent le motif quand il existe. Migration hébergée idempotente fournie ; tests base de données et parcours navigateur FR/EN (ordinateur et mobile) passent. TNR différés jusqu'à demande de préproduction explicite.
+
+## État de l’implémentation — 0.21.0
+
+La version 0.21.0 sépare les responsables de foyer de l’administrateur du site unique, ajoute le menu Trophées et les filtres partagés avec l’historique, remplace le filtre annuel du graphique par 12 mois glissants avec info-bulles et adaptation mobile, trie l’historique par exécution décroissante et uniformise le bouton danger de suppression. Les vérifications sont locales et ciblées ; aucune migration hébergée n’est appliquée sans recette et autorisation explicite.
 
 ## État de l’implémentation — 0.20.0
 

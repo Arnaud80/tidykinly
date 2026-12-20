@@ -27,8 +27,12 @@ for (const language of ["fr", "en"] as const) {
     await expect(page.locator(".points-chart-table")).toBeVisible();
     await page.locator("[data-period=month]").click();
     await expect(page.locator(".points-chart")).toHaveAttribute("aria-label", new RegExp(en ? "Month" : "Mois"));
-    await page.locator("[data-period=year]").click();
-    await expect(page.locator(".points-chart")).toHaveAttribute("aria-label", new RegExp(en ? "Year" : "Année"));
+    await page.locator('[data-period="12months"]').click();
+    await expect(page.locator(".points-chart")).toHaveAttribute("aria-label", new RegExp(en ? "12 months" : "12 mois"));
+    const firstPoint = page.locator(".points-chart-point").first();
+    await firstPoint.click();
+    await expect(page.locator(".points-chart-tooltip")).toBeVisible();
+    await expect(page.locator(".points-chart-tooltip")).toContainText(await firstPoint.getAttribute("data-tooltip") || "");
 
     await page.locator("[data-page=tasks]").click();
     await page.locator(".task-action-card .task-copy").first().click();
@@ -44,12 +48,12 @@ for (const language of ["fr", "en"] as const) {
   });
 }
 
-test("household owner designates a connected adult administrator", async ({ page, connectedHousehold }) => {
+test("household owner designates a connected adult as an additional manager", async ({ page, connectedHousehold }) => {
   await page.locator("[data-page=settings]").click();
-  const adult = page.locator(".admin-member-list .member").filter({ hasText: "Alex" });
+  const adult = page.locator(".manager-member-list .member").filter({ hasText: "Alex" });
   await expect(adult).toBeVisible();
-  await adult.getByRole("button", { name: "Désigner administrateur", exact: true }).click();
-  await expect(adult).toContainText("Administrateur");
+  await adult.getByRole("button", { name: "Désigner responsable", exact: true }).click();
+  await expect(adult).toContainText("Responsable");
   await expect(adult.getByRole("button", { name: "Retirer les droits", exact: true })).toBeVisible();
 
   await page.locator("[data-edit-room-icon]").first().click();
@@ -67,6 +71,60 @@ test("household owner designates a connected adult administrator", async ({ page
   await page.locator("#logout").click();
   await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
   await page.locator("[data-page=settings]").click();
-  await expect(page.locator("#household-admins-heading")).toBeVisible();
-  await expect(page.locator(".admin-member-list")).toContainText("Retirer les droits");
+  await expect(page.locator("#household-managers-heading")).toBeVisible();
+  await expect(page.locator(".manager-member-list")).toContainText("Retirer les droits");
+});
+
+test("trophies use the history member filters and history sorts by execution date", async ({ page }, info) => {
+  await page.locator("[data-page=trophies]").click();
+  await expect(page.getByRole("heading", { name: "Trophées", exact: true })).toBeVisible();
+  await expect(page.locator('#trophies-member option[value="me"]')).toHaveText("Mes trophés");
+  const trophyOptions = await page.locator("#trophies-member option").evaluateAll((options) => options.map((option) => option.getAttribute("value")));
+  await page.locator("#trophies-member").selectOption("all");
+  await expect(page.locator(".trophy-member")).toHaveCount(3);
+  await page.locator("#trophies-member").selectOption("me");
+  await expect(page.locator(".trophy-member")).toHaveCount(1);
+  await page.screenshot({ path: `test-results/trophies-${info.project.name}.png`, fullPage: true, animations: "disabled" });
+
+  await page.locator("[data-page=history]").click();
+  await expect(page.locator('#history-member option[value="me"]')).toHaveText("Mes tâches");
+  const historyOptions = await page.locator("#history-member option").evaluateAll((options) => options.map((option) => option.getAttribute("value")));
+  expect(historyOptions).toEqual(trophyOptions);
+  const dates = await page.locator(".history-entry").evaluateAll((entries) => entries.map((entry) => entry.getAttribute("data-performed-at")!));
+  expect(dates).toEqual([...dates].sort((a, b) => b.localeCompare(a)));
+});
+
+test("catalog deletion confirmation uses the flat danger color", async ({ page }) => {
+  await page.locator("[data-page=settings]").click();
+  await page.locator("[data-archive-task]").first().click();
+  const confirmation = page.locator("[data-confirm-archive]");
+  const styles = await confirmation.evaluate((button) => ({
+    image: getComputedStyle(button).backgroundImage,
+    color: getComputedStyle(button).backgroundColor,
+  }));
+  expect(styles.image).toBe("none");
+  expect(styles.color).toBe("rgb(152, 69, 49)");
+  await page.getByRole("dialog").getByRole("button", { name: "Annuler", exact: true }).click();
+});
+
+test("the points chart fits a smartphone and shows a tap tooltip", async ({ page }, info) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.locator("[data-page=ranking]").click();
+  await page.locator('[data-period="12months"]').click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await page.locator(".points-chart").evaluate((chart) => chart.scrollWidth <= chart.clientWidth)).toBe(true);
+  const pointsAligned = await page.locator(".points-chart svg").evaluate((svg) => {
+    const vertices = new Set<string>();
+    svg.querySelectorAll("polyline").forEach((polyline) => {
+      polyline.getAttribute("points")!.trim().split(/\s+/).forEach((pair) => vertices.add(pair));
+    });
+    const circles = Array.from(svg.querySelectorAll("circle.points-chart-point"));
+    return circles.length > 0 && circles.every((circle) =>
+      vertices.has(`${circle.getAttribute("cx")},${circle.getAttribute("cy")}`),
+    );
+  });
+  expect(pointsAligned).toBe(true);
+  await page.locator(".points-chart-point").first().click();
+  await expect(page.locator(".points-chart-tooltip")).toBeVisible();
+  await page.screenshot({ path: `test-results/points-chart-${info.project.name}.png`, fullPage: true, animations: "disabled" });
 });
