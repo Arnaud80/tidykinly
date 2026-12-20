@@ -4,6 +4,9 @@ export type Member = {
   name: string;
   role: "owner" | "adult" | "child";
   canValidate: boolean;
+  // Household manager (responsable), distinct from the singleton site admin.
+  canManage?: boolean;
+  // Legacy household-admin flag. It is always false in server snapshots.
   canAdmin?: boolean;
   accountLinked?: boolean;
   avatar: string;
@@ -104,6 +107,7 @@ export type HouseholdRef = {
 };
 export type State = {
   canConfigureTasks?: boolean;
+  canManage?: boolean;
   householdId: string;
   name: string;
   timezone: string;
@@ -204,7 +208,7 @@ export function scoreStatus(score: number | null) {
           ? "dirty"
           : "late";
 }
-export type RankingPeriod = "day" | "week" | "month" | "year";
+export type RankingPeriod = "day" | "week" | "month" | "year" | "12months";
 export function periodKey(
   date: string,
   period: RankingPeriod,
@@ -220,16 +224,32 @@ export function periodKey(
   const day = `${get("year")}-${get("month")}-${get("day")}`;
   if (period === "day") return day;
   if (period === "year") return day.slice(0, 4);
-  if (period === "month") return day.slice(0, 7);
+  if (period === "month" || period === "12months") return day.slice(0, 7);
   const d = new Date(`${day}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
   return d.toISOString().slice(0, 10);
 }
+
+// The rolling twelve-month window always includes the household's current
+// calendar month and the eleven preceding months.
+export function rollingMonthKeys(now = new Date(), timezone: string): string[] {
+  const currentDay = periodKey(now.toISOString(), "day", timezone);
+  const [year, month] = currentDay.split("-").map(Number);
+  return Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(Date.UTC(year, month - 12 + index, 1));
+    return `${date.getUTCFullYear()}-${pad2(date.getUTCMonth() + 1)}`;
+  });
+}
+
 export function ranking(
   state: State,
   period: RankingPeriod,
   now = new Date().toISOString(),
 ) {
+  const rollingMonths =
+    period === "12months"
+      ? new Set(rollingMonthKeys(new Date(now), state.timezone))
+      : null;
   return state.members
     .map((m) => ({
       ...m,
@@ -238,8 +258,10 @@ export function ranking(
           (c) =>
             active(c) &&
             c.performerId === m.id &&
-            periodKey(c.performedAt, period, state.timezone) ===
-              periodKey(now, period, state.timezone),
+            (rollingMonths
+              ? rollingMonths.has(periodKey(c.performedAt, "month", state.timezone))
+              : periodKey(c.performedAt, period, state.timezone) ===
+                periodKey(now, period, state.timezone)),
         )
         .reduce(
           (s, c) => ({
@@ -271,7 +293,8 @@ function hourKey(date: string, timezone: string) {
   return `${periodKey(date, "day", timezone)}T${parts.find((part) => part.type === "hour")?.value ?? "00"}`;
 }
 // Cumulative active points per participant for the active calendar period.
-// Day uses hourly buckets, Week/Month daily buckets and Year monthly buckets.
+// Day uses hourly buckets, Week/Month daily buckets, Year and rolling twelve
+// months use monthly buckets.
 export function pointsEvolution(
   state: State,
   period: RankingPeriod,
@@ -291,6 +314,8 @@ export function pointsEvolution(
     buckets = Array.from({ length: count }, (_, index) =>
       `${currentDay.slice(0, 7)}-${pad2(index + 1)}`,
     );
+  } else if (period === "12months") {
+    buckets = rollingMonthKeys(now, state.timezone);
   } else {
     buckets = Array.from({ length: 12 }, (_, index) =>
       `${currentDay.slice(0, 4)}-${pad2(index + 1)}`,
@@ -300,7 +325,7 @@ export function pointsEvolution(
   const keyFor = (date: string) =>
     period === "day"
       ? hourKey(date, state.timezone)
-      : period === "year"
+      : period === "year" || period === "12months"
         ? periodKey(date, "month", state.timezone)
         : periodKey(date, "day", state.timezone);
   const completions = state.completions.filter(
@@ -353,6 +378,20 @@ export function trophies(state: State, memberId: string) {
       ),
     ].filter((n) => cs.length >= n),
   };
+}
+
+export type TrophyEntry =
+  | { kind: "first-task"; taskId: string }
+  | { kind: "milestone"; milestone: number };
+
+// Trophies are derived from validated completions, so the menu and the existing
+// points/ranking calculations can never disagree about earned awards.
+export function trophyEntries(state: State, memberId: string): TrophyEntry[] {
+  const earned = trophies(state, memberId);
+  return [
+    ...earned.firstTasks.map((taskId) => ({ kind: "first-task", taskId }) as const),
+    ...earned.milestones.map((milestone) => ({ kind: "milestone", milestone }) as const),
+  ];
 }
 export function declare(
   state: State,
@@ -434,7 +473,7 @@ export function changeStatus(
   if (
     !c ||
     !active(c) ||
-    !(member.role === "owner" || member.canValidate) ||
+    !(member.role === "owner" || member.canManage === true || member.canValidate) ||
     (c.status === "provisional" &&
       c.authorId === member.id &&
       status !== "cancelled") ||
@@ -459,7 +498,7 @@ export function deleteCompletion(state: State, id: string): State {
     !member ||
     (completion.authorId !== member.id &&
       member.role !== "owner" &&
-      member.canAdmin !== true)
+      member.canManage !== true)
   ) {
     throw new Error("forbidden");
   }
@@ -484,7 +523,8 @@ export function initializeRoom(
   date = new Date().toISOString(),
 ): State {
   const member = state.members.find((m) => m.id === state.currentMemberId);
-  if (member?.role !== "owner") throw new Error("forbidden");
+  if (member?.role !== "owner" && member?.canManage !== true)
+    throw new Error("forbidden");
   const initial = { ...state.initial };
   state.tasks
     .filter(
@@ -525,14 +565,20 @@ export function canConfigureTasks(state: State): boolean {
   );
   return (
     member?.role === "owner" ||
+    member?.canManage === true ||
     (member?.role === "adult" && state.canConfigureTasks === true)
   );
 }
-export function canAdministerHousehold(state: State): boolean {
+export function canManageHousehold(state: State): boolean {
   const member = state.members.find(
     (member) => member.id === state.currentMemberId,
   );
-  return member?.role === "owner" || member?.canAdmin === true;
+  return member?.role === "owner" || member?.canManage === true;
+}
+// Kept as a compatibility alias for older callers. Household administrators
+// no longer exist; this now means household manager/responsible.
+export function canAdministerHousehold(state: State): boolean {
+  return canManageHousehold(state);
 }
 
 export function saveTask(state: State, input: TaskInput): State {

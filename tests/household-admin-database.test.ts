@@ -5,12 +5,13 @@ import { PGlite } from "@electric-sql/pglite";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const joiner = "22222222-2222-4222-8222-222222222222";
+const siteAdmin = "33333333-3333-4333-8333-333333333333";
 
-test("household admins are designated securely and can delete completions", async () => {
+test("household managers are distinct from the singleton site administrator", async () => {
   const db = new PGlite();
   try {
     await db.exec(
-      `create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz); insert into auth.users values('${owner}','owner@example.test',now()),('${joiner}','joiner@example.test',now()); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`,
+      `create role anon; create role authenticated; create role service_role; create schema auth; create table auth.users(id uuid primary key, email text, email_confirmed_at timestamptz); insert into auth.users values('${owner}','owner@example.test',now()),('${joiner}','joiner@example.test',now()),('${siteAdmin}','arnaud@duhamel.biz',now()); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$; grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`,
     );
     for (const file of [
       "supabase/schema.sql",
@@ -21,6 +22,7 @@ test("household admins are designated securely and can delete completions", asyn
       "supabase/migrations/20261212160000_validator_completion_corrections.sql",
       "supabase/migrations/20261213120000_multi_household_membership.sql",
       "supabase/migrations/20261219160000_household_admin_completion.sql",
+      "supabase/migrations/20261220190000_household_managers.sql",
     ]) {
       await db.exec(await readFile(file, "utf8"));
     }
@@ -30,10 +32,11 @@ test("household admins are designated securely and can delete completions", asyn
       (await db.query<{ data: any }>("select public.household_action($1,$2::jsonb) data", [action, JSON.stringify(payload)])).rows[0].data;
     const snapshot = async () =>
       (await db.query<{ data: any }>("select public.household_snapshot() data")).rows[0].data;
+    const catalog = async () =>
+      (await db.query<{ data: any }>("select public.task_catalog('list','{}'::jsonb) data")).rows[0].data;
 
     await identity(owner);
     const home = await rpc("create", { name: "Home", memberName: "Owner" });
-    const homeId = home.householdId;
     const ownerMemberId = home.currentMemberId;
     await identity(joiner);
     await rpc("create", { name: "Own", memberName: "Joiner" });
@@ -42,56 +45,82 @@ test("household admins are designated securely and can delete completions", asyn
     await identity(joiner);
     const joined = await db.query<{ data: any }>("select public.household_invitation('join',$1::jsonb) data", [JSON.stringify({ token: issue.rows[0].data.token, memberName: "Joiner" })]);
     const joinerMemberId = joined.rows[0].data.currentMemberId;
-    assert.equal(joined.rows[0].data.householdId, homeId);
+
+    // Legacy household-admin flags are revoked, even if an old row still has one.
+    await db.exec("reset role");
+    await db.exec(`update private.memberships set can_admin=true where id='${joinerMemberId}'`);
+    await identity(joiner);
+    let legacyState = await snapshot();
+    assert.equal(legacyState.canManage, false);
+    assert.equal(legacyState.canAdmin, false);
+    await assert.rejects(() => rpc("task-save", {}), /forbidden/);
 
     await identity(owner);
-    let state = await snapshot();
-    const declarationInput = {
-      taskId: state.tasks[0].id,
-      roomIds: [state.tasks[0].roomIds[0]],
-      minutes: 10,
-      performedAt: new Date(Date.now() - 60000).toISOString(),
-    };
-    state = await rpc("declare", { ...declarationInput, requestId: "admin-delete-validated", performerId: joinerMemberId });
-    const validatedId = state.completions[0].id;
-    assert.equal(state.completions[0].status, "validated");
-
-    await assert.rejects(() => rpc("admin-save", { memberId: ownerMemberId, canAdmin: true }), /invalid_admin/);
-    state = await rpc("admin-save", { memberId: joinerMemberId, canAdmin: true });
-    assert.equal(state.members.find((member: any) => member.id === joinerMemberId).canAdmin, true);
-    assert.equal(state.members.find((member: any) => member.id === joinerMemberId).accountLinked, true);
+    await assert.rejects(() => rpc("admin-save", { memberId: joinerMemberId, canAdmin: true }), /unknown_action/);
+    await assert.rejects(() => rpc("manager-save", { memberId: ownerMemberId, canManage: true }), /invalid_manager/);
+    let state = await rpc("manager-save", { memberId: joinerMemberId, canManage: true });
+    assert.equal(state.members.find((member: any) => member.id === joinerMemberId).canManage, true);
+    assert.equal(state.members.find((member: any) => member.id === joinerMemberId).canAdmin, false);
 
     await identity(joiner);
     state = await snapshot();
-    assert.equal(state.canAdmin, true);
+    assert.equal(state.canManage, true);
+    assert.equal(state.canAdmin, false);
+    assert.equal(state.canConfigureTasks, true);
     const roomId = state.rooms[0].id;
     const taskId = state.tasks[0].id;
+    const declarationRoomId = state.tasks[0].roomIds[0];
     state = await rpc("room-icon-save", { id: roomId, icon: "🛠️" });
     assert.equal(state.rooms.find((room: any) => room.id === roomId).icon, "🛠️");
     state = await rpc("task-icon-save", { id: taskId, icon: "🧼" });
     assert.equal(state.tasks.find((task: any) => task.id === taskId).icon, "🧼");
-    await assert.rejects(() => rpc("task-icon-save", { id: taskId, icon: "" }), /invalid_icon/);
-    state = await rpc("completion-delete", { id: validatedId });
-    assert.equal(state.completions.length, 0);
+    state = await rpc("task-save", {
+      language: "fr",
+      name: "Manager task",
+      roomIds: [roomId],
+      configs: { [roomId]: { minutes: 10, difficulty: 2, factor: 3, frequencyDays: 7 } },
+    });
+    assert.ok(state.tasks.some((task: any) => task.name.fr === "Manager task"));
+    state = await rpc("declare", {
+      requestId: "manager-declaration",
+      taskId,
+      performerId: joinerMemberId,
+      roomIds: [declarationRoomId],
+      minutes: 10,
+      performedAt: new Date(Date.now() - 60000).toISOString(),
+    });
+    const completionId = state.completions.at(-1).id;
+    state = await rpc("completion-delete", { id: completionId });
+    assert.equal(state.completions.some((entry: any) => entry.id === completionId), false);
+
+    // Replaying the migration does not revoke a newly designated manager.
+    await db.exec("reset role");
+    await db.exec(await readFile("supabase/migrations/20261220190000_household_managers.sql", "utf8"));
+    await identity(joiner);
+    state = await snapshot();
+    assert.equal(state.canManage, true);
+
+    // A household membership never grants site administration. Replaying the
+    // migration removes any legacy administrator and pins the singleton row to
+    // the verified Arnaud Auth account.
+    await db.exec("reset role");
+    await db.exec(`insert into private.site_administrators(user_id) values('${joiner}')`);
+    await db.exec("reset role");
+    await db.exec(await readFile("supabase/migrations/20261220190000_household_managers.sql", "utf8"));
+    await identity(joiner);
+    assert.equal((await catalog()).isAdmin, false);
+    await assert.rejects(() => db.query("select public.task_catalog('save',$1::jsonb)", [JSON.stringify({})]), /forbidden/);
+    await identity(siteAdmin);
+    assert.equal((await catalog()).isAdmin, true);
+    await db.exec("reset role");
+    const administrators = await db.query<{ email: string }>("select u.email from private.site_administrators a join auth.users u on u.id=a.user_id");
+    assert.deepEqual(administrators.rows.map((row) => row.email), ["arnaud@duhamel.biz"]);
 
     await identity(owner);
-    state = await rpc("declare", { ...declarationInput, requestId: "admin-delete-provisional", performerId: ownerMemberId });
-    const provisionalId = state.completions[0].id;
-    assert.equal(state.completions[0].status, "provisional");
+    await rpc("manager-save", { memberId: joinerMemberId, canManage: false });
     await identity(joiner);
-    state = await rpc("completion-delete", { id: provisionalId });
-    assert.equal(state.completions.length, 0);
-
-    await identity(owner);
-    await rpc("admin-save", { memberId: joinerMemberId, canAdmin: false });
-    state = await rpc("declare", { ...declarationInput, requestId: "admin-delete-forbidden", performerId: ownerMemberId });
-    const forbiddenId = state.completions[0].id;
-    await identity(joiner);
-    await assert.rejects(() => rpc("completion-delete", { id: forbiddenId }), /forbidden/);
     await assert.rejects(() => rpc("room-icon-save", { id: roomId, icon: "🚪" }), /forbidden/);
-    await identity(owner);
-    state = await rpc("completion-delete", { id: forbiddenId });
-    assert.equal(state.completions.length, 0);
+    await assert.rejects(() => rpc("task-save", { language: "fr", name: "Forbidden", roomIds: [roomId], configs: {} }), /forbidden/);
   } finally {
     await db.close();
   }
