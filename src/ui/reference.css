@@ -66,6 +66,9 @@
 .swatch-focus {
   background: var(--color-focus);
 }
+.swatch-danger {
+  background: var(--color-danger);
+}
 .reference-shell input {
   display: block;
   width: 100%;
