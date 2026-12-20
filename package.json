@@ -22,7 +22,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.1",
-    "@vercel/functions": "3.13.0"
+    "@vercel/functions": "4.0.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.6.3",
