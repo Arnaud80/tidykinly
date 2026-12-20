@@ -1,7 +1,7 @@
 import {
   activeRooms,
   canConfigureTasks,
-  canAdministerHousehold,
+  canManageHousehold,
   availableTasks,
   suggestedRoomTasks,
   configFor,
@@ -69,7 +69,7 @@ export function taskCatalog(
   const t = messages[lang],
     c = roomCopy[lang],
     editable = canConfigureTasks(state),
-    admin = canAdministerHousehold(state);
+    admin = canManageHousehold(state);
   return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
     availableTasks(state, lang)
       .map((task) => {

@@ -1,4 +1,4 @@
-# Tidykinly — 0.20.0
+# Tidykinly — 0.21.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -93,11 +93,14 @@ Signed-out visitors see only public account access and legal information. No hou
 
 | Local test account | Role | Household |
 | --- | --- | --- |
-| `camille@tidykinly.invalid` | Owner and local site administrator | Foyer des Tilleuls |
+| `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
 | `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
 | `sam@tidykinly.invalid` | Owner | Appartement des Érables |
+| `admin@tidykinly.invalid` | Singleton site administrator | Created locally only when absent |
 
-All three accounts use the local-only password `redacted-local-fixture-password`. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
+The three household accounts use the local-only password. An existing Arnaud
+account is never modified; the local administrator fixture is created only when
+that email is absent from the dedicated local stack. `redacted-local-fixture-password`. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
 
 ```sh
 npm run preprod:seed   # Add missing local fixtures without resetting existing records
@@ -167,7 +170,7 @@ retain their rooms. Archive rooms and tasks to preserve historical references.
 After adding a room, task selection opens only when compatible household tasks
 are available in the current language; otherwise the room is simply saved.
 
-**Settings → Household tasks** lets owners and authorized adults create private
+**Settings → Household tasks** lets household managers and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
 duration, effort, frequency and cleanliness impact. Rooms whose settings match
 the group fields follow them live: editing a group field and pressing **Save**
@@ -179,7 +182,7 @@ where 0 means no cleanliness impact.
 The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`,
 `supabase/migrations/20261212160000_validator_completion_corrections.sql` and
 `supabase/migrations/20261212220000_declaration_comfort.sql` and
-`supabase/migrations/20261219160000_household_admin_completion.sql` after the snapshots.
+`supabase/migrations/20261219160000_household_admin_completion.sql` and `supabase/household-managers.sql` after the snapshots.
 The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
 to 3 once, retaining the `difficulty` JSON key and historical completions.
 The declaration-comfort migration sets a recurring task’s baseline date at
@@ -220,21 +223,28 @@ due date; the Tasks page shows the average cleanliness of configured rooms for a
 multi-room task. Execution need determines the necessity label and is also used
 for sorting and priority. The home coverage counter is removed.
 
-### Household administration and iteration prototype
+### Household managers and iteration prototype
 
-The household owner can designate connected adult members as household
-administrators. Administrators can designate or revoke other adults, manage
-room and task icons, and delete completions. These permissions are separate
-from the existing task-configuration and validation flags; ownership and
-account-less/child profiles cannot be delegated. Authors can delete their own
-completions, while household administrators can delete any household completion
+Household creators and connected adults designated as additional household
+managers can manage household tasks, rooms, icons and declarations. Managers
+can designate or revoke other connected adult managers; the legacy household
+administrator role is removed. The singleton site administrator is pinned by
+the server migration to `admin@tidykinly.invalid` and alone can manage the shared
+catalog and access the Design System. Existing task-configuration and
+validation delegations remain separate. Authors can delete their own
+completions, while household managers can delete any household completion
 after confirmation. Deletion recalculates points, ranking, trophies, cleanliness
 and duplicate checks.
 
-The ranking includes a Day filter. The single FR/EN prototype for the cumulative
+The ranking includes Day, Week, Month and rolling **12 months** filters in the
+household timezone. The chart legend pairs each curve color with its member;
+hover, tap/click and keyboard focus show a tooltip with the member, period and
+value. The chart fits smartphone width without horizontal scrolling. The Trophies
+menu uses the same member filters as History, and History sorts by execution
+date/time descending. The single FR/EN prototype for the cumulative
 chart and room/task icon selectors is at
 `/maquettes/household-iteration/`; the approved prototype is integrated locally and retained as an archive. The
-incremental migration is `20261219160000_household_admin_completion.sql`.
+incremental migrations are `20261219160000_household_admin_completion.sql` and `20261220190000_household_managers.sql`.
 
 ### Multiple households per account — 0.16.0
 
@@ -306,19 +316,21 @@ updating the branch does not require deleting local data.
 
 ### Site administration
 
-`public.task_catalog` lists published templates for signed-in users. Only users
-present in the private `site_administrators` table can create, edit, publish,
-archive templates or select defaults for new households. Admins edit French and
-English names and presets per room type; both names are required for publication.
-Template changes never update imported tasks or their copied room suggestions.
+`public.task_catalog` lists published templates for signed-in users. Only the
+singleton site administrator can create, edit, publish, archive templates or
+select defaults for new households. The production migration pins that row to
+`admin@tidykinly.invalid`; household managers never receive this privilege. The
+administrator edits French and English names and presets per room type; both
+names are required for publication. Template changes never update imported
+tasks or their copied room suggestions.
 
-A database operator bootstraps an administrator by inserting the intended Auth
-user UUID into `private.site_administrators` through a trusted SQL connection.
 There is no client API to grant this role; user-editable Auth metadata is ignored.
-For local testing only, `npm run preprod:seed` grants the verified fixture account
-`camille@tidykinly.invalid` this role. Sign in with the fixture password listed in
-the local preproduction section to access **Settings → Administration**.
-The production administrator must be assigned separately after release approval.
+For local testing only, `npm run preprod:seed` grants the singleton role to an
+existing Arnaud account without modifying it, or creates the local fixture when
+that email is absent. Sign in with the fixture password listed in the local
+preproduction section to access **Settings → Administration** when the fixture
+was created. The production administrator is assigned by the release migration
+only after release approval.
 
 Administrators also manage **Suggested room types**: add/edit French and English
 names (unique per locale, up to 80 characters), an icon (up to 16 characters), and
