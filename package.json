@@ -25,7 +25,7 @@
     "@vercel/functions": "3.13.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
     "supabase": "3.7.0",
