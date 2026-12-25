@@ -21,7 +21,7 @@
     "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.1",
+    "@supabase/supabase-js": "2.121.0",
     "@vercel/functions": "3.13.0"
   },
   "devDependencies": {
