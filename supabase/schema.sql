@@ -66,6 +66,30 @@ begin
  s=jsonb_set(s,'{members}',coalesce((select jsonb_agg(case when mm.id is not null then jsonb_set(jsonb_set(x,'{canAdmin}',to_jsonb(mm.role='owner' or mm.can_admin)),'{accountLinked}',to_jsonb(mm.user_id is not null)) else x end) from jsonb_array_elements(s->'members') x left join private.memberships mm on mm.id=(x->>'id')::uuid and mm.household_id=m.household_id),'[]'));
  return s || jsonb_build_object('households',private.my_households(),'currentMemberId',m.id,'canAdmin',m.role='owner' or m.can_admin,'canConfigureTasks',m.role='owner' or (m.role='adult' and m.can_configure));
 end $$;
+create or replace function private.archived_flag(value jsonb) returns boolean
+language sql immutable set search_path='' as $$
+ select case when jsonb_typeof(value)='boolean' then (value #>> '{}')::boolean else false end
+$$;
+
+create or replace function private.valid_icon_value(value jsonb) returns boolean
+language plpgsql immutable set search_path='' as $$
+declare v text; ext text; base text; pict text; ri text; zwj text; pattern text;
+begin
+ if jsonb_typeof(value) is distinct from 'string' then return false; end if;
+ v=trim(value #>> '{}');
+ if v='' or octet_length(v)>128 then return false; end if;
+ ext := '[' || chr(768) || '-' || chr(879) || chr(6832) || '-' || chr(6911) || chr(7616) || '-' || chr(7679) || chr(8400) || '-' || chr(8447) || chr(65056) || '-' || chr(65071) || chr(65024) || '-' || chr(65039) || chr(917760) || '-' || chr(917999) || chr(127995) || '-' || chr(127999) || chr(917536) || '-' || chr(917631) || chr(8204) || ']';
+ base := '[^' || chr(768) || '-' || chr(879) || chr(6832) || '-' || chr(6911) || chr(7616) || '-' || chr(7679) || chr(8400) || '-' || chr(8447) || chr(65056) || '-' || chr(65071) || chr(65024) || '-' || chr(65039) || chr(917760) || '-' || chr(917999) || chr(127995) || '-' || chr(127999) || chr(917536) || '-' || chr(917631) || chr(8204) || chr(8205) || chr(127462) || '-' || chr(127487) || chr(1) || '-' || chr(32) || chr(127) || '-' || chr(159) || chr(8203) || '-' || chr(8207) || chr(8232) || '-' || chr(8238) || chr(8288) || '-' || chr(8292) || chr(8294) || '-' || chr(8303) || chr(65279) || ']';
+ pict := '[' || chr(169) || chr(174) || chr(8252) || chr(8265) || chr(8482) || chr(8505) || chr(8596) || '-' || chr(8618) || chr(8986) || '-' || chr(8987) || chr(9000) || chr(9167) || '-' || chr(9210) || chr(9410) || chr(9642) || '-' || chr(9726) || chr(9728) || '-' || chr(10175) || chr(11008) || '-' || chr(11263) || chr(126976) || '-' || chr(129791) || ']';
+ ri := '[' || chr(127462) || '-' || chr(127487) || ']';
+ zwj := chr(8205);
+ pattern := '^(' || ri || '{1,2}' || ext || '*|' || pict || ext || '*(' || zwj || pict || ext || '*)*|' || base || ext || '*)$';
+ -- Extend markers cannot start a cluster. ZWJ sequences are limited to
+ -- pictographs, and regional indicators are limited to one flag (one or two RI).
+ if left(v,1) ~ ext then return false; end if;
+ return v ~ pattern;
+end $$;
+
 create function private.action(action text,payload jsonb) returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  m private.memberships; s jsonb; seed jsonb; hid uuid; mid uuid; tid text; task jsonb;
@@ -100,7 +124,7 @@ begin
   if m.role<>'owner' and not (m.role='adult' and m.can_configure) then raise exception 'forbidden'; end if;
   if payload ? 'icon' then
    if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
-   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+   if not private.valid_icon_value(payload->'icon') then raise exception 'invalid_icon'; end if;
   end if;
   if coalesce(payload->>'language','') not in ('fr','en') or
      jsonb_typeof(payload->'name') is distinct from 'string' or
@@ -130,7 +154,7 @@ begin
   else entry=jsonb_build_object('name',existing->'name','sourceLanguage',coalesce(existing->>'sourceLanguage','fr'),'revision',coalesce((existing->>'revision')::int,1)); end if;
   task=jsonb_build_object('id',tid,'roomIds',selected,'difficulty',(payload->>'difficulty')::int,'minutes',(payload->>'minutes')::int,'factor',(payload->>'factor')::int,'frequencyDays',payload->'frequencyDays') || entry;
   if payload ? 'icon' then task=jsonb_set(task,'{icon}',to_jsonb(trim(payload->>'icon')));
-  elsif existing is not null and existing ? 'icon' then task=jsonb_set(task,'{icon}',existing->'icon'); end if;
+  elsif existing is not null and existing ? 'icon' and existing->'securityReview' is distinct from 'true'::jsonb then task=jsonb_set(task,'{icon}',existing->'icon'); end if;
   -- Update definitions only. Historical points, completions, and initial dates stay intact.
   if payload ? 'id' then
    s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when t->>'id'=tid then task else t end) from jsonb_array_elements(s->'tasks') t));
@@ -177,16 +201,16 @@ begin
   s=jsonb_set(s,'{completions}',(s->'completions')||jsonb_build_array(entry));
  elsif action in ('room-icon-save','task-icon-save') then
   if m.role<>'owner' and not m.can_admin then raise exception 'forbidden'; end if;
-  if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+  if not private.valid_icon_value(payload->'icon') then raise exception 'invalid_icon'; end if;
   if action='room-icon-save' then
    rid=payload->>'id';
-   select x into existing from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false);
+   select x into existing from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false);
    if existing is null then raise exception 'invalid_room'; end if;
    existing=jsonb_set(existing,'{icon}',to_jsonb(trim(payload->>'icon')));
    s=jsonb_set(s,'{rooms}',(select jsonb_agg(case when x->>'id'=rid then existing else x end) from jsonb_array_elements(s->'rooms') x));
   else
    tid=payload->>'id';
-   select x into task from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce((x->>'archived')::boolean,false);
+   select x into task from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce(private.archived_flag(x->'archived'),false);
    if task is null then raise exception 'task_not_found'; end if;
    task=jsonb_set(task,'{icon}',to_jsonb(trim(payload->>'icon')));
    s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when x->>'id'=tid then task else x end) from jsonb_array_elements(s->'tasks') x));
@@ -246,6 +270,7 @@ begin
 end $$;
 revoke all on function private.switch_household(uuid) from public,anon;
 grant execute on function private.switch_household(uuid) to authenticated;
+revoke all on function private.archived_flag(jsonb),private.valid_icon_value(jsonb) from public,anon,authenticated;
 revoke all on function private.snapshot() from public;
 revoke all on function private.action(text,jsonb) from public;
 grant usage on schema private to authenticated;
