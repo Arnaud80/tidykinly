@@ -73,6 +73,16 @@ test("household owner designates a connected adult as an additional manager", as
   await page.locator("[data-page=settings]").click();
   await expect(page.locator("#household-managers-heading")).toBeVisible();
   await expect(page.locator(".manager-member-list")).toContainText("Retirer les droits");
+
+  const editTask = page.locator(".catalog-task [data-edit-task]").first();
+  await expect(editTask).toBeVisible();
+  await editTask.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("#task-editor-form")).toBeVisible();
+  await dialog.locator("[name=taskName]").fill("Tâche du responsable");
+  await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".catalog-list").first()).toContainText("Tâche du responsable");
 });
 
 test("trophies use the history member filters and history sorts by execution date", async ({ page }, info) => {

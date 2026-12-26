@@ -98,6 +98,10 @@ begin
  if action='theme' then raise exception 'feature_retired';
  elsif action='task-save' then
   if m.role<>'owner' and not (m.role='adult' and m.can_configure) then raise exception 'forbidden'; end if;
+  if payload ? 'icon' then
+   if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
+   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+  end if;
   if coalesce(payload->>'language','') not in ('fr','en') or
      jsonb_typeof(payload->'name') is distinct from 'string' or
      length(trim(payload->>'name')) not between 1 and 120 then raise exception 'invalid_task_name'; end if;
@@ -125,6 +129,8 @@ begin
    entry=jsonb_build_object('name',jsonb_build_object(payload->>'language',trim(payload->>'name')),'sourceLanguage',payload->>'language','revision',coalesce((existing->>'revision')::int,0)+1);
   else entry=jsonb_build_object('name',existing->'name','sourceLanguage',coalesce(existing->>'sourceLanguage','fr'),'revision',coalesce((existing->>'revision')::int,1)); end if;
   task=jsonb_build_object('id',tid,'roomIds',selected,'difficulty',(payload->>'difficulty')::int,'minutes',(payload->>'minutes')::int,'factor',(payload->>'factor')::int,'frequencyDays',payload->'frequencyDays') || entry;
+  if payload ? 'icon' then task=jsonb_set(task,'{icon}',to_jsonb(trim(payload->>'icon')));
+  elsif existing is not null and existing ? 'icon' then task=jsonb_set(task,'{icon}',existing->'icon'); end if;
   -- Update definitions only. Historical points, completions, and initial dates stay intact.
   if payload ? 'id' then
    s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when t->>'id'=tid then task else t end) from jsonb_array_elements(s->'tasks') t));
