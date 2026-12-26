@@ -1,6 +1,14 @@
 # Tidykinly — Design System / PRD v0.27
 
-**Statut** — Référence courante pour la version 0.21.0 en recette locale. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
+**Statut** — Référence courante pour la version 0.22.0 en recette locale. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
+
+## Impact map — actions compactes et icônes — 0.22.0
+
+- **Surfaces :** tâches et pièces du foyer, modèles de tâches et types de pièces de l’administration du site. Les actions Modifier/Supprimer sont des boutons SVG de 44 px placés à droite du nom, sur la première ligne y compris sur mobile ; le masquage/réactivation des types utilise œil/œil barré.
+- **Sources partagées :** `src/ui/item-actions.ts`, `src/ui/icon-field.ts` et `src/ui/item-actions.css` alimentent l’application et la référence. Les listes utilisent `src/catalog.ts` et `src/rooms.ts` ; les formulaires intègrent le sélecteur sans reconstruire les champs à son ouverture.
+- **États :** icône colorée et petit crayon permanent par défaut ; grisation au survol, au focus clavier et pendant la pression tactile ; focus vert visible ; boutons sans ombre ; état désactivé conservé pour la dernière pièce et le type personnalisé obligatoire ; transitions supprimées avec `prefers-reduced-motion`.
+- **Droits et persistance :** seuls les responsables du foyer modifient les icônes des tâches/pièces ; un adulte seulement habilité à configurer les voit en lecture seule. L’administrateur du site modifie les modèles/types. Les payloads `task-save`, `room-save` et `save` portent l’icône dans la même transaction ; les anciennes valeurs sont préservées si le champ est absent et les imports copient l’icône du modèle.
+- **Archive de conception :** `maquettes/task-icon-actions/` conserve la proposition validée et sa correction de compacité. La migration incrémentale est `supabase/migrations/20261226123000_task_icon_actions.sql` ; aucune application hébergée n’est autorisée par cette référence.
 
 ## Itération droits, graphique et trophées — 20 décembre 2026
 
