@@ -23,6 +23,7 @@ test("household managers are distinct from the singleton site administrator", as
       "supabase/migrations/20261213120000_multi_household_membership.sql",
       "supabase/migrations/20261219160000_household_admin_completion.sql",
       "supabase/migrations/20261220190000_household_managers.sql",
+      "supabase/migrations/20261226105500_household_manager_task_save.sql",
     ]) {
       await db.exec(await readFile(file, "utf8"));
     }
@@ -70,6 +71,28 @@ test("household managers are distinct from the singleton site administrator", as
     const roomId = state.rooms[0].id;
     const taskId = state.tasks[0].id;
     const declarationRoomId = state.tasks[0].roomIds[0];
+
+    // Legacy hosted chains can route task-save through action_v1. Exercise
+    // that path as the designated manager, then roll back its fixture write.
+    await db.exec("reset role");
+    await db.exec("begin");
+    await db.exec(`select set_config('request.jwt.claim.sub','${joiner}',false);`);
+    const legacyResult = await db.query<{ data: any }>(
+      "select private.action_v1('task-save',$1::jsonb) data",
+      [JSON.stringify({
+        language: "fr",
+        name: "Legacy manager task",
+        roomIds: [roomId],
+        difficulty: 2,
+        minutes: 10,
+        factor: 3,
+        frequencyDays: 7,
+      })],
+    );
+    assert.ok(legacyResult.rows[0].data.tasks.some((task: any) => task.name.fr === "Legacy manager task"));
+    await db.exec("rollback");
+    await identity(joiner);
+
     state = await rpc("room-icon-save", { id: roomId, icon: "🛠️" });
     assert.equal(state.rooms.find((room: any) => room.id === roomId).icon, "🛠️");
     state = await rpc("task-icon-save", { id: taskId, icon: "🧼" });
@@ -121,6 +144,16 @@ test("household managers are distinct from the singleton site administrator", as
     await identity(joiner);
     await assert.rejects(() => rpc("room-icon-save", { id: roomId, icon: "🚪" }), /forbidden/);
     await assert.rejects(() => rpc("task-save", { language: "fr", name: "Forbidden", roomIds: [roomId], configs: {} }), /forbidden/);
+
+    // Revoking the delegation also closes the legacy task-save path.
+    await db.exec("reset role");
+    await db.exec("begin");
+    await db.exec(`select set_config('request.jwt.claim.sub','${joiner}',false);`);
+    await assert.rejects(() => db.query(
+      "select private.action_v1('task-save',$1::jsonb) data",
+      [JSON.stringify({ language: "fr", name: "Forbidden legacy", roomIds: [roomId], difficulty: 2, minutes: 10, factor: 3, frequencyDays: 7 })],
+    ), /forbidden/);
+    await db.exec("rollback");
   } finally {
     await db.close();
   }

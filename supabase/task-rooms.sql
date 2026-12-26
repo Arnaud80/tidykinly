@@ -105,6 +105,7 @@ begin
  elsif action='save' then
   if jsonb_typeof(payload->'name') is distinct from 'object' or jsonb_typeof(payload->'presets') is distinct from 'object' or
    jsonb_typeof(payload->'published') is distinct from 'boolean' or jsonb_typeof(payload->'isDefault') is distinct from 'boolean' then raise exception 'invalid_template'; end if;
+  if payload ? 'icon' and (jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16) then raise exception 'invalid_template'; end if;
   foreach lang in array array['fr','en'] loop
    if jsonb_typeof(payload->'name'->lang) is distinct from 'string' or length(trim(payload->'name'->>lang))>120 or
     ((payload->>'published')::boolean and length(trim(payload->'name'->>lang))=0) then raise exception 'invalid_template'; end if;
@@ -114,6 +115,8 @@ begin
   end loop;
   def=jsonb_build_object('id',tid,'name',jsonb_build_object('fr',trim(payload->'name'->>'fr'),'en',trim(payload->'name'->>'en')),
    'presets',payload->'presets','published',payload->'published','isDefault',payload->'isDefault','archived',false,'revision',coalesce((existing->>'revision')::int,0)+1);
+  if payload ? 'icon' then def=jsonb_set(def,'{icon}',to_jsonb(trim(payload->>'icon')));
+  elsif existing is not null and existing ? 'icon' then def=jsonb_set(def,'{icon}',existing->'icon'); end if;
   insert into private.task_templates(id,definition) values(tid,def) on conflict(id) do update set definition=excluded.definition,updated_at=now();
  else raise exception 'unknown_action'; end if;
  return private.catalog_action('list','{}');
@@ -159,6 +162,7 @@ begin
    select value into cfg from jsonb_each(configs) limit 1;
    t=cfg||jsonb_build_object('id',template->>'id','name',template->'name','configs',configs,'roomIds',(select jsonb_agg(key order by key) from jsonb_each(configs)),
     'originTemplateId',template->>'id','suggestedPresets',template->'presets','sourceLanguage','fr','revision',1);
+   if template ? 'icon' then t=jsonb_set(t,'{icon}',template->'icon'); end if;
    s=jsonb_set(s,'{tasks}',(s->'tasks')||jsonb_build_array(t));
   end loop;
   update private.households set state=s where id=hid;
@@ -173,6 +177,10 @@ begin
  can_configure=m.role='owner' or (m.role='adult' and m.can_configure);
  if action in ('room-save','room-archive','task-save','task-import','task-archive','room-assign') and not can_configure then raise exception 'forbidden'; end if;
  if action='room-save' then
+  if payload ? 'icon' then
+   if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
+   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+  end if;
   select value into r from jsonb_array_elements(private.room_types()) x where x->>'type'=payload->>'type';
   if r is null or jsonb_typeof(payload->'customName') is distinct from 'string' or length(trim(payload->>'customName'))>80 or
    (payload->>'type'='custom' and length(trim(payload->>'customName'))=0) then raise exception 'invalid_room'; end if;
@@ -181,6 +189,8 @@ begin
   if payload ? 'id' and old is null then raise exception 'invalid_room'; end if;
   if old is null and (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce((x->>'archived')::boolean,false))>=20 then raise exception 'room_limit'; end if;
   r=r||jsonb_build_object('id',rid,'customName',trim(payload->>'customName'));
+  if payload ? 'icon' then r=jsonb_set(r,'{icon}',to_jsonb(trim(payload->>'icon')));
+  elsif old is not null and old ? 'icon' then r=jsonb_set(r,'{icon}',old->'icon'); end if;
   if length(trim(payload->>'customName'))>0 then r=jsonb_set(r,'{name}',jsonb_build_object('fr',trim(payload->>'customName'),'en',trim(payload->>'customName'))); end if;
   if old is null then s=jsonb_set(s,'{rooms}',s->'rooms'||jsonb_build_array(r));
   else s=jsonb_set(s,'{rooms}',(select jsonb_agg(case when x->>'id'=rid then r else x end) from jsonb_array_elements(s->'rooms') x)); end if;
@@ -203,6 +213,10 @@ begin
    s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when x->>'id'=tid then t else x end) from jsonb_array_elements(s->'tasks') x));
   end loop;
  elsif action in ('task-save','task-import') then
+  if payload ? 'icon' then
+   if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
+   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+  end if;
   if action='task-import' then
    select definition into template from private.task_templates where id=payload->>'templateId' and (definition->>'published')::boolean and not (definition->>'archived')::boolean;
    if template is null then raise exception 'template_not_found'; end if;
@@ -229,6 +243,9 @@ begin
   t=cfg||entry||jsonb_build_object('id',tid,'configs',configs,'roomIds',selected,'needsReview',false);
   if old ? 'originTemplateId' then t=t||jsonb_build_object('originTemplateId',old->>'originTemplateId','suggestedPresets',old->'suggestedPresets'); end if;
   if action='task-import' then t=t||jsonb_build_object('originTemplateId',template->>'id','suggestedPresets',template->'presets'); end if;
+  if payload ? 'icon' then t=jsonb_set(t,'{icon}',to_jsonb(trim(payload->>'icon')));
+  elsif old is not null and old ? 'icon' then t=jsonb_set(t,'{icon}',old->'icon');
+  elsif action='task-import' and coalesce(template ? 'icon',false) then t=jsonb_set(t,'{icon}',template->'icon'); end if;
   if old is null then s=jsonb_set(s,'{tasks}',s->'tasks'||jsonb_build_array(t));
   else s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when x->>'id'=tid then t else x end) from jsonb_array_elements(s->'tasks') x)); end if;
  elsif action='task-archive' then

@@ -203,11 +203,11 @@
 
 .room-setting-score {
   flex: 1;
-  min-width: min(100%, 180px);
+  min-width: 0;
 }
 .room-setting-score .meter,
 .room-setting-score .unknown-rail {
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .cleanliness-indicator { margin: 8px 0 16px; }
