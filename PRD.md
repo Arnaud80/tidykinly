@@ -1,6 +1,6 @@
 # Tidykinly — PRD v0.27
 
-**Statut** — Itération du 20 décembre 2026 : séparation des responsables de foyer et de l’administrateur du site unique, graphique à 12 mois glissants, trophées et historique trié. Version 0.21.0 en préparation pour la recette locale ; production inchangée jusqu’à approbation explicite. Les décisions antérieures restent historisées.
+**Statut** — Livraison 0.22.0 autorisée par le porteur le 26 décembre 2026 pour la préproduction puis la production dans la foulée, avec actions compactes et édition des icônes dans les fiches du foyer et de l’administration. Le correctif 0.21.1 est inclus. Le circuit PR/Quality, les migrations hébergées coordonnées et la vérification Vercel sont requis ; le statut de déploiement doit être confirmé par ces contrôles. Les décisions antérieures restent historisées.
 
 ## Objectif et public
 
@@ -76,6 +76,7 @@ Sweepy associe indicateurs de propreté et points. Nipto propose un jeu de répa
 
 - Les paramètres présentent la liste des tâches du foyer et permettent de les créer ou de modifier leur nom saisi dans la langue de l’utilisateur, leurs espaces associés, pénibilité, durée de référence, fréquence et impact sur la propreté. La configuration est réservée aux responsables du foyer et aux adultes explicitement habilités ; les autres membres consultent les tâches du foyer. Les modifications conservent les points déjà enregistrés et les historiques.
 - Les responsables du foyer peuvent choisir une icône de représentation pour chaque pièce et chaque tâche, avec une grille d’emojis et une saisie personnalisée limitée à 16 caractères. Les icônes sont des métadonnées de présentation : elles ne modifient ni les points, ni les droits, ni les historiques.
+- Les listes des tâches, pièces, modèles et types de pièces utilisent des actions SVG compactes à droite du nom, sans seconde ligne sur mobile. L’icône principale porte un petit crayon permanent sur PC et smartphone ; le survol/focus sur PC et la pression tactile donnent un retour grisé. Le sélecteur est intégré à la fiche et son ouverture conserve les saisies. Les adultes habilités sans responsabilité de foyer voient l’icône en lecture seule ; les confirmations, points, historiques et états désactivés sont inchangés.
 - Dans l’éditeur de tâche, les réglages groupés suivent en direct les pièces dont la configuration ne s’en écarte pas : modifier un champ groupé (durée, fréquence, pénibilité, impact) puis enregistrer suffit, sans clic intermédiaire. Les pièces personnalisées individuellement conservent leurs réglages ; le bouton d’application aux pièces cochées reste le moyen explicite d’écraser toutes les pièces sélectionnées. Un bouton « Tout sélectionner » coche toutes les pièces de l’éditeur en une action.
 
 - Une tâche du foyer comporte un nom, des pièces associées et, pour chacune, une durée, une pénibilité, une fréquence facultative et un impact sur la propreté (échelle 0 à 5, où 0 signifie aucun impact). Le catalogue commun fournit des copies indépendantes ; les tâches privées restent propres au foyer.
@@ -365,6 +366,20 @@ Le parcours d’inscription propose la confirmation e-mail, puis la création ou
 ## État de l’implémentation — 0.18.0
 
 L'auteur d'une déclaration refusée est notifié par un bandeau d'avertissement (FR/EN, mobile et ordinateur) listant ses réalisations refusées non vues : tâche, personne ayant refusé et motif éventuel ; « J'ai compris » pose `rejectedSeenAt` et masque la bannière. Le responsable joint au refus un motif facultatif (280 caractères maximum) via une boîte de dialogue depuis l'historique ; la justification n'est jamais exigée. Les entrées refusées de l'historique affichent le motif quand il existe. Migration hébergée idempotente fournie ; tests base de données et parcours navigateur FR/EN (ordinateur et mobile) passent. TNR différés jusqu'à demande de préproduction explicite.
+
+## État de l’implémentation — 0.22.0
+
+La version 0.22.0 remplace les boutons texte Modifier/Supprimer par des actions SVG accessibles dans les tâches et pièces du foyer ainsi que dans les modèles et types de pièces administrateur. Les actions restent à droite du nom sur la première ligne, y compris sur smartphone. Le composant partagé `src/ui/item-actions.ts` et les styles `src/ui/item-actions.css` affichent un badge crayon permanent sur PC et tactile, avec grisation au survol/focus/pression, focus vert, cibles de 44 px et respect de la réduction des mouvements.
+
+Les fiches intègrent le sélecteur d’icône via `src/ui/icon-field.ts`. L’enregistrement est atomique : `task-save`, `room-save` et la sauvegarde des modèles acceptent une icône validée de 1 à 16 caractères, la conservent lorsqu’elle est absente et copient celle du modèle lors d’un import. La migration idempotente `20261226123000_task_icon_actions.sql` patch les chaînes courantes et historiques sans réécrire les données. Seuls les responsables du foyer peuvent changer les icônes du foyer ; un adulte habilité à configurer conserve ses droits de réglage mais voit l’icône en lecture seule. L’administration reste réservée à l’administrateur du site. Les confirmations de suppression, la dernière pièce, le type personnalisé obligatoire, les points et les historiques sont préservés.
+
+Vérifications locales ciblées : tests domaine et SQL (chemins courant/héritage, droits, préservation, import et rejeu), parcours navigateur FR/EN desktop/mobile pour les surfaces foyer et admin, lecture seule d’un adulte habilité, absence de débordement et build. Migration appliquée deux fois à la base Docker locale. Le TNR complet est exécuté par `Quality` après la demande explicite de préproduction, sans doublon local. Tout push, déploiement ou changement hébergé reste soumis à une demande explicite et aux vérifications de release.
+
+Les notes de version ont été lues avant d’intégrer `@supabase/supabase-js` 2.121.0, `@electric-sql/pglite` 0.6.4, Supabase CLI 3.8.0 et Vite 8.4.6 ; l’audit npm ne signale aucune vulnérabilité. Les majeures `@types/node` 26 et `@vercel/functions` 4 restent exclues selon la décision ouverte existante.
+
+## État de l’implémentation — 0.21.1
+
+La version 0.21.1 corrige le refus de `task-save` rencontré par un second responsable sur les anciennes chaînes SQL. La migration idempotente `20261226105500_household_manager_task_save.sql` aligne les gardes historiques `action_v1`/`action` et les métadonnées de configuration sur le droit déjà confirmé : les responsables délégués peuvent créer et modifier les tâches du foyer, tandis que les adultes sans délégation restent refusés. Le test SQL couvre les chemins courant et historique ainsi que la révocation ; le parcours navigateur d’ouverture et d’enregistrement d’une tâche passe sur desktop et mobile. Build et contrôles ciblés passent localement ; aucune migration hébergée ni publication n’est effectuée sans recette et autorisation explicite.
 
 ## État de l’implémentation — 0.21.0
 
@@ -997,3 +1012,12 @@ services hébergés restent inchangés jusqu’à l’approbation de cette direc
 - L’aide de pénibilité apparaît directement sous les graduations de chaque curseur de pénibilité, y compris par pièce et dans les modèles.
 
 - 12 décembre 2026 — Barème révisé pour que le niveau moyen corresponde à un point par minute. Pour 10 minutes, les niveaux 1, 2 et 3 rapportent respectivement 8, 10 et 15 points. Aucun recalcul rétroactif.
+
+### Journal — 26 décembre 2026, actions et icônes compactes
+
+- **Autorisation de livraison — 26 décembre 2026.** Le porteur demande explicitement « Pousse en préprod, puis en prod dans la foulée ». Cette demande autorise le push de la branche, les PR vers `develop` puis `main`, les migrations hébergées coordonnées à la promotion et le déploiement Vercel de la 0.22.0, sous réserve des contrôles `Quality` et des vérifications du commit et du domaine. Elle ne dispense d’aucun contrôle.
+- **Version 0.22.0 — proposition validée et correction de recette intégrée.** Le porteur a d’abord demandé des icônes Modifier/Supprimer et un sélecteur dans les fiches, puis a étendu le périmètre à l’administration. Le survol seul étant inutilisable sur smartphone, le badge crayon permanent et l’ouverture par appui ont été retenus et reproduits sur PC. Dernière correction confirmée : les actions se placent à droite du nom sur la première ligne pour réduire la hauteur. Le choix technique est un composant partagé et une écriture SQL atomique, plutôt que deux requêtes client qui pourraient perdre l’icône d’un nouvel enregistrement. Les droits de configuration et de responsable restent distincts ; aucune publication n’est autorisée par cette décision.
+
+### Journal — 26 décembre 2026
+
+- **Correctif 0.21.1 — modification des tâches par un second responsable.** Le symptôme venait d’un ancien garde-fou `task-save` dans `action_v1`, qui exigeait encore le rôle propriétaire ou la délégation `can_configure`, même lorsque `can_manage=true`. La nouvelle migration corrige ce chemin et les métadonnées associées sans élargir les droits des adultes ordinaires ni ceux du créateur. Le parti pris est de patcher les fonctions installées de façon idempotente plutôt que de réécrire les données ou de changer la matrice de rôles. Vérifications locales ciblées : test SQL des chemins courant/historique et de la révocation, parcours desktop/mobile avec enregistrement d’une tâche, tests domaine et build. Migration appliquée à la base Docker locale uniquement ; aucun push ni déploiement hébergé.

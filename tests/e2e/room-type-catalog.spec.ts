@@ -57,6 +57,7 @@ for (const lang of ["fr", "en"] as const)
       await page.locator('[data-edit-room-type=""]').click();
       await d.locator("[name=fr]").fill(initial.fr);
       await d.locator("[name=en]").fill(initial.en);
+      await d.locator("[data-icon-toggle]").click();
       await d.locator("[name=icon]").fill("💼");
       await d.locator("[type=submit]").click();
       await expect(d).toHaveCount(0);
@@ -78,6 +79,7 @@ for (const lang of ["fr", "en"] as const)
       await page.locator(`[data-edit-room-type="${typeId}"]`).click();
       await d.locator("[name=fr]").fill(renamed.fr);
       await d.locator("[name=en]").fill(renamed.en);
+      await d.locator("[data-icon-toggle]").click();
       await d.locator("[name=icon]").fill("🖥️");
       await d.locator("[type=submit]").click();
       await userSettings();
@@ -91,7 +93,7 @@ for (const lang of ["fr", "en"] as const)
       await page.locator(`[data-toggle-room-type="${typeId}"]`).click();
       await expect(
         page.locator(`[data-toggle-room-type="${typeId}"]`),
-      ).toHaveText(lang === "fr" ? "Réactiver" : "Restore");
+      ).toHaveAttribute("aria-label", lang === "fr" ? `Réactiver : ${renamed.fr}` : `Restore : ${renamed.en}`);
       await userSettings();
       await page.locator('[data-edit-room=""]').click();
       await expect(
@@ -113,7 +115,7 @@ for (const lang of ["fr", "en"] as const)
       await page.locator(`[data-toggle-room-type="${typeId}"]`).click();
       await expect(
         page.locator(`[data-toggle-room-type="${typeId}"]`),
-      ).toHaveText(lang === "fr" ? "Masquer" : "Hide");
+      ).toHaveAttribute("aria-label", lang === "fr" ? `Masquer : ${renamed.fr}` : `Hide : ${renamed.en}`);
       await adminSection("admin-templates");
       await page.locator('[data-edit-template=""]').click();
       await expect(
