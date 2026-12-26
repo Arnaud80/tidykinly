@@ -282,6 +282,57 @@ test("administrator publishes a template and defaults, household copies remain i
     await client.auth.signOut();
   }
 });
+test("security-review copy allows import and is cleared by an explicit save", async ({
+  page,
+  connectedHousehold,
+}) => {
+  const client = createClient(
+    process.env.VITE_SUPABASE_URL!,
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const login = await client.auth.signInWithPassword({
+    email: connectedHousehold.ownerEmail,
+    password: connectedHousehold.password,
+  });
+  expect(login.error).toBeNull();
+  try {
+    const initial = (await client.rpc("household_snapshot")).data;
+    sql(`update private.households h set state=jsonb_set(h.state,'{tasks}',(
+      select jsonb_agg(case when t->>'id'='vacuum' then t||'{"originTemplateId":"windows","suggestedPresets":"bad","icon":"❌","securityReview":true,"needsReview":true}'::jsonb else t end)
+      from jsonb_array_elements(h.state->'tasks') t)) where h.id='${initial.householdId}'`);
+    await page.reload();
+    await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
+    await page.locator("#add-task-button").click();
+    const importButton = page.locator("[data-import-template=windows]");
+    await expect(importButton).toBeEnabled();
+    await importButton.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator("[name=taskName]")).toHaveValue("Nettoyer les vitres");
+    await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+
+    await expandAllFolds(page);
+    await expect(page.locator(".catalog-list")).toContainText("Réglages migrés : à vérifier");
+    await page.locator("[data-edit-task=vacuum]").click();
+    await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    const after = (await client.rpc("household_snapshot")).data;
+    const reviewed = after.tasks.find((task: any) => task.id === "vacuum");
+    expect(reviewed.originTemplateId).toBeUndefined();
+    expect(reviewed.suggestedPresets).toBeUndefined();
+    expect(reviewed.icon).toBeUndefined();
+    expect(reviewed.securityReview).toBeUndefined();
+    expect(reviewed.needsReview).toBe(false);
+    expect(after.tasks.some((task: any) =>
+      task.id !== "vacuum" && !task.securityReview && task.originTemplateId === "windows",
+    )).toBe(true);
+  } finally {
+    await client.auth.signOut();
+  }
+});
+
 test("unauthorized adults can read catalogs but cannot configure rooms or tasks", async ({
   page,
   connectedHousehold,

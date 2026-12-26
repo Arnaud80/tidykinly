@@ -14,6 +14,7 @@ test("only site administrators manage shared room suggestions; copies and initia
       "schema.sql",
       "task-rooms.sql",
       "room-type-catalog.sql",
+      "migrations/20261226190000_task_config_security.sql",
     ])
       await db.exec(await readFile("supabase/" + file, "utf8"));
     const identity = async (id: string) =>

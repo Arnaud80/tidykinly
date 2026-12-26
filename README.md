@@ -1,4 +1,4 @@
-# Tidykinly — 0.22.2
+# Tidykinly — 0.22.3
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -10,6 +10,19 @@ A responsive French-English family home-care application built with TypeScript, 
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Task-configuration security core — 0.22.3
+
+The `vibe/sql-core-security` branch adds `supabase/migrations/20261226190000_task_config_security.sql`. It hardens the installed current and legacy functions without rewriting historical migrations. The owner explicitly requested preproduction: the branch is submitted to `develop` for `Quality`. No hosted migration, production deployment, or promotion to `main` is authorized by that request.
+
+- Nested task configs and template presets accept only `minutes`, `difficulty`, `factor`, `frequencyDays`, `frequencyMode`, and `frequencyCount`. The write validator enforces integer ranges, fractional `frequencyDays`, zero impact, and cadence consistency. `task_config_fields` projects that allowlist before legacy merges; nested icons, archive flags, origin metadata, and arbitrary keys are rejected. The existing top-level manager-only icon path remains the only icon-write path.
+- `archived_flag` reads actual JSON booleans instead of casting arbitrary JSON text. `valid_icon_value` checks a trimmed, nonempty icon-oriented cluster with a 128-byte cap. The SQL regexp is deliberately an approximation, not full `Intl.Segmenter` parity; the domain grapheme check remains the UI reference. Write paths trim icons, repair trims valid legacy padded values, and the catalog constraint also requires `icon=trim(icon)` so the stored value is checked exactly.
+- Repair removes unknown keys and invalid archive/icon values, preserves valid independent metadata, and marks changed tasks `needsReview`. Ambiguous promoted metadata receives the server-set `securityReview` marker. Marked copies do not block a legitimate import, and an explicit valid task save clears their ambiguous origin/icon metadata; ordinary metadata is preserved. Completions and historical points are never recalculated.
+- Declaration reads use `read_task_config`, separately from strict writes. It interprets only known fields, bounds numeric-string conversions, and applies the existing `(difficulty+1)/2` legacy conversion to a read copy for retired levels 4/5. Uninterpretable values fail with `invalid_task_settings`; stored JSON and completion history are not rewritten or defaulted.
+- Apply the migration in one transaction, as Supabase migration runners and the local preprod script do. It takes transaction-scoped `ACCESS EXCLUSIVE` maintenance locks on household/template/catalog tables, locks rows before repair, sanitizes catalog icons before household rooms, and avoids updating identical JSON. Local bootstrap applies it before the historical declaration backfill and again after later function-body replacements in both `supabase/config.toml` and `scripts/preprod-local.mjs`.
+- The client uses the same `securityReview` rule for import buttons, post-import copy selection, and editor preservation. This changes interaction logic only; no visual identity, copy, or responsive layout changed.
+
+Verification at this iteration: 21 targeted SQL tests, 32 domain tests, and `npm run build` pass. The dedicated suite is `tests/task-config-security-database.test.ts`; it includes the exact 20-file local bootstrap, malicious-write reproduction, repair/idempotence, legacy reads, helper privileges, and import-review journeys. The local Docker stack accepted the migration without a reset; a third transactional replay returned `UPDATE 0` and preserved every compared row version and content digest. All eight new helpers deny `EXECUTE` to `authenticated`, and the installed-function scan found no targeted residual pattern. Six targeted Playwright tests pass across desktop and mobile, including the new security-review import/save journey. At handoff, the app answers HTTP 200 at http://127.0.0.1:5173 and remains running for owner testing. The full TNR runs in `Quality` on the `develop` pull request after the owner's explicit preproduction request; it is not duplicated locally. No promotion to `main` or production is authorized.
 
 ## Compact item actions and inline icons — 0.22.0
 
