@@ -43,19 +43,23 @@ for (const lang of ["fr", "en"] as const) {
     expect(layout.height).toBeLessThan(140);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-    const customize = task.locator("[data-edit-task-icon]");
-    await expect(customize).toBeVisible();
-    expect(await customize.locator(".icon-pencil").evaluate((node) => getComputedStyle(node).opacity)).toBe("1");
-    await customize.click();
+    // The list icon is static, without an edit pencil.
+    await expect(task.locator("[data-edit-task-icon]")).toHaveCount(0);
+    await expect(task.locator(".item-icon-static")).toBeVisible();
+    await expect(task.locator(".item-icon-static .icon-pencil")).toHaveCount(0);
+    // The pencil lives in the task sheet, opened from the row's edit action.
+    await task.locator("[data-edit-task]").click();
     dialog = page.getByRole("dialog");
+    await expect(dialog.locator("#form-icon-picker")).toBeHidden();
+    await dialog.locator("[data-icon-toggle]").click();
     await expect(dialog.locator("#form-icon-picker")).toBeVisible();
     await dialog.locator("[name=icon]").fill("🚀");
     await dialog.locator("[type=submit]").click();
     await expect(dialog).toHaveCount(0);
-    await expect(task.locator("[data-edit-task-icon]")).toContainText("🚀");
+    await expect(task.locator(".item-icon-static")).toContainText("🚀");
     await page.reload();
     await page.locator("[data-page=settings]").click();
-    await expect(task.locator("[data-edit-task-icon]")).toContainText("🚀");
+    await expect(task.locator(".item-icon-static")).toContainText("🚀");
 
     // Opening the ordinary editor keeps the picker collapsed and preserves input
     // when the picker is toggled without a render.
@@ -70,8 +74,10 @@ for (const lang of ["fr", "en"] as const) {
     await expect(dialog).toHaveCount(0);
 
     const room = page.locator(".room-setting-row").first();
-    await room.locator("[data-edit-room-icon]").click();
+    await expect(room.locator("[data-edit-room-icon]")).toHaveCount(0);
+    await room.locator("[data-edit-room]").click();
     dialog = page.getByRole("dialog");
+    await dialog.locator("[data-icon-toggle]").click();
     await expect(dialog.locator("#form-icon-picker")).toBeVisible();
     await dialog.locator("[name=icon]").fill("🚽");
     await dialog.locator("[type=submit]").click();
@@ -83,8 +89,10 @@ for (const lang of ["fr", "en"] as const) {
 
 test("an authorized non-manager edits settings with a read-only icon", async ({ page, connectedHousehold }) => {
   await page.locator("[data-page=settings]").click();
-  await page.locator("[data-edit-task-icon]").first().click();
+  // The owner sets the icon from the task sheet.
+  await page.locator(".catalog-list .catalog-task [data-edit-task]").first().click();
   let dialog = page.getByRole("dialog");
+  await dialog.locator("[data-icon-toggle]").click();
   await dialog.locator("[name=icon]").fill("🧹");
   await dialog.locator("[type=submit]").click();
   await expect(dialog).toHaveCount(0);
@@ -128,11 +136,12 @@ test("site administrators edit template and room-type icons with compact actions
     let item = page.locator(".catalog-task").filter({ hasText: suffix }).first();
     templateId = await item.locator("[data-edit-template]").getAttribute("data-edit-template") || "";
     expect(templateId).not.toBe("");
-    await item.locator("[data-edit-template-icon]").click();
+    await item.locator("[data-edit-template]").click();
+    await dialog.locator("[data-icon-toggle]").click();
     await dialog.locator("[name=icon]").fill("🚀");
     await dialog.locator("[type=submit]").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".catalog-task").filter({ hasText: suffix }).first().locator("[data-edit-template-icon]")).toContainText("🚀");
+    await expect(page.locator(".catalog-task").filter({ hasText: suffix }).first().locator(".item-icon-static")).toContainText("🚀");
 
     await page.locator("[data-page=admin-rooms]").click();
     await page.locator('[data-edit-room-type=""]').click();
@@ -145,16 +154,19 @@ test("site administrators edit template and room-type icons with compact actions
     item = page.locator(".catalog-task").filter({ hasText: suffix }).first();
     typeId = await item.locator("[data-edit-room-type]").getAttribute("data-edit-room-type") || "";
     expect(typeId).not.toBe("");
-    await item.locator("[data-edit-room-type-icon]").click();
+    await item.locator("[data-edit-room-type]").click();
+    await dialog.locator("[data-icon-toggle]").click();
     await dialog.locator("[name=icon]").fill("🖥️");
     await dialog.locator("[type=submit]").click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator(".catalog-task").filter({ hasText: suffix }).first().locator("[data-edit-room-type-icon]")).toContainText("🖥️");
+    await expect(page.locator(".catalog-task").filter({ hasText: suffix }).first().locator(".item-icon-static")).toContainText("🖥️");
     await expect(page.locator("[data-toggle-room-type=custom]")).toBeDisabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
     await page.goto("/design-system/?lang=fr");
-    await expect(page.locator(".reference-item-actions .catalog-task")).toHaveCount(2);
+    await expect(page.locator(".reference-item-actions .catalog-task")).toHaveCount(3);
+    // A single pencil remains, on the sheet example; list icons stay static.
+    await expect(page.locator(".reference-item-actions .icon-pencil")).toHaveCount(1);
     await expect(page.locator(".reference-item-actions .icon-pencil").first()).toHaveCSS("opacity", "1");
     await expect(page.locator(".reference-item-actions button:disabled")).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
