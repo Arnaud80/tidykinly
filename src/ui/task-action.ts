@@ -10,8 +10,8 @@ type TaskActionCardArgs = {
   due: boolean;
   lang: Lang;
   roomId?: string;
-  // Both the Tasks page and room cards use cleanliness. Multi-room tasks
-  // provide the average of their configured room scores from the caller.
+  // The task's own cleanliness: room cards pass 100 − the task need in that
+  // room; the Tasks page passes the value of the most urgent configured room.
   cleanliness: number | null;
   points?: string;
 };

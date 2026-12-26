@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 const sql = (input: string) => {
@@ -121,6 +121,7 @@ for (const lang of ["fr", "en"] as const)
       await expect(page.locator(".cleanliness-score strong")).toHaveText("100");
       await expect(page.locator(".cleanliness-room-content meter")).toHaveCount(5);
       await page.locator("[data-page=settings]").click();
+      await expandAllFolds(page);
       await expect(
         page.locator("[data-theme],#house-image-settings,#house-image-form"),
       ).toHaveCount(0);

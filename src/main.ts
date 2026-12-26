@@ -111,13 +111,9 @@ document.addEventListener(
       "data-room",
       "data-edit-task",
       "data-edit-room",
-      "data-edit-room-icon",
-      "data-edit-task-icon",
       "data-import-template",
       "data-edit-template",
-      "data-edit-template-icon",
       "data-edit-room-type",
-      "data-edit-room-type-icon",
       "data-toggle-room-type",
       "data-correct-completion",
       "data-delete-completion",
@@ -208,7 +204,7 @@ let pendingArchive: {
 let historyMember = "me";
 let trophiesMember = "me";
 // Collapsed settings sections survive re-renders within the session.
-const foldedSections = new Set<string>();
+const expandedSections = new Set<string>();
 // The email address waiting for confirmation after a signup.
 let signupEmail = "";
 // Retire the browser-only household without importing it into any connected account.
@@ -296,6 +292,7 @@ function tasks() {
         total,
         due,
         need: taskNeed(state, task, now),
+        // The task's own cleanliness, driven by its most urgent room.
         cleanliness: taskCleanliness(state, task, now),
         dueAt: Math.min(
           ...roomIds.map((id) => taskDueDate(state, task, id) ?? 0),
@@ -326,7 +323,6 @@ function tasks() {
 }
 function roomDetails(roomId: string) {
   const now = Date.now();
-  const cleanliness = roomScore(state, roomId, now);
   const roomTasks = listedTasks(state, lang)
     .filter((task) =>
       configuredRooms(state, task).some((room) => room.id === roomId),
@@ -336,6 +332,7 @@ function roomDetails(roomId: string) {
       need: roomTaskNeed(state, task, roomId, now),
       dueDate: taskDueDate(state, task, roomId),
       isDue: taskIsDue(task, roomId, now),
+      recurring: !!configFor(task, roomId)?.frequencyDays,
     }))
     .sort(
       (a, b) =>
@@ -348,17 +345,21 @@ function roomDetails(roomId: string) {
   const list = roomTasks.length
     ? `<ul class="room-tasks room-task-details">${roomTasks
         .map(
-          ({ task, dueDate, isDue }) =>
+          ({ task, need, dueDate, isDue, recurring }) =>
             `<li class="room-task-item">${taskActionCard({
               id: task.id,
               name: rawLabel(task.name),
-              subtitle:
-                dueDate === null
+              // One-off tasks have no échéance: never show the completion date.
+              subtitle: recurring
+                ? dueDate === null
                   ? t("unknown")
-                  : `${t("dueDate")} : ${dateText(new Date(dueDate).toISOString())}`,
+                  : `${t("dueDate")} : ${dateText(new Date(dueDate).toISOString())}`
+                : "",
               icon: taskIcon(task),
               due: isDue,
-              cleanliness,
+              // The card shows the task's own cleanliness in this room, not
+              // the room score shared by every task of the room.
+              cleanliness: 100 - need,
               lang,
               roomId,
             })}</li>`,
@@ -942,7 +943,19 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
     button.onclick = () => updateIcon(button.dataset.iconChoice || "", true);
   });
-  iconInput?.addEventListener("input", () => updateIcon(iconInput.value));
+  iconInput?.addEventListener("input", (event) => {
+    // Icons hold a single user-perceived character: keep the first grapheme
+    // cluster and never fight an active IME composition.
+    if (!(event as InputEvent).isComposing) {
+      const graphemes = [
+        ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+          iconInput.value,
+        ),
+      ];
+      if (graphemes.length > 1) iconInput.value = graphemes[0].segment;
+    }
+    updateIcon(iconInput.value);
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-icon-toggle]").forEach((button) => {
     button.onclick = () => {
       const panel = document.getElementById(button.getAttribute("aria-controls") || "");
@@ -992,28 +1005,6 @@ function bind() {
         render();
       }),
   );
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-edit-room-icon]")
-    .forEach((button) => {
-      button.onclick = () => {
-        if (!householdManager()) return;
-        editingRoomId = button.dataset.editRoomIcon!;
-        iconPickerOpen = true;
-        modal = "room-editor";
-        render();
-      };
-    });
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-edit-task-icon]")
-    .forEach((button) => {
-      button.onclick = () => {
-        if (!householdManager()) return;
-        editingTaskId = button.dataset.editTaskIcon!;
-        iconPickerOpen = true;
-        modal = "task-editor";
-        render();
-      };
-    });
   document
     .querySelectorAll<HTMLButtonElement>("[data-manager-member]")
     .forEach((button) => {
@@ -1083,16 +1074,6 @@ function bind() {
         if (!catalog?.isAdmin) return;
         editingTemplateId = button.dataset.editTemplate!;
         iconPickerOpen = false;
-        modal = "template-editor";
-        render();
-      }),
-  );
-  document.querySelectorAll<HTMLButtonElement>("[data-edit-template-icon]").forEach(
-    (button) =>
-      (button.onclick = () => {
-        if (!catalog?.isAdmin) return;
-        editingTemplateId = button.dataset.editTemplateIcon!;
-        iconPickerOpen = true;
         modal = "template-editor";
         render();
       }),
@@ -1204,16 +1185,6 @@ function bind() {
         if (!catalog?.isAdmin) return;
         editingRoomType = button.dataset.editRoomType!;
         iconPickerOpen = false;
-        modal = "room-type-editor";
-        render();
-      }),
-  );
-  document.querySelectorAll<HTMLButtonElement>("[data-edit-room-type-icon]").forEach(
-    (button) =>
-      (button.onclick = () => {
-        if (!catalog?.isAdmin) return;
-        editingRoomType = button.dataset.editRoomTypeIcon!;
-        iconPickerOpen = true;
         modal = "room-type-editor";
         render();
       }),
@@ -1711,18 +1682,18 @@ function bind() {
     document.querySelector<HTMLSelectElement>("#trophies-member")?.focus();
   });
   bindPointsChart();
-  // Settings sections fold/unfold; the collapsed set survives re-renders.
+  // Settings sections start collapsed; the expanded set survives re-renders.
   document.querySelectorAll<HTMLButtonElement>("[data-fold]").forEach((b) => {
     const id = b.dataset.fold!,
       body = document.getElementById(id);
     const apply = () => {
-      if (body) body.hidden = foldedSections.has(id);
-      b.setAttribute("aria-expanded", String(!foldedSections.has(id)));
+      if (body) body.hidden = !expandedSections.has(id);
+      b.setAttribute("aria-expanded", String(expandedSections.has(id)));
     };
     apply();
     b.onclick = () => {
-      if (foldedSections.has(id)) foldedSections.delete(id);
-      else foldedSections.add(id);
+      if (expandedSections.has(id)) expandedSections.delete(id);
+      else expandedSections.add(id);
       apply();
     };
   });
