@@ -799,3 +799,87 @@ test("security review neutralizes forged origins and an explicit save clears amb
     await db.close();
   }
 });
+
+test("markup frequencyCount payload is rejected on task-save, template preset save and task-import", async () => {
+  const db = new PGlite();
+  try {
+    await setup(db);
+    // Attribute-breaking string from the stored-HTML-injection finding
+    // (report 20261226-174125-1870d0 section 4). The hardened write chain
+    // must refuse it everywhere; renderer reproduction seeds legacy JSON
+    // directly in tests/task-config-html-security.test.ts.
+    const markup =
+      '1"><a href="https://evil.example/phish">Click</a><input name="inject" onfocus="alert(1)" data-x="';
+    const malicious = { ...cadence, frequencyCount: markup };
+
+    await identity(db, owner);
+    let state = await rpc(db, "create", { name: "Markup home", memberName: "Owner" });
+    const roomId = state.rooms.find((room: any) => room.type === "bedroom").id;
+    state = await rpc(db, "task-save", {
+      language: "fr",
+      name: "Baseline cadence",
+      configs: { [roomId]: cadence },
+    });
+    const taskId = state.tasks.find((task: any) => task.name.fr === "Baseline cadence").id;
+    const before = await snapshot(db);
+
+    // Direct task-save, create and update, rejects the payload.
+    await assert.rejects(() => rpc(db, "task-save", {
+      language: "fr",
+      name: "Injected create",
+      configs: { [roomId]: malicious },
+    }), /invalid_task_settings/);
+    await assert.rejects(() => rpc(db, "task-save", {
+      id: taskId,
+      language: "fr",
+      name: "Baseline cadence",
+      configs: { [roomId]: malicious },
+    }), /invalid_task_settings/);
+    assert.deepEqual(await snapshot(db), before);
+
+    // Template catalog preset save rejects the payload and stores nothing.
+    await identity(db, siteAdmin);
+    const templatesBefore = await catalog(db, "list");
+    await assert.rejects(() => catalog(db, "save", {
+      name: { fr: "Modèle injecté", en: "Injected template" },
+      presets: { bedroom: malicious },
+      published: true,
+      isDefault: false,
+    }), /invalid_task_settings/);
+    assert.deepEqual(await catalog(db, "list"), templatesBefore);
+
+    // A legitimate template saves, then task-import rejects the payload while
+    // a legitimate import keeps the numeric cadence unchanged.
+    const saved = await catalog(db, "save", {
+      name: { fr: "Modèle cadence", en: "Cadence template" },
+      presets: { bedroom: cadence },
+      published: true,
+      isDefault: false,
+    });
+    const model = saved.templates.find((entry: any) => entry.name.fr === "Modèle cadence");
+    assert.equal(model.presets.bedroom.frequencyCount, 3);
+
+    await identity(db, owner);
+    const beforeImport = await snapshot(db);
+    await assert.rejects(() => rpc(db, "task-import", {
+      templateId: model.id,
+      language: "fr",
+      name: "Import injecté",
+      configs: { [roomId]: malicious },
+    }), /invalid_task_settings/);
+    assert.deepEqual(await snapshot(db), beforeImport);
+
+    state = await rpc(db, "task-import", {
+      templateId: model.id,
+      language: "fr",
+      name: "Import légitime",
+      configs: { [roomId]: cadence },
+    });
+    const imported = state.tasks.find((task: any) => task.name.fr === "Import légitime");
+    assert.equal(imported.configs[roomId].frequencyCount, 3);
+    assert.equal(imported.configs[roomId].frequencyMode, "daily");
+    assert.equal(imported.originTemplateId, model.id);
+  } finally {
+    await db.close();
+  }
+});
