@@ -1,6 +1,6 @@
 # Tidykinly — Design System / PRD v0.27
 
-**Statut** — Référence courante pour la version 0.22.4 en recette locale, après livraison de la version 0.22.3 en production. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
+**Statut** — Référence courante pour la version 0.22.4 soumise à `Quality` via la PR #69, après livraison de la version 0.22.3 en production. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
 
 ## Impact map — actions compactes et icônes — 0.22.0
 
