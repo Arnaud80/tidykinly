@@ -59,6 +59,7 @@ import {
 import { taskActionCard } from "./ui/task-action.ts";
 import { pointsChart, bindPointsChart } from "./ui/points-chart.ts";
 import { iconPicker, type IconKind } from "./ui/icon-picker.ts";
+import { iconValueChanged } from "./ui/icon-field.ts";
 import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
 import { foldToggle } from "./ui/fold.ts";
 import { messages, type Lang } from "./i18n.ts";
@@ -114,7 +115,9 @@ document.addEventListener(
       "data-edit-task-icon",
       "data-import-template",
       "data-edit-template",
+      "data-edit-template-icon",
       "data-edit-room-type",
+      "data-edit-room-type-icon",
       "data-toggle-room-type",
       "data-correct-completion",
       "data-delete-completion",
@@ -130,6 +133,7 @@ document.addEventListener(
 );
 let declarationDetails: { date?: string; performerId?: string } = {};
 let editingRoomType = "";
+let iconPickerOpen = false;
 let editingTemplateId = "",
   editingRoomId = "",
   selectedRoom = "",
@@ -575,13 +579,14 @@ function dialog() {
     const current = item.icon || (kind === "task" && "roomIds" in item ? state.rooms.find((room) => room.id === item.roomIds[0])?.icon : "") || "✓";
     body = `<h2>${t("editIcon")}</h2><p><strong>${label(item.name)}</strong></p><form id="icon-editor-form" data-kind="${kind}" data-id="${esc(item.id)}">${iconPicker(kind, current, lang)}<p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
   } else if (modal === "task-editor") {
-    body = taskEditor(state, lang, editingTaskId);
+    body = taskEditor(state, lang, editingTaskId, iconPickerOpen);
   } else if (modal === "room-editor") {
-    body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || []);
+    body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || [], iconPickerOpen);
   } else if (modal === "room-type-editor") {
     body = roomTypeEditor(
       lang,
       catalog?.roomTypes?.find((type) => type.type === editingRoomType),
+      iconPickerOpen,
     );
   } else if (modal === "room-suggestions") {
     if (!suggestedRoomTasks(state, editingRoomId, lang).length) {
@@ -594,6 +599,7 @@ function dialog() {
       lang,
       catalog?.templates.find((x) => x.id === editingTemplateId),
       catalog?.roomTypes || [],
+      iconPickerOpen,
     );
   } else if (modal === "reject") {
     const completion = state.completions.find((x) => x.id === rejectingId);
@@ -741,13 +747,18 @@ function render() {
       e.preventDefault();
       close();
     });
-    setTimeout(
-      () =>
-        d
-          .querySelector<HTMLElement>("input,select,button:not(.close)")
-          ?.focus(),
-      0,
-    );
+    setTimeout(() => {
+      const editorFocus: Record<string, string> = {
+        "task-editor": "[name=taskName]",
+        "room-editor": "[name=customName]",
+        "template-editor": "[name=fr]",
+        "room-type-editor": "[name=fr]",
+      };
+      const target = iconPickerOpen && editorFocus[modal]
+        ? d.querySelector<HTMLElement>("[data-icon-choice]")
+        : d.querySelector<HTMLElement>(editorFocus[modal] || "input,select,button:not(.close)");
+      target?.focus();
+    }, 0);
   }
 }
 function close() {
@@ -758,6 +769,7 @@ function close() {
     return;
   }
   modal = "";
+  iconPickerOpen = false;
   duplicate = false;
   render();
 }
@@ -917,19 +929,31 @@ function bind() {
       }
     };
   bindTaskPicker();
-  const iconInput = document.querySelector<HTMLInputElement>("[data-icon-input]");
+  const iconInput = document.querySelector<HTMLInputElement>("dialog [data-icon-input]");
   const updateIcon = (value: string, syncInput = false) => {
-    const current = document.querySelector<HTMLElement>("[data-icon-current]");
-    if (current) current.textContent = value;
+    document.querySelectorAll<HTMLElement>("dialog [data-icon-current], dialog .form-icon-editor .icon-glyph").forEach((current) => {
+      current.textContent = value;
+    });
     if (syncInput && iconInput) iconInput.value = value;
-    document.querySelectorAll<HTMLButtonElement>("[data-icon-choice]").forEach((button) => {
+    document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
       button.setAttribute("aria-pressed", String(button.dataset.iconChoice === value));
     });
   };
-  document.querySelectorAll<HTMLButtonElement>("[data-icon-choice]").forEach((button) => {
+  document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
     button.onclick = () => updateIcon(button.dataset.iconChoice || "", true);
   });
   iconInput?.addEventListener("input", () => updateIcon(iconInput.value));
+  document.querySelectorAll<HTMLButtonElement>("[data-icon-toggle]").forEach((button) => {
+    button.onclick = () => {
+      const panel = document.getElementById(button.getAttribute("aria-controls") || "");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      iconPickerOpen = !panel.hidden;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden) panel.querySelector<HTMLElement>("[data-icon-choice]")?.focus();
+      else button.focus();
+    };
+  });
   document
     .querySelector("#discard-invitation")
     ?.addEventListener("click", () => {
@@ -953,6 +977,7 @@ function bind() {
         editingTaskId = button.dataset.editTask!;
         if (button.closest('[role="menu"]'))
           focusOrigin = { attribute: "id", value: "add-task-button" };
+        iconPickerOpen = false;
         modal = "task-editor";
         render();
       };
@@ -962,6 +987,7 @@ function bind() {
       (button.onclick = () => {
         if (!canConfigureTasks(state)) return;
         editingRoomId = button.dataset.editRoom!;
+        iconPickerOpen = false;
         modal = "room-editor";
         render();
       }),
@@ -972,7 +998,8 @@ function bind() {
       button.onclick = () => {
         if (!householdManager()) return;
         editingRoomId = button.dataset.editRoomIcon!;
-        modal = "room-icon-editor";
+        iconPickerOpen = true;
+        modal = "room-editor";
         render();
       };
     });
@@ -982,7 +1009,8 @@ function bind() {
       button.onclick = () => {
         if (!householdManager()) return;
         editingTaskId = button.dataset.editTaskIcon!;
-        modal = "task-icon-editor";
+        iconPickerOpen = true;
+        modal = "task-editor";
         render();
       };
     });
@@ -1037,6 +1065,7 @@ function bind() {
         if (added && copy) {
           persist(added);
           editingTaskId = copy.id;
+          iconPickerOpen = false;
           modal = "task-editor";
           notice = "";
           focusOrigin = { attribute: "data-edit-task", value: copy.id };
@@ -1053,6 +1082,17 @@ function bind() {
       (button.onclick = () => {
         if (!catalog?.isAdmin) return;
         editingTemplateId = button.dataset.editTemplate!;
+        iconPickerOpen = false;
+        modal = "template-editor";
+        render();
+      }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-template-icon]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        if (!catalog?.isAdmin) return;
+        editingTemplateId = button.dataset.editTemplateIcon!;
+        iconPickerOpen = true;
         modal = "template-editor";
         render();
       }),
@@ -1136,6 +1176,7 @@ function bind() {
       submit.disabled = true;
       try {
         await callback(form);
+        iconPickerOpen = false;
         notice = t("saved");
         render();
       } catch {
@@ -1162,6 +1203,17 @@ function bind() {
       (button.onclick = () => {
         if (!catalog?.isAdmin) return;
         editingRoomType = button.dataset.editRoomType!;
+        iconPickerOpen = false;
+        modal = "room-type-editor";
+        render();
+      }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-edit-room-type-icon]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        if (!catalog?.isAdmin) return;
+        editingRoomType = button.dataset.editRoomTypeIcon!;
+        iconPickerOpen = true;
         modal = "room-type-editor";
         render();
       }),
@@ -1217,6 +1269,7 @@ function bind() {
       catalog = await taskCatalogAction("save", {
         ...(editingTemplateId ? { id: editingTemplateId } : {}),
         name: { fr: String(f.get("fr")), en: String(f.get("en")) },
+        ...(f.has("icon") && (!editingTemplateId || iconValueChanged(form, f)) ? { icon: String(f.get("icon")) } : {}),
         presets: Object.fromEntries(
           f
             .getAll("templateTypes")
@@ -1256,6 +1309,7 @@ function bind() {
           ...(editingRoomId ? { id: editingRoomId } : {}),
           type: f.get("type"),
           customName: f.get("customName"),
+          ...(f.has("icon") && (!editingRoomId || iconValueChanged(form, f)) ? { icon: String(f.get("icon")) } : {}),
         }),
       );
       if (!editingRoomId) {

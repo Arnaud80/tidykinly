@@ -1,4 +1,4 @@
-# Tidykinly — 0.21.0
+# Tidykinly — 0.22.0
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -10,6 +10,18 @@ A responsive French-English family home-care application built with TypeScript, 
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Compact item actions and inline icons — 0.22.0
+
+Household tasks/rooms and site-administration task templates/room types now use shared 44 px SVG actions to the right of the item name, including on narrow screens. The leading icon has a persistent pencil badge on desktop and touch devices; hover/focus and touch press provide grayscale feedback. The icon picker is embedded in each editor without rebuilding entered fields. Delete confirmations, disabled states, points, history and cleanliness behavior are unchanged.
+
+Icon writes are atomic and authorized on the server. Household managers can edit household icons; configuration-only adults see them read-only. Site administrators can edit shared template/type icons. Existing icons are preserved when older clients omit the field, and imports copy the template icon. Apply `supabase/migrations/20261226123000_task_icon_actions.sql` with this release; it is idempotent and has only been applied to the local Docker database during this iteration.
+
+Compatible dependency updates included after reviewing their release notes: `@supabase/supabase-js` 2.121.0, `@electric-sql/pglite` 0.6.4, Supabase CLI 3.8.0 and Vite 8.4.6. The Node 26 types and Vercel Functions 4 majors remain excluded under the existing open decision. npm audit reports no vulnerability.
+
+Local review: http://127.0.0.1:5173 and the archived proposal at http://127.0.0.1:5173/maquettes/task-icon-actions/. Targeted FR/EN desktop/mobile checks are used during the iteration; the full TNR runs in `Quality` after the explicit preproduction request and is not duplicated locally.
+
+**Release authorization — December 26, 2026:** the owner explicitly requested preproduction followed by production. The branch push, `develop`/`main` pull requests, coordinated hosted migrations, Vercel deployment and post-deployment verification are authorized for 0.22.0, subject to `Quality` and commit/domain checks.
 
 ## Release workflow
 
@@ -182,7 +194,10 @@ where 0 means no cleanliness impact.
 The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`,
 `supabase/migrations/20261212160000_validator_completion_corrections.sql` and
 `supabase/migrations/20261212220000_declaration_comfort.sql` and
-`supabase/migrations/20261219160000_household_admin_completion.sql` and `supabase/household-managers.sql` after the snapshots.
+`supabase/migrations/20261219160000_household_admin_completion.sql`, `supabase/household-managers.sql` and
+`supabase/migrations/20261226105500_household_manager_task_save.sql` after the snapshots.
+The last migration also patches legacy `action_v1`/`action` task-save guards so
+designated managers can edit household tasks on every supported schema chain.
 The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
 to 3 once, retaining the `difficulty` JSON key and historical completions.
 The declaration-comfort migration sets a recurring task’s baseline date at
@@ -244,7 +259,7 @@ menu uses the same member filters as History, and History sorts by execution
 date/time descending. The single FR/EN prototype for the cumulative
 chart and room/task icon selectors is at
 `/maquettes/household-iteration/`; the approved prototype is integrated locally and retained as an archive. The
-incremental migrations are `20261219160000_household_admin_completion.sql` and `20261220190000_household_managers.sql`.
+incremental migrations are `20261219160000_household_admin_completion.sql`, `20261220190000_household_managers.sql` and `20261226105500_household_manager_task_save.sql`. The latter closes the legacy task-save authorization path without granting any new rights to ordinary adults.
 
 ### Multiple households per account — 0.16.0
 

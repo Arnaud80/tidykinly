@@ -583,6 +583,15 @@ export function canAdministerHousehold(state: State): boolean {
 
 export function saveTask(state: State, input: TaskInput): State {
   if (!canConfigureTasks(state)) throw new Error("forbidden");
+  if (input.icon !== undefined && !canManageHousehold(state))
+    throw new Error("forbidden");
+  if (
+    input.icon !== undefined &&
+    (typeof input.icon !== "string" ||
+      !input.icon.trim() ||
+      [...input.icon.trim()].length > 16)
+  )
+    throw new Error("invalid_icon");
   if (
     !["fr", "en"].includes(input.language) ||
     typeof input.name !== "string" ||
@@ -633,6 +642,11 @@ export function saveTask(state: State, input: TaskInput): State {
     revision: renamed
       ? (existing?.revision ?? 0) + 1
       : (existing!.revision ?? 1),
+    ...(input.icon !== undefined
+      ? { icon: input.icon.trim() }
+      : existing?.icon !== undefined
+        ? { icon: existing.icon }
+        : {}),
     ...(existing?.originTemplateId
       ? {
           originTemplateId: existing.originTemplateId,

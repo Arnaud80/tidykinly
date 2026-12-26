@@ -22,6 +22,20 @@
   gap: 16px;
   margin: 20px 0;
 }
+.reference-item-actions {
+  margin-top: 16px;
+}
+.reference-item-actions h3 {
+  margin-bottom: 12px;
+}
+.reference-item-actions > p {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.reference-item-list {
+  display: grid;
+}
 .reference-gallery {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));

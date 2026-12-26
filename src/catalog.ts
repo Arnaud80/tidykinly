@@ -21,6 +21,8 @@ import { messages, frequencyText, frequencyMode, frequencyDaysOf, type Frequency
 import { roomCopy } from "./task-copy.ts";
 import { roomTypeAdministration } from "./rooms.ts";
 import { foldToggle } from "./ui/fold.ts";
+import { iconField, iconValueChanged } from "./ui/icon-field.ts";
+import { itemActionButton, itemIcon } from "./ui/item-actions.ts";
 import { escapeHtml as esc } from "./html.ts";
 export const defaultTaskConfig = (): TaskConfig => ({
   minutes: 15,
@@ -69,26 +71,23 @@ export function taskCatalog(
   const t = messages[lang],
     c = roomCopy[lang],
     editable = canConfigureTasks(state),
-    admin = canManageHousehold(state);
-  return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${
-    availableTasks(state, lang)
-      .map((task) => {
-        const total = taskTotals(state, task),
-          taskIcon = task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓";
-        return `<article class="catalog-task"><div><h3>${esc(taskIcon)} ${esc(task.name[lang])}</h3><p>${
-          configuredRooms(state, task)
-            .map((r) => esc(r.name[lang]))
-            .join(" · ") || c.noRooms
-        }</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}${task.adhoc ? `<small>${messages[lang].adhocHelp}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${editable || admin ? `<div class="catalog-actions">${editable ? `<button data-edit-task="${esc(task.id)}" aria-label="${t.editTask} : ${esc(task.name[lang])}">${task.adhoc ? messages[lang].promote : t.editTask}</button>` : ""}${admin ? `<button type="button" data-edit-task-icon="${esc(task.id)}" aria-label="${t.editTask} — ${c.icon} : ${esc(task.name[lang])}">${c.icon}</button>` : ""}${editable ? `<button data-archive-task="${esc(task.id)}">${c.archive}</button>` : ""}</div>` : ""}</article>`;
-      })
-      .join("") || `<p>${t.emptyCatalog}</p>`
-  }</div></div></section>`;
+    manager = canManageHousehold(state);
+  return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${availableTasks(state, lang).map((task) => {
+    const total = taskTotals(state, task),
+      icon = task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓",
+      name = task.name[lang] || "";
+    const leading = itemIcon(icon, `${manager ? t.editIcon : c.icon} : ${name}`, manager ? { attribute: "data-edit-task-icon", id: task.id } : {});
+    const actions = editable ? `<div class="catalog-actions item-actions">${itemActionButton("edit", `${task.adhoc ? messages[lang].promote : t.editTask} : ${name}`, "data-edit-task", task.id)}${itemActionButton("delete", `${c.archive} : ${name}`, "data-archive-task", task.id)}</div>` : "";
+    return `<article class="catalog-task">${leading}<div class="catalog-item-copy"><h3>${esc(name)}</h3><p>${configuredRooms(state, task).map((r) => esc(r.name[lang])).join(" · ") || c.noRooms}</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}${task.adhoc ? `<small>${messages[lang].adhocHelp}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${actions}</article>`;
+  }).join("") || `<p>${t.emptyCatalog}</p>`}</div></div></section>`;
 }
 export function siteAdministration(catalog: Catalog, lang: Lang, section: string) {
- const c=roomCopy[lang];
- if(!catalog.isAdmin)return "";
- return `
- ${section === "admin-templates" ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><a href="/design-system/">Design System</a><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => `<article class="catalog-task"><div><h3>${esc(model.name[lang] || model.name.fr || model.name.en || c.draft)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions"><button data-edit-template="${esc(model.id)}">${c.edit}</button><button data-archive-template="${esc(model.id)}">${c.archive}</button></div></article>`).join("")}</section>` : ""}${section === "admin-rooms" ? roomTypeAdministration(catalog, lang) : ""}`;
+  const c = roomCopy[lang], t = messages[lang];
+  if (!catalog.isAdmin) return "";
+  return `${section === "admin-templates" ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><a href="/design-system/">Design System</a><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => {
+    const name = model.name[lang] || model.name.fr || model.name.en || c.draft;
+    return `<article class="catalog-task">${itemIcon(model.icon || "🧹", `${t.editIcon} : ${name}`, { attribute: "data-edit-template-icon", id: model.id })}<div class="catalog-item-copy"><h3>${esc(name)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions item-actions">${itemActionButton("edit", `${c.edit} : ${name}`, "data-edit-template", model.id)}${itemActionButton("delete", `${c.archive} : ${name}`, "data-archive-template", model.id)}</div></article>`;
+  }).join("")}</section>` : ""}${section === "admin-rooms" ? roomTypeAdministration(catalog, lang) : ""}`;
 }
 function taskPicker(state: State, lang: Lang, catalog: Catalog | null): string {
   const t = messages[lang],
@@ -202,10 +201,12 @@ export function bindTaskPicker(): void {
     { signal },
   );
 }
-export function taskEditor(state: State, lang: Lang, id: string): string {
+export function taskEditor(state: State, lang: Lang, id: string, iconPickerOpen = false): string {
   const t = messages[lang],
     c = roomCopy[lang],
-    task = state.tasks.find((x) => x.id === id);
+    task = state.tasks.find((x) => x.id === id),
+    manager = canManageHousehold(state),
+    currentIcon = task?.icon || state.rooms.find((room) => room.id === task?.roomIds[0])?.icon || "✓";
   const configs = Object.fromEntries(
     activeRooms(state).flatMap((r) => {
       const cfg = task ? configFor(task, r.id) : undefined;
@@ -213,7 +214,7 @@ export function taskEditor(state: State, lang: Lang, id: string): string {
     }),
   );
   const base = Object.values(configs)[0] || defaultTaskConfig();
-  return `<h2>${id ? t.editTask : c.private}</h2><form id="task-editor-form"><label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang] ?? "")}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend><button type="button" class="text-button" data-select-all-rooms>${c.selectAll}</button>${activeRooms(
+  return `<h2>${id ? t.editTask : c.private}</h2><form id="task-editor-form">${iconField("task", currentIcon, lang, task?.name[lang] || c.private, manager, iconPickerOpen)}<label>${t.taskName}<input name="taskName" maxlength="120" value="${esc(task?.name[lang] ?? "")}" required></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small class="apply-help">${c.replace}</small></fieldset><fieldset><legend>${c.selected}</legend><button type="button" class="text-button" data-select-all-rooms>${c.selectAll}</button>${activeRooms(
     state,
   )
     .map(
@@ -247,6 +248,7 @@ export function readTaskInput(
   language: Lang,
 ): TaskInput {
   const data = new FormData(form),
+    icon = data.get("icon"),
     roomIds = data.getAll("taskRooms").map(String),
     configs = Object.fromEntries(
       roomIds.map((rid) => [rid, readConfig(form, `room-${rid}`)]),
@@ -255,6 +257,7 @@ export function readTaskInput(
     ...(id ? { id } : {}),
     language,
     name: String(data.get("taskName") ?? ""),
+    ...(icon !== null && (!id || iconValueChanged(form, data)) ? { icon: String(icon) } : {}),
     roomIds,
     configs,
     ...(Object.values(configs)[0] || readConfig(form, "bulk")),
@@ -495,10 +498,11 @@ export function templateEditor(
   lang: Lang,
   model?: TaskTemplate,
   types: RoomType[] = [],
+  iconPickerOpen = false,
 ) {
   const c = roomCopy[lang],
     base = Object.values(model?.presets || {})[0] || defaultTaskConfig();
-  return `<h2>${model ? c.edit : c.newTemplate}</h2><form id="template-editor-form"><label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr || "")}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en || "")}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend><button type="button" class="text-button" data-select-all-rooms>${c.selectAll}</button>${types
+  return `<h2>${model ? c.edit : c.newTemplate}</h2><form id="template-editor-form">${iconField("task", model?.icon || "🧹", lang, model?.name[lang] || model?.name.fr || model?.name.en || c.newTemplate, true, iconPickerOpen)}<label>${c.frName}<input name="fr" maxlength="120" value="${esc(model?.name.fr || "")}"></label><label>${c.enName}<input name="en" maxlength="120" value="${esc(model?.name.en || "")}"></label><fieldset class="group-settings"><legend>${c.group}</legend>${configFields(base, "bulk", lang)}${help(lang)}<button type="button" data-apply-group>${c.apply}</button><small>${c.replace}</small></fieldset><fieldset><legend>${c.types}</legend><button type="button" class="text-button" data-select-all-rooms>${c.selectAll}</button>${types
     .filter((type) => type.active || !!model?.presets[type.type])
     .map(
       (r) =>
