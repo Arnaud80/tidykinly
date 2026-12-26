@@ -73,7 +73,8 @@ schema_paths = []
 enabled = true
 # Specifies an ordered list of seed files to load during db reset.
 # Supports glob patterns relative to supabase directory: "./seeds/*.sql"
-sql_paths = ["./schema.sql", "./translations.sql", "./invitations.sql", "./task-rooms.sql", "./room-type-catalog.sql", "./retire-house-illustrations.sql", "./mascot-cleanup.sql", "./account-profile.sql", "./migrations/20261212120000_task_effort.sql", "./migrations/20261213120000_multi_household_membership.sql", "./migrations/20261213140000_refusal_reason_notification.sql", "./household-managers.sql", "./migrations/20261226105500_household_manager_task_save.sql", "./migrations/20261226123000_task_icon_actions.sql"]
+# The security migration runs before and after historical body replacements.
+sql_paths = ["./schema.sql", "./translations.sql", "./invitations.sql", "./task-rooms.sql", "./room-type-catalog.sql", "./retire-house-illustrations.sql", "./mascot-cleanup.sql", "./account-profile.sql", "./migrations/20261212120000_task_effort.sql", "./migrations/20261212160000_validator_completion_corrections.sql", "./migrations/20261213120000_multi_household_membership.sql", "./migrations/20261213140000_refusal_reason_notification.sql", "./migrations/20261226190000_task_config_security.sql", "./migrations/20261212220000_declaration_comfort.sql", "./migrations/20261219160000_household_admin_completion.sql", "./household-managers.sql", "./migrations/20261226105500_household_manager_task_save.sql", "./migrations/20261226123000_task_icon_actions.sql", "./migrations/20261226143000_single_character_icons.sql", "./migrations/20261226190000_task_config_security.sql"]
 
 [db.network_restrictions]
 # Enable management of network restrictions.
