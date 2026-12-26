@@ -260,6 +260,12 @@ test("task icons are manager-only and survive delegated settings edits", () => {
   assert.equal(state.tasks[0].icon, "🧹");
   state.currentMemberId = "camille";
   assert.throws(() => saveTask(state, { ...base, icon: "" }), /invalid_icon/);
+  // A single user-perceived character: emoji with variation selectors count
+  // as one, while two characters are refused.
+  state = saveTask(state, { ...base, icon: "🛏️" });
+  assert.equal(state.tasks[0].icon, "🛏️");
+  assert.throws(() => saveTask(state, { ...base, icon: "ab" }), /invalid_icon/);
+  assert.throws(() => saveTask(state, { ...base, icon: "🚀🚀" }), /invalid_icon/);
   assert.throws(() => saveTask(state, { ...base, icon: "x".repeat(17) }), /invalid_icon/);
 });
 

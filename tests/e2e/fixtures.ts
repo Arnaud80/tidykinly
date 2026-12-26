@@ -102,3 +102,14 @@ export const test = base.extend<{
   ],
 });
 export { expect };
+
+// Settings sections start collapsed; expand every folded section on the page
+// before interacting with their content. Re-query after each click: locators
+// are lazy and a clicked toggle no longer matches the collapsed selector.
+export async function expandAllFolds(page: Page) {
+  for (let i = 0; i < 20; i++) {
+    const toggle = page.locator("[data-fold][aria-expanded='false']").first();
+    if ((await toggle.count()) === 0) return;
+    await toggle.click();
+  }
+}

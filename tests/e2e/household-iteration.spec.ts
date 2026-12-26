@@ -1,4 +1,4 @@
-import { test, expect, signIn } from "./fixtures";
+import { test, expect, signIn, expandAllFolds } from "./fixtures";
 import type { Locator } from "@playwright/test";
 
 for (const language of ["fr", "en"] as const) {
@@ -55,6 +55,7 @@ for (const language of ["fr", "en"] as const) {
 
 test("household owner designates a connected adult as an additional manager", async ({ page, connectedHousehold }) => {
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   const adult = page.locator(".manager-member-list .member").filter({ hasText: "Alex" });
   await expect(adult).toBeVisible();
   await adult.getByRole("button", { name: "Désigner responsable", exact: true }).click();
@@ -84,6 +85,7 @@ test("household owner designates a connected adult as an additional manager", as
   await page.locator("#logout").click();
   await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   await expect(page.locator("#household-managers-heading")).toBeVisible();
   await expect(page.locator(".manager-member-list")).toContainText("Retirer les droits");
 
@@ -119,6 +121,7 @@ test("trophies use the history member filters and history sorts by execution dat
 
 test("catalog deletion confirmation uses the flat danger color", async ({ page }) => {
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   await page.locator("[data-archive-task]").first().click();
   const confirmation = page.locator("[data-confirm-archive]");
   const styles = await confirmation.evaluate((button) => ({
