@@ -10,19 +10,18 @@ import {
 } from "./domain.ts";
 import { escapeHtml as esc } from "./html.ts";
 import { roomCopy, type Lang } from "./task-copy.ts";
-import { messages } from "./i18n.ts";
 import { foldToggle } from "./ui/fold.ts";
 import { iconField } from "./ui/icon-field.ts";
 import { itemActionButton, itemIcon } from "./ui/item-actions.ts";
 export function roomSettings(state: State, lang: Lang) {
   const t = roomCopy[lang],
-    m = messages[lang],
     editable = canConfigureTasks(state),
-    manager = canManageHousehold(state),
     rooms = activeRooms(state);
   return `<section class="card settings-card"><div class="catalog-heading"><h2>${t.rooms} · ${rooms.length}/20</h2>${editable ? `<button data-edit-room="" ${rooms.length >= 20 ? "disabled" : ""}>${t.addRoom}</button>` : ""}${foldToggle("fold-rooms", t.rooms)}</div><div id="fold-rooms" class="fold-body">${rooms.map((r) => {
     const name = r.name[lang] || t.rooms;
-    const leading = itemIcon(r.icon, `${manager ? m.editIcon : t.icon} : ${name}`, manager ? { attribute: "data-edit-room-icon", id: r.id } : {});
+    // List icons stay static: the edit pencil lives in the room sheet, opened
+    // from the row's edit action.
+    const leading = itemIcon(r.icon, `${t.icon} : ${name}`);
     const actions = editable ? `<div class="catalog-actions item-actions">${itemActionButton("edit", `${t.edit} : ${name}`, "data-edit-room", r.id)}${itemActionButton("delete", `${t.archive} : ${name}`, "data-archive-room", r.id, rooms.length === 1)}</div>` : "";
     return `<div class="compact-room room-setting-row">${leading}<div class="room-setting-score"><span class="room-setting-name">${esc(name)}</span>${cleanlinessIndicator(roomScore(state, r.id), name, lang)}</div>${actions}</div>`;
   }).join("")}</div></section>`;
@@ -60,10 +59,10 @@ export function roomEditor(
 
 export function roomTypeAdministration(catalog: Catalog, lang: Lang) {
   if (!catalog.isAdmin) return "";
-  const t = roomCopy[lang], m = messages[lang];
+  const t = roomCopy[lang];
   return `<section class="card settings-card" aria-labelledby="room-types-heading"><div class="catalog-heading"><h2 id="room-types-heading">${t.roomTypes}</h2><button data-edit-room-type="">${t.addRoomType}</button></div><p>${t.roomTypeHelp}</p>${(catalog.roomTypes || []).map((type) => {
     const name = type.name[lang];
-    return `<article class="catalog-task">${itemIcon(type.icon, `${m.editIcon} : ${name}`, { attribute: "data-edit-room-type-icon", id: type.type })}<div class="catalog-item-copy"><h3>${esc(name)}</h3>${!type.active ? `<span class="tag">${t.hiddenType}</span>` : ""}${type.type === "custom" ? `<small>${t.customRequired}</small>` : ""}</div><div class="catalog-actions item-actions">${itemActionButton("edit", `${t.edit} : ${name}`, "data-edit-room-type", type.type)}${itemActionButton(type.active ? "hide" : "restore", `${type.active ? t.hideRoomType : t.restoreRoomType} : ${name}`, "data-toggle-room-type", type.type, type.type === "custom")}</div></article>`;
+    return `<article class="catalog-task">${itemIcon(type.icon, `${t.icon} : ${name}`)}<div class="catalog-item-copy"><h3>${esc(name)}</h3>${!type.active ? `<span class="tag">${t.hiddenType}</span>` : ""}${type.type === "custom" ? `<small>${t.customRequired}</small>` : ""}</div><div class="catalog-actions item-actions">${itemActionButton("edit", `${t.edit} : ${name}`, "data-edit-room-type", type.type)}${itemActionButton(type.active ? "hide" : "restore", `${type.active ? t.hideRoomType : t.restoreRoomType} : ${name}`, "data-toggle-room-type", type.type, type.type === "custom")}</div></article>`;
   }).join("")}</section>`;
 }
 export function roomTypeEditor(lang: Lang, type?: RoomType, iconPickerOpen = false) {

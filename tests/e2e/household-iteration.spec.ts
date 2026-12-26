@@ -1,22 +1,27 @@
 import { test, expect, signIn } from "./fixtures";
+import type { Locator } from "@playwright/test";
 
 for (const language of ["fr", "en"] as const) {
   const en = language === "en";
-  test(`${language}: room necessity, cleanliness buttons, daily ranking and completion deletion`, { tag: en ? "@en-flow" : [] }, async ({ page }) => {
+  test(`${language}: room necessity, cleanliness buttons, daily ranking and completion deletion`, { tag: en ? "@en-flow" : [] }, async ({ page }, info) => {
     if (en) await page.locator("#language").click();
     await expect(page.locator(".coverage")).toHaveCount(0);
     const scores = await page.locator(".cleanliness-room").evaluateAll((nodes) => nodes.map((node) => Number(node.querySelector("meter")?.getAttribute("value"))));
     expect(scores).toEqual([...scores].sort((a, b) => a - b));
 
+    // Each task card shows the task's own cleanliness in the room, not the
+    // room score shared by every task of the room.
+    const cardPercent = async (locator: Locator) =>
+      Number(((await locator.textContent()) || "").match(/(\d+)\s*%/)?.[1]);
     await page.locator('[data-room="living"]').click();
-    const roomScore = Number(await page.locator('[data-room="living"] meter').getAttribute("value"));
-    const action = page.locator('#room-details-living .task-action-card').first();
-    await expect(action).toContainText(`${Math.round(roomScore)} %`);
+    const livingPercent = await cardPercent(page.locator('#room-details-living .task-action-card').first());
     await expect(page.locator("#room-details-living")).toContainText(en ? "Due date" : "Échéance");
-    const bedroomScore = Number(await page.locator('[data-room="bedroom"] meter').getAttribute("value"));
-    const expectedTaskScore = Math.round((roomScore + bedroomScore) / 2);
+    await page.locator('[data-room="bedroom"]').click();
+    const bedroomPercent = await cardPercent(page.locator('#room-details-bedroom .task-action-card').first());
+    await page.screenshot({ path: `test-results/room-task-cards-${language}-${info.project.name}.png`, fullPage: true, animations: "disabled" });
+    // The Tasks page shows the most urgent configured room.
     await page.locator("[data-page=tasks]").click();
-    await expect(page.locator('button[data-task="vacuum"]')).toContainText(`${expectedTaskScore} %`);
+    await expect(page.locator('button[data-task="vacuum"]')).toContainText(`${Math.min(livingPercent, bedroomPercent)} %`);
 
     await page.locator("[data-page=ranking]").click();
     await page.locator("[data-period=day]").click();
@@ -56,15 +61,23 @@ test("household owner designates a connected adult as an additional manager", as
   await expect(adult).toContainText("Responsable");
   await expect(adult.getByRole("button", { name: "Retirer les droits", exact: true })).toBeVisible();
 
-  await page.locator("[data-edit-room-icon]").first().click();
-  await page.locator('[data-icon-choice="🚽"]').click();
-  await expect(page.locator("#icon-value")).toHaveValue("🚽");
-  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  // Icons are edited from the sheet opened by the row's edit action; the
+  // list icon itself stays static, without a pencil.
+  await expect(page.locator("[data-edit-room-icon]")).toHaveCount(0);
+  await page.locator(".room-setting-row [data-edit-room]").first().click();
+  let editor = page.getByRole("dialog");
+  await editor.locator("[data-icon-toggle]").click();
+  await editor.locator('[data-icon-choice="🚽"]').click();
+  await expect(editor.locator("#icon-value")).toHaveValue("🚽");
+  await editor.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".room-setting-row").first()).toContainText("🚽");
-  await page.locator("[data-edit-task-icon]").first().click();
-  await page.locator('[data-icon-choice="🧽"]').click();
-  await page.getByRole("dialog").getByRole("button", { name: "Enregistrer", exact: true }).click();
+  await expect(page.locator("[data-edit-task-icon]")).toHaveCount(0);
+  await page.locator(".catalog-list .catalog-task [data-edit-task]").first().click();
+  editor = page.getByRole("dialog");
+  await editor.locator("[data-icon-toggle]").click();
+  await editor.locator('[data-icon-choice="🧽"]').click();
+  await editor.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.locator(".catalog-list").first()).toContainText("🧽");
 
