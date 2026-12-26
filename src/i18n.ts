@@ -15,6 +15,8 @@ export const messages = {
     joinHelp: "Ouvrez ou collez le lien reçu par e-mail.",
     joinError: "Invitation invalide, expirée ou révoquée. Utilisez l’adresse destinataire confirmée.",
     joinLimit: "Trop de tentatives. Réessayez dans 15 minutes.",
+    joinEmailUnconfirmed:
+      "Votre adresse e-mail n’est pas confirmée. Ouvrez le lien de confirmation envoyé par e-mail, puis réessayez : l’invitation et votre saisie sont conservées.",
     invitations: "Inviter dans mon foyer",
     invitationHelp: "Invitez un adulte par e-mail. Valable 7 jours.",
     sendInvitation: "Envoyer l’invitation",
@@ -252,6 +254,8 @@ export const messages = {
     joinHelp: "Open or paste the link received by email.",
     joinError: "Invalid, expired or revoked invitation. Use the confirmed recipient address.",
     joinLimit: "Too many attempts. Try again in 15 minutes.",
+    joinEmailUnconfirmed:
+      "Your email address is not confirmed. Open the confirmation link sent by email, then try again: the invitation and your entry are kept.",
     invitations: "Invite to my household",
     invitationHelp: "Invite an adult by email. Valid for 7 days.",
     sendInvitation: "Send invitation",

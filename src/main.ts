@@ -1820,8 +1820,12 @@ function bind() {
             try {
               await acceptPendingInvitation(name);
               render();
-            } catch {
-              invitationError = t("joinError");
+            } catch (error) {
+              invitationError =
+                error instanceof Error &&
+                error.message.includes("email_unconfirmed")
+                  ? t("joinEmailUnconfirmed")
+                  : t("joinError");
               await restore();
             }
           } else await restore();
@@ -1997,9 +2001,13 @@ function bind() {
         notice = t("saved");
         render();
       } catch (error) {
-        form.querySelector("#join-error")!.textContent =
-          error instanceof Error && error.message.includes("rate_limited")
-            ? t("joinLimit")
+        const message = error instanceof Error ? error.message : "";
+        form.querySelector("#join-error")!.textContent = message.includes(
+          "rate_limited",
+        )
+          ? t("joinLimit")
+          : message.includes("email_unconfirmed")
+            ? t("joinEmailUnconfirmed")
             : t("joinError");
       } finally {
         busy = false;
