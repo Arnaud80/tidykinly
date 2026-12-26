@@ -26,22 +26,312 @@ language sql immutable set search_path='' as $$ select '[
  {"type":"custom","name":{"fr":"Pièce personnalisée","en":"Custom room"},"icon":"🏠"}
 ]'::jsonb $$;
 
+create or replace function private.archived_flag(value jsonb) returns boolean
+language sql immutable set search_path='' as $$
+ select case when jsonb_typeof(value)='boolean' then (value #>> '{}')::boolean else false end
+$$;
+
+create or replace function private.task_config_fields(c jsonb) returns jsonb
+language sql immutable set search_path='' as $$
+ select case when jsonb_typeof(c)='object' then coalesce((
+  select jsonb_object_agg(key,value) from jsonb_each(c)
+  where key in ('minutes','difficulty','factor','frequencyDays','frequencyMode','frequencyCount')
+ ),'{}'::jsonb) else '{}'::jsonb end
+$$;
+
+create or replace function private.valid_icon_value(value jsonb) returns boolean
+language plpgsql immutable set search_path='' as $$
+declare v text; ext text; base text; pict text; ri text; zwj text; pattern text;
+begin
+ if jsonb_typeof(value) is distinct from 'string' then return false; end if;
+ v=trim(value #>> '{}');
+ if v='' or octet_length(v)>128 then return false; end if;
+ ext := '[' || chr(768) || '-' || chr(879) || chr(6832) || '-' || chr(6911) || chr(7616) || '-' || chr(7679) || chr(8400) || '-' || chr(8447) || chr(65056) || '-' || chr(65071) || chr(65024) || '-' || chr(65039) || chr(917760) || '-' || chr(917999) || chr(127995) || '-' || chr(127999) || chr(917536) || '-' || chr(917631) || chr(8204) || ']';
+ base := '[^' || chr(768) || '-' || chr(879) || chr(6832) || '-' || chr(6911) || chr(7616) || '-' || chr(7679) || chr(8400) || '-' || chr(8447) || chr(65056) || '-' || chr(65071) || chr(65024) || '-' || chr(65039) || chr(917760) || '-' || chr(917999) || chr(127995) || '-' || chr(127999) || chr(917536) || '-' || chr(917631) || chr(8204) || chr(8205) || chr(127462) || '-' || chr(127487) || chr(1) || '-' || chr(32) || chr(127) || '-' || chr(159) || chr(8203) || '-' || chr(8207) || chr(8232) || '-' || chr(8238) || chr(8288) || '-' || chr(8292) || chr(8294) || '-' || chr(8303) || chr(65279) || ']';
+ pict := '[' || chr(169) || chr(174) || chr(8252) || chr(8265) || chr(8482) || chr(8505) || chr(8596) || '-' || chr(8618) || chr(8986) || '-' || chr(8987) || chr(9000) || chr(9167) || '-' || chr(9210) || chr(9410) || chr(9642) || '-' || chr(9726) || chr(9728) || '-' || chr(10175) || chr(11008) || '-' || chr(11263) || chr(126976) || '-' || chr(129791) || ']';
+ ri := '[' || chr(127462) || '-' || chr(127487) || ']';
+ zwj := chr(8205);
+ pattern := '^(' || ri || '{1,2}' || ext || '*|' || pict || ext || '*(' || zwj || pict || ext || '*)*|' || base || ext || '*)$';
+ -- Extend markers cannot start a cluster. ZWJ sequences are limited to
+ -- pictographs, and regional indicators are limited to one flag (one or two RI).
+ if left(v,1) ~ ext then return false; end if;
+ return v ~ pattern;
+end $$;
+
+create or replace function private.valid_task_cadence(c jsonb) returns boolean
+language plpgsql immutable set search_path='' as $$
+declare mode text; n numeric; expected numeric;
+begin
+ if jsonb_typeof(c) is distinct from 'object' then return false; end if;
+ if not (c ? 'frequencyMode') then
+  if not (c ? 'frequencyCount') then return true; end if;
+  if jsonb_typeof(c->'frequencyCount') is distinct from 'number' or (c->>'frequencyCount') !~ '^[0-9]+$' then return false; end if;
+  n=(c->>'frequencyCount')::numeric;
+  return n between 1 and 3650;
+ end if;
+ if jsonb_typeof(c->'frequencyMode') is distinct from 'string' then return false; end if;
+ mode=c->>'frequencyMode';
+ if mode not in ('one-off','daily','weekly','monthly','yearly','other') then return false; end if;
+ if mode='one-off' then
+  return c->'frequencyDays' is not distinct from 'null'::jsonb and not (c ? 'frequencyCount');
+ end if;
+ if not (c ? 'frequencyCount') or jsonb_typeof(c->'frequencyDays') is distinct from 'number' then return false; end if;
+ if jsonb_typeof(c->'frequencyCount') is distinct from 'number' or (c->>'frequencyCount') !~ '^[0-9]+$' then return false; end if;
+ n=(c->>'frequencyCount')::numeric;
+ if n<1 or n>3650 then return false; end if;
+ expected=case mode
+  when 'daily' then 1/n
+  when 'weekly' then 7/n
+  when 'monthly' then 30/n
+  when 'yearly' then 365/n
+  else n
+ end;
+ return abs((c->>'frequencyDays')::numeric-expected)<=0.000001;
+end $$;
+
 create or replace function private.valid_task_config(c jsonb) returns boolean
 language plpgsql immutable set search_path='' as $$
 declare k text; n numeric;
 begin
  if jsonb_typeof(c) is distinct from 'object' then return false; end if;
+ if exists(select 1 from jsonb_object_keys(c) key_name where key_name not in ('minutes','difficulty','factor','frequencyDays','frequencyMode','frequencyCount')) then return false; end if;
  foreach k in array array['minutes','difficulty','factor'] loop
   if jsonb_typeof(c->k) is distinct from 'number' or (c->>k) !~ '^[0-9]+$' then return false; end if;
   n=(c->>k)::numeric;
-  if n<1 or n>(case when k='minutes' then 1440 else 5 end) then return false; end if;
+  if n<0 or n>(case when k='minutes' then 1440 when k='difficulty' then 3 when k='factor' then 5 end) then return false; end if;
  end loop;
- if not c ? 'frequencyDays' then return false; end if;
+ if (c->>'minutes')::numeric<1 or (c->>'difficulty')::numeric<1 then return false; end if;
+ if not (c ? 'frequencyDays') then return false; end if;
  if c->'frequencyDays'<>'null'::jsonb then
-  if jsonb_typeof(c->'frequencyDays') is distinct from 'number' or (c->>'frequencyDays') !~ '^[0-9]+$' then return false; end if;
-  if (c->>'frequencyDays')::numeric not between 1 and 3650 then return false; end if;
+  if jsonb_typeof(c->'frequencyDays') is distinct from 'number' then return false; end if;
+  n=(c->>'frequencyDays')::numeric;
+  if n<=0 or n>3650 then return false; end if;
  end if;
- return true;
+ return private.valid_task_cadence(c);
+end $$;
+
+create or replace function private.normalize_task_config(c jsonb) returns jsonb
+language plpgsql immutable set search_path='' as $$
+declare clean jsonb;
+begin
+ if jsonb_typeof(c) is distinct from 'object' then return c; end if;
+ select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) into clean
+ from jsonb_each(c)
+ where key in ('minutes','difficulty','factor','frequencyDays','frequencyMode','frequencyCount');
+ -- Preserve the canonical frequencyDays value but discard inconsistent optional
+ -- cadence metadata during repair. New writes are rejected instead.
+ if not private.valid_task_cadence(clean) then clean=clean-'frequencyMode'-'frequencyCount'; end if;
+ return clean;
+end $$;
+
+create or replace function private.read_task_config(c jsonb) returns jsonb
+language plpgsql immutable set search_path='' as $$
+declare k text; n numeric; clean jsonb;
+begin
+ -- Reads are deliberately separate from the strict write validator. Only the
+ -- six known fields are interpreted; unknown keys are never promoted or cast.
+ if jsonb_typeof(c) is distinct from 'object' then return null; end if;
+ clean=private.task_config_fields(c);
+ foreach k in array array['minutes','difficulty','factor'] loop
+  if jsonb_typeof(clean->k)='string' then
+   if octet_length(clean->>k)<=32 then
+    if clean->>k ~ '^[0-9]+$' then
+     clean=jsonb_set(clean,array[k],to_jsonb((clean->>k)::numeric));
+    end if;
+   end if;
+  end if;
+  if jsonb_typeof(clean->k) is distinct from 'number' or clean->>k !~ '^[0-9]+$' then return null; end if;
+  n=(clean->>k)::numeric;
+  if n<0 or n>(case when k='minutes' then 1440 when k='difficulty' then 5 else 5 end) then return null; end if;
+ end loop;
+ if (clean->>'minutes')::numeric<1 or (clean->>'difficulty')::numeric<1 then return null; end if;
+ if not (clean ? 'frequencyDays') then return null; end if;
+ if clean->'frequencyDays'<>'null'::jsonb then
+  if jsonb_typeof(clean->'frequencyDays')='string' then
+   if octet_length(clean->>'frequencyDays')<=64 then
+    if clean->>'frequencyDays' ~ '^[0-9]+([.][0-9]+)?$' then
+     clean=jsonb_set(clean,'{frequencyDays}',to_jsonb((clean->>'frequencyDays')::numeric));
+    end if;
+   end if;
+  end if;
+  if jsonb_typeof(clean->'frequencyDays') is distinct from 'number' then return null; end if;
+  n=(clean->>'frequencyDays')::numeric;
+  if n<=0 or n>3650 then return null; end if;
+ end if;
+ -- Optional cadence metadata must not make an otherwise readable legacy
+ -- configuration fail. frequencyDays remains the canonical value.
+ if not private.valid_task_cadence(clean) then clean=clean-'frequencyMode'-'frequencyCount'; end if;
+ -- The effort migration used (difficulty+1)/2 for the retired 1..5 scale.
+ -- Apply that same conversion only to this read copy, never to stored history.
+ if (clean->>'difficulty')::numeric>3 then
+  clean=jsonb_set(clean,'{difficulty}',to_jsonb(((clean->>'difficulty')::int+1)/2));
+ end if;
+ return clean;
+end $$;
+
+create or replace function private.repair_task_security_state(s jsonb) returns jsonb
+language plpgsql immutable set search_path='' as $$
+declare tasks jsonb='[]'; rooms jsonb='[]'; t jsonb; r jsonb; cfg jsonb; clean jsonb; presets jsonb;
+ rid text; changed boolean; security boolean; default_room jsonb;
+begin
+ if jsonb_typeof(s->'tasks')='array' then
+  for t in select value from jsonb_array_elements(s->'tasks') loop
+   -- A scalar task has no safe object in which to put a review marker. Keep
+   -- it untouched rather than inventing task metadata during a security repair.
+   if jsonb_typeof(t) is distinct from 'object' then
+    tasks=tasks||jsonb_build_array(t);
+    continue;
+   end if;
+   changed=false;
+   security=false;
+   -- The current task contract is explicit. In particular, roomId, points and
+   -- arbitrary keys promoted by the old cfg|| merge are not task metadata.
+   select coalesce(jsonb_object_agg(key,value),'{}'::jsonb) into clean
+   from jsonb_each(t)
+   where key in ('id','name','configs','roomIds','minutes','difficulty','factor',
+    'frequencyDays','frequencyMode','frequencyCount','icon','originTemplateId',
+    'suggestedPresets','sourceLanguage','revision','archived','needsReview','adhoc','securityReview');
+   if clean is distinct from t then
+    t=clean;
+    changed=true;
+    security=true;
+   end if;
+   if t ? 'securityReview' then
+    if jsonb_typeof(t->'securityReview') is distinct from 'boolean' then
+     t=jsonb_set(t,'{securityReview}','true'::jsonb);
+     changed=true;
+     security=true;
+    elsif t->'securityReview'='true'::jsonb then
+     security=true;
+    end if;
+   end if;
+   -- Repair only values that are invalid on their own. A nested key is not
+   -- proof that a valid top-level icon, archive state or import metadata was
+   -- injected; ambiguous coexistence is marked for review below instead.
+   if t ? 'archived' and jsonb_typeof(t->'archived') is distinct from 'boolean' then
+    t=jsonb_set(t,'{archived}','false'::jsonb);
+    changed=true;
+   end if;
+   if t ? 'icon' then
+    if private.valid_icon_value(t->'icon') then
+     clean=to_jsonb(trim((t->'icon') #>> '{}'));
+     if clean is distinct from t->'icon' then
+      t=jsonb_set(t,'{icon}',clean);
+      changed=true;
+     end if;
+    else
+     t=t-'icon';
+     changed=true;
+    end if;
+   end if;
+   if t ? 'originTemplateId' and jsonb_typeof(t->'originTemplateId') is distinct from 'string' then
+    t=t-'originTemplateId';
+    changed=true;
+   end if;
+   if t ? 'suggestedPresets' and jsonb_typeof(t->'suggestedPresets') is distinct from 'object' then
+    t=t-'suggestedPresets';
+    changed=true;
+    security=true;
+   end if;
+   if t ? 'adhoc' and jsonb_typeof(t->'adhoc') is distinct from 'boolean' then
+    t=t-'adhoc';
+    changed=true;
+   end if;
+   if t ? 'needsReview' and jsonb_typeof(t->'needsReview') is distinct from 'boolean' then
+    t=jsonb_set(t,'{needsReview}','true'::jsonb);
+    changed=true;
+   end if;
+   if jsonb_typeof(t->'configs')='object' then
+    for rid,cfg in select * from jsonb_each(t->'configs') loop
+     if jsonb_typeof(cfg) is distinct from 'object' then
+      -- Do not replace an unreadable configuration with defaults: that could
+      -- change future points. Flag it for an explicit owner edit instead.
+      changed=true;
+      continue;
+     end if;
+     if exists(select 1 from jsonb_object_keys(cfg) k
+      where k not in ('minutes','difficulty','factor','frequencyDays','frequencyMode','frequencyCount')) then
+      changed=true;
+      security=true;
+     end if;
+     clean=private.normalize_task_config(cfg);
+     if clean is distinct from cfg then
+      t=jsonb_set(t,array['configs',rid],clean);
+      changed=true;
+     end if;
+     if not private.valid_task_config(clean) then changed=true; end if;
+    end loop;
+   elsif t ? 'configs' then
+    changed=true;
+   end if;
+   if jsonb_typeof(t->'suggestedPresets')='object' then
+    presets='{}';
+    for rid,cfg in select * from jsonb_each(t->'suggestedPresets') loop
+     if jsonb_typeof(cfg) is distinct from 'object' then
+      security=true;
+     elsif exists(select 1 from jsonb_object_keys(cfg) k
+      where k not in ('minutes','difficulty','factor','frequencyDays','frequencyMode','frequencyCount')) then
+      security=true;
+     end if;
+     clean=private.normalize_task_config(cfg);
+     presets=presets||jsonb_build_object(rid,clean);
+     if clean is distinct from cfg or not private.valid_task_config(clean) then changed=true; end if;
+    end loop;
+    if presets is distinct from t->'suggestedPresets' then
+     t=jsonb_set(t,'{suggestedPresets}',presets);
+     changed=true;
+    end if;
+   end if;
+   -- Adhoc is a legitimate top-level field for one-off unlisted tasks. Remove
+   -- it only when the stored task is demonstrably recurring or template-based;
+   -- otherwise preserve it and let needsReview expose the ambiguity.
+   if t->'adhoc'='true'::jsonb then
+    if t ? 'originTemplateId' then
+     t=t-'adhoc';
+     changed=true;
+    elsif jsonb_typeof(t->'configs')='object' then
+     if exists(
+      select 1 from jsonb_each(t->'configs') c
+      where c.value->'frequencyDays' is not null and c.value->'frequencyDays'<>'null'::jsonb
+     ) then
+      t=t-'adhoc';
+      changed=true;
+     end if;
+    end if;
+   end if;
+   if security then
+    t=jsonb_set(t,'{securityReview}','true'::jsonb);
+    changed=true;
+   end if;
+   if changed then t=jsonb_set(t,'{needsReview}','true'::jsonb); end if;
+   tasks=tasks||jsonb_build_array(t);
+  end loop;
+  s=jsonb_set(s,'{tasks}',tasks);
+ end if;
+ if jsonb_typeof(s->'rooms')='array' then
+  for r in select value from jsonb_array_elements(s->'rooms') loop
+   if jsonb_typeof(r) is distinct from 'object' then
+    rooms=rooms||jsonb_build_array(r);
+    continue;
+   end if;
+   if r ? 'archived' and jsonb_typeof(r->'archived') is distinct from 'boolean' then
+    r=jsonb_set(r,'{archived}','false'::jsonb);
+   end if;
+   if r ? 'icon' then
+    if private.valid_icon_value(r->'icon') then
+     clean=to_jsonb(trim((r->'icon') #>> '{}'));
+     if clean is distinct from r->'icon' then r=jsonb_set(r,'{icon}',clean); end if;
+    else
+     select value into default_room from jsonb_array_elements(private.room_types()) x
+      where x->>'type'=coalesce(r->>'type',r->>'id','custom') limit 1;
+     r=jsonb_set(r,'{icon}',coalesce(default_room->'icon','"🏠"'::jsonb));
+    end if;
+   end if;
+   rooms=rooms||jsonb_build_array(r);
+  end loop;
+  s=jsonb_set(s,'{rooms}',rooms);
+ end if;
+ return s;
 end $$;
 
 -- Idempotent upgrade also handles legacy local fixtures inserted after migration.
@@ -94,7 +384,7 @@ begin
  if auth.uid() is null then raise exception 'unauthenticated'; end if;
  admin=exists(select 1 from private.site_administrators where user_id=auth.uid());
  if action='list' then
-  return jsonb_build_object('isAdmin',admin,'templates',coalesce((select jsonb_agg(definition order by id) from private.task_templates where not coalesce((definition->>'archived')::boolean,false) and (admin or (definition->>'published')::boolean)),'[]'));
+  return jsonb_build_object('isAdmin',admin,'templates',coalesce((select jsonb_agg(definition order by id) from private.task_templates where not coalesce(private.archived_flag(definition->'archived'),false) and (admin or (definition->>'published')::boolean)),'[]'));
  end if;
  if not admin then raise exception 'forbidden'; end if;
  tid=coalesce(nullif(payload->>'id',''),gen_random_uuid()::text);
@@ -105,7 +395,7 @@ begin
  elsif action='save' then
   if jsonb_typeof(payload->'name') is distinct from 'object' or jsonb_typeof(payload->'presets') is distinct from 'object' or
    jsonb_typeof(payload->'published') is distinct from 'boolean' or jsonb_typeof(payload->'isDefault') is distinct from 'boolean' then raise exception 'invalid_template'; end if;
-  if payload ? 'icon' and (jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16) then raise exception 'invalid_template'; end if;
+  if payload ? 'icon' and (not private.valid_icon_value(payload->'icon')) then raise exception 'invalid_template'; end if;
   foreach lang in array array['fr','en'] loop
    if jsonb_typeof(payload->'name'->lang) is distinct from 'string' or length(trim(payload->'name'->>lang))>120 or
     ((payload->>'published')::boolean and length(trim(payload->'name'->>lang))=0) then raise exception 'invalid_template'; end if;
@@ -153,14 +443,14 @@ begin
    selected=selected||jsonb_build_array(r||jsonb_build_object('id',r->>'type'));
   end loop;
   s=s||jsonb_build_object('rooms',selected,'tasks','[]'::jsonb,'taskRoomVersion',2);
-  for template in select definition from private.task_templates where (definition->>'published')::boolean and (definition->>'isDefault')::boolean and not (definition->>'archived')::boolean order by id loop
+  for template in select definition from private.task_templates where (definition->>'published')::boolean and (definition->>'isDefault')::boolean and not private.archived_flag(definition->'archived') order by id loop
    configs='{}';
    for r in select value from jsonb_array_elements(selected) loop
     if template->'presets' ? (r->>'type') then configs=configs||jsonb_build_object(r->>'id',template->'presets'->(r->>'type')); end if;
    end loop;
    if configs='{}' then continue; end if;
    select value into cfg from jsonb_each(configs) limit 1;
-   t=cfg||jsonb_build_object('id',template->>'id','name',template->'name','configs',configs,'roomIds',(select jsonb_agg(key order by key) from jsonb_each(configs)),
+   t=private.task_config_fields(cfg)||jsonb_build_object('id',template->>'id','name',template->'name','configs',configs,'roomIds',(select jsonb_agg(key order by key) from jsonb_each(configs)),
     'originTemplateId',template->>'id','suggestedPresets',template->'presets','sourceLanguage','fr','revision',1);
    if template ? 'icon' then t=jsonb_set(t,'{icon}',template->'icon'); end if;
    s=jsonb_set(s,'{tasks}',(s->'tasks')||jsonb_build_array(t));
@@ -179,15 +469,15 @@ begin
  if action='room-save' then
   if payload ? 'icon' then
    if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
-   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+   if not private.valid_icon_value(payload->'icon') then raise exception 'invalid_icon'; end if;
   end if;
   select value into r from jsonb_array_elements(private.room_types()) x where x->>'type'=payload->>'type';
   if r is null or jsonb_typeof(payload->'customName') is distinct from 'string' or length(trim(payload->>'customName'))>80 or
    (payload->>'type'='custom' and length(trim(payload->>'customName'))=0) then raise exception 'invalid_room'; end if;
   rid=coalesce(nullif(payload->>'id',''),gen_random_uuid()::text);
-  select value into old from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false);
+  select value into old from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false);
   if payload ? 'id' and old is null then raise exception 'invalid_room'; end if;
-  if old is null and (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce((x->>'archived')::boolean,false))>=20 then raise exception 'room_limit'; end if;
+  if old is null and (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce(private.archived_flag(x->'archived'),false))>=20 then raise exception 'room_limit'; end if;
   r=r||jsonb_build_object('id',rid,'customName',trim(payload->>'customName'));
   if payload ? 'icon' then r=jsonb_set(r,'{icon}',to_jsonb(trim(payload->>'icon')));
   elsif old is not null and old ? 'icon' then r=jsonb_set(r,'{icon}',old->'icon'); end if;
@@ -196,15 +486,15 @@ begin
   else s=jsonb_set(s,'{rooms}',(select jsonb_agg(case when x->>'id'=rid then r else x end) from jsonb_array_elements(s->'rooms') x)); end if;
  elsif action='room-archive' then
   rid=payload->>'id';
-  if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false)) then raise exception 'invalid_room'; end if;
-  if (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce((x->>'archived')::boolean,false))<=1 then raise exception 'last_room'; end if;
+  if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false)) then raise exception 'invalid_room'; end if;
+  if (select count(*) from jsonb_array_elements(s->'rooms') x where not coalesce(private.archived_flag(x->'archived'),false))<=1 then raise exception 'last_room'; end if;
   s=jsonb_set(s,'{rooms}',(select jsonb_agg(case when x->>'id'=rid then x||'{"archived":true}' else x end) from jsonb_array_elements(s->'rooms') x));
  elsif action='room-assign' then
   rid=payload->>'roomId';
-  select value into r from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false);
+  select value into r from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false);
   if r is null or jsonb_typeof(payload->'taskIds') is distinct from 'array' then raise exception 'invalid_selection'; end if;
   for tid in select jsonb_array_elements_text(payload->'taskIds') loop
-   select value into t from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce((x->>'archived')::boolean,false);
+   select value into t from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce(private.archived_flag(x->'archived'),false);
    cfg=t->'suggestedPresets'->(r->>'type');
    if t is null or not private.valid_task_config(cfg) then raise exception 'invalid_selection'; end if;
    -- Never silently replace an existing customized association.
@@ -215,12 +505,12 @@ begin
  elsif action in ('task-save','task-import') then
   if payload ? 'icon' then
    if not (m.role='owner' or coalesce((to_jsonb(m)->>'can_manage')::boolean,false)) then raise exception 'forbidden'; end if;
-   if jsonb_typeof(payload->'icon') is distinct from 'string' or length(trim(payload->>'icon')) not between 1 and 16 then raise exception 'invalid_icon'; end if;
+   if not private.valid_icon_value(payload->'icon') then raise exception 'invalid_icon'; end if;
   end if;
   if action='task-import' then
-   select definition into template from private.task_templates where id=payload->>'templateId' and (definition->>'published')::boolean and not (definition->>'archived')::boolean;
+   select definition into template from private.task_templates where id=payload->>'templateId' and (definition->>'published')::boolean and not private.archived_flag(definition->'archived');
    if template is null then raise exception 'template_not_found'; end if;
-   if exists(select 1 from jsonb_array_elements(s->'tasks') x where x->>'originTemplateId'=template->>'id' and not coalesce((x->>'archived')::boolean,false)) then raise exception 'already_imported'; end if;
+   if exists(select 1 from jsonb_array_elements(s->'tasks') x where x->>'originTemplateId'=template->>'id' and x->'securityReview' is distinct from 'true'::jsonb and not coalesce(private.archived_flag(x->'archived'),false)) then raise exception 'already_imported'; end if;
   end if;
   lang=payload->>'language'; configs=payload->'configs';
   if coalesce(lang,'') not in ('fr','en') or jsonb_typeof(payload->'name') is distinct from 'string' or length(trim(payload->>'name')) not between 1 and 120 then raise exception 'invalid_task_name'; end if;
@@ -228,11 +518,11 @@ begin
   selected='[]';
   for rid,cfg in select * from jsonb_each(configs) order by key loop
    if not private.valid_task_config(cfg) then raise exception 'invalid_task_settings'; end if;
-   if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false)) then raise exception 'invalid_rooms'; end if;
+   if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false)) then raise exception 'invalid_rooms'; end if;
    selected=selected||jsonb_build_array(rid);
   end loop;
   tid=coalesce(nullif(payload->>'id',''),gen_random_uuid()::text);
-  select value into old from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce((x->>'archived')::boolean,false);
+  select value into old from jsonb_array_elements(s->'tasks') x where x->>'id'=tid and not coalesce(private.archived_flag(x->'archived'),false);
   if payload ? 'id' and (old is null or action='task-import') then raise exception 'task_not_found'; end if;
   if old is null or old->'name'->>lang is distinct from trim(payload->>'name') then
    entry=jsonb_build_object('name',case when action='task-import' and template->'name'->>lang=trim(payload->>'name') then template->'name' else jsonb_build_object(lang,trim(payload->>'name')) end,
@@ -240,11 +530,11 @@ begin
   else entry=jsonb_build_object('name',old->'name','sourceLanguage',old->>'sourceLanguage','revision',old->'revision'); end if;
   select value into cfg from jsonb_each(configs) order by key limit 1;
   cfg=coalesce(cfg,'{"minutes":15,"difficulty":2,"factor":3,"frequencyDays":7}');
-  t=cfg||entry||jsonb_build_object('id',tid,'configs',configs,'roomIds',selected,'needsReview',false);
-  if old ? 'originTemplateId' then t=t||jsonb_build_object('originTemplateId',old->>'originTemplateId','suggestedPresets',old->'suggestedPresets'); end if;
+  t=private.task_config_fields(cfg)||entry||jsonb_build_object('id',tid,'configs',configs,'roomIds',selected,'needsReview',false);
+  if old ? 'originTemplateId' and old->'securityReview' is distinct from 'true'::jsonb then t=t||jsonb_build_object('originTemplateId',old->>'originTemplateId','suggestedPresets',old->'suggestedPresets'); end if;
   if action='task-import' then t=t||jsonb_build_object('originTemplateId',template->>'id','suggestedPresets',template->'presets'); end if;
   if payload ? 'icon' then t=jsonb_set(t,'{icon}',to_jsonb(trim(payload->>'icon')));
-  elsif old is not null and old ? 'icon' then t=jsonb_set(t,'{icon}',old->'icon');
+  elsif old is not null and old ? 'icon' and old->'securityReview' is distinct from 'true'::jsonb then t=jsonb_set(t,'{icon}',old->'icon');
   elsif action='task-import' and coalesce(template ? 'icon',false) then t=jsonb_set(t,'{icon}',template->'icon'); end if;
   if old is null then s=jsonb_set(s,'{tasks}',s->'tasks'||jsonb_build_array(t));
   else s=jsonb_set(s,'{tasks}',(select jsonb_agg(case when x->>'id'=tid then t else x end) from jsonb_array_elements(s->'tasks') x)); end if;
@@ -266,7 +556,7 @@ begin
     update private.households set state=s where id=m.household_id; return private.snapshot();
    end if;
   end if;
-  select value into t from jsonb_array_elements(s->'tasks') x where x->>'id'=payload->>'taskId' and not coalesce((x->>'archived')::boolean,false);
+  select value into t from jsonb_array_elements(s->'tasks') x where x->>'id'=payload->>'taskId' and not coalesce(private.archived_flag(x->'archived'),false);
   performer=(payload->>'performerId')::uuid;
   if t is null or not exists(select 1 from private.memberships where household_id=m.household_id and id=performer) then raise exception 'invalid_selection'; end if;
   selected=payload->'roomIds';
@@ -276,8 +566,9 @@ begin
   if payload ? 'roomMinutes' and exists(select 1 from jsonb_object_keys(payload->'roomMinutes') k where not exists(select 1 from jsonb_array_elements_text(selected) x where x=k)) then raise exception 'invalid_rooms'; end if;
   mins=0; earned=0; details='[]';
   for rid in select jsonb_array_elements_text(selected) loop
-   cfg=t->'configs'->rid;
-   if not private.valid_task_config(cfg) or not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false)) then raise exception 'invalid_rooms'; end if;
+   cfg=private.read_task_config(t->'configs'->rid);
+   if cfg is null then raise exception 'invalid_task_settings'; end if;
+   if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false)) then raise exception 'invalid_rooms'; end if;
    -- A validating member may correct the time spent per room.
    if payload->'roomMinutes' ? rid then
     if coalesce(payload->'roomMinutes'->>rid,'') !~ '^[0-9]+$' or (payload->'roomMinutes'->>rid)::numeric not between 1 and 1440 then raise exception 'invalid_duration'; end if;
@@ -303,8 +594,8 @@ begin
  elsif action='initialize' then
   if m.role<>'owner' then raise exception 'forbidden'; end if;
   rid=payload->>'roomId';
-  if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce((x->>'archived')::boolean,false)) then raise exception 'invalid_room'; end if;
-  for t in select value from jsonb_array_elements(s->'tasks') x where not coalesce((x->>'archived')::boolean,false) loop
+  if not exists(select 1 from jsonb_array_elements(s->'rooms') x where x->>'id'=rid and not coalesce(private.archived_flag(x->'archived'),false)) then raise exception 'invalid_room'; end if;
+  for t in select value from jsonb_array_elements(s->'tasks') x where not coalesce(private.archived_flag(x->'archived'),false) loop
    if t->'configs'->rid->>'frequencyDays' is not null then s=jsonb_set(s,array['initial',t->>'id'||':'||rid],to_jsonb(to_char(now() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))); end if;
   end loop;
  elsif action='garden' then raise exception 'unknown_action';
@@ -319,6 +610,7 @@ end $$;
 
 -- No caller may bypass the v2 checks by calling legacy functions or helpers.
 revoke all on function private.action_v1(text,jsonb),private.snapshot_v1(),private.room_types(),private.valid_task_config(jsonb),private.upgrade_task_rooms(jsonb) from public,anon,authenticated;
+revoke all on function private.archived_flag(jsonb),private.task_config_fields(jsonb),private.valid_icon_value(jsonb),private.valid_task_cadence(jsonb),private.normalize_task_config(jsonb),private.read_task_config(jsonb),private.repair_task_security_state(jsonb) from public,anon,authenticated;
 revoke all on function private.action(text,jsonb),private.snapshot(),private.catalog_action(text,jsonb) from public,anon;
 grant execute on function private.action(text,jsonb),private.snapshot(),private.catalog_action(text,jsonb) to authenticated;
 create or replace function public.household_action(action text,payload jsonb) returns jsonb language sql security invoker set search_path='' as $$ select private.action(action,payload) $$;

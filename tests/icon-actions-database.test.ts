@@ -23,6 +23,8 @@ test("icon editing is atomic, preserved and manager-only across current and lega
       "supabase/migrations/20261220190000_household_managers.sql",
       "supabase/migrations/20261226105500_household_manager_task_save.sql",
       "supabase/migrations/20261226123000_task_icon_actions.sql",
+      "supabase/migrations/20261226143000_single_character_icons.sql",
+      "supabase/migrations/20261226190000_task_config_security.sql",
     ])
       await db.exec(await readFile(file, "utf8"));
 
@@ -159,7 +161,7 @@ test("icon editing is atomic, preserved and manager-only across current and lega
 
     // Replay is safe and does not remove the stored icon.
     await db.exec("reset role");
-    const migration = await readFile("supabase/migrations/20261226123000_task_icon_actions.sql", "utf8");
+    const migration = await readFile("supabase/migrations/20261226190000_task_config_security.sql", "utf8");
     await db.exec(migration);
     await db.exec(migration);
     await identity(owner);
