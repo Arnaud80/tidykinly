@@ -581,6 +581,14 @@ export function canAdministerHousehold(state: State): boolean {
   return canManageHousehold(state);
 }
 
+// One user-perceived character per icon: grapheme clusters keep emoji with
+// variation selectors, joiners or skin-tone modifiers counting as one.
+export function iconGraphemeCount(value: string): number {
+  return [
+    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value),
+  ].length;
+}
+
 export function saveTask(state: State, input: TaskInput): State {
   if (!canConfigureTasks(state)) throw new Error("forbidden");
   if (input.icon !== undefined && !canManageHousehold(state))
@@ -589,7 +597,7 @@ export function saveTask(state: State, input: TaskInput): State {
     input.icon !== undefined &&
     (typeof input.icon !== "string" ||
       !input.icon.trim() ||
-      [...input.icon.trim()].length > 16)
+      iconGraphemeCount(input.icon.trim()) > 1)
   )
     throw new Error("invalid_icon");
   if (
@@ -787,22 +795,22 @@ export function taskDueDate(
 ): number | null {
   const config = configFor(task, roomId);
   const at = latest(state, task.id, roomId);
-  return config && at ? nextDue(at, config) : null;
+  // One-off tasks have no next due date: never present the completion date as
+  // an échéance. Only recurring assignments carry a due date.
+  return config && config.frequencyDays && at ? nextDue(at, config) : null;
 }
 export function configuredRooms(state: State, task: Task): Room[] {
   return activeRooms(state).filter((room) => !!configFor(task, room.id));
 }
+// A task's own cleanliness follows its most urgent configured room: 100 %
+// just after a completion there, down to 0 % at its due date. One-off tasks
+// read 100 % once done and 0 % until then. Room scores stay on the room cards.
 export function taskCleanliness(
   state: State,
   task: Task,
   now = Date.now(),
-): number | null {
-  const scores = configuredRooms(state, task)
-    .map((room) => roomScore(state, room.id, now))
-    .filter((score): score is number => score !== null);
-  return scores.length
-    ? scores.reduce((total, score) => total + score, 0) / scores.length
-    : null;
+): number {
+  return 100 - taskNeed(state, task, now);
 }
 // A multi-room task is as urgent as its most urgent room: declaring it can
 // address that room immediately. The due-date tie-breaker is handled by the UI.
