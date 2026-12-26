@@ -10,7 +10,7 @@ export const roomCopy = {
     roomTypeHelp:
       "Les changements concernent les prochains ajouts. Les pièces existantes et les quatre pièces initiales des nouveaux foyers sont conservées.",
     roomTypeError:
-      "Renseignez deux noms uniques (80 caractères maximum) et une icône (16 caractères maximum).",
+      "Renseignez deux noms uniques (80 caractères maximum) et une icône d’un seul caractère.",
     customRequired: "Toujours disponible",
     rooms: "Pièces",
     addRoom: "Ajouter une pièce",
@@ -77,7 +77,7 @@ export const roomCopy = {
     roomTypeHelp:
       "Changes apply to future additions. Existing rooms and the four initial rooms of new households are preserved.",
     roomTypeError:
-      "Enter two unique names (up to 80 characters) and an icon (up to 16 characters).",
+      "Enter two unique names (up to 80 characters) and a single-character icon.",
     customRequired: "Always available",
     rooms: "Rooms",
     addRoom: "Add a room",

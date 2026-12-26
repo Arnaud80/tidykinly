@@ -260,6 +260,12 @@ test("task icons are manager-only and survive delegated settings edits", () => {
   assert.equal(state.tasks[0].icon, "🧹");
   state.currentMemberId = "camille";
   assert.throws(() => saveTask(state, { ...base, icon: "" }), /invalid_icon/);
+  // A single user-perceived character: emoji with variation selectors count
+  // as one, while two characters are refused.
+  state = saveTask(state, { ...base, icon: "🛏️" });
+  assert.equal(state.tasks[0].icon, "🛏️");
+  assert.throws(() => saveTask(state, { ...base, icon: "ab" }), /invalid_icon/);
+  assert.throws(() => saveTask(state, { ...base, icon: "🚀🚀" }), /invalid_icon/);
   assert.throws(() => saveTask(state, { ...base, icon: "x".repeat(17) }), /invalid_icon/);
 });
 
@@ -485,6 +491,8 @@ test("task need follows the assignment frequency and the most urgent room", () =
   assert.equal(roomTaskNeed(state, oneOff, "living", now), 100);
   state.initial["one-off:living"] = new Date(now).toISOString();
   assert.equal(roomTaskNeed(state, oneOff, "living", now), 0);
+  // A one-off task has no next due date: never show the completion date.
+  assert.equal(taskDueDate(state, oneOff, "living"), null);
 });
 
 test("daily ranking uses the household calendar day", () => {
@@ -574,16 +582,20 @@ test("points evolution follows calendar buckets and includes provisional points"
   assert.equal(pointsEvolution(state, "day", now).members.find((member) => member.id === "alex")?.points.at(-1), 0);
 });
 
-test("task buttons use the average cleanliness of configured rooms", () => {
+test("task buttons use the cleanliness of the most urgent configured room", () => {
   const state = demoState();
   const now = Date.parse("2026-12-19T12:00:00Z");
   state.initial = {
     "vacuum:living": new Date(now - 14 * DAY).toISOString(),
     "vacuum:bedroom": new Date(now).toISOString(),
   };
-  assert.equal(taskCleanliness(state, state.tasks[0], now), 50);
-  state.initial["vacuum:bedroom"] = new Date(now - 14 * DAY).toISOString();
+  // Living is overdue (need 100 %), bedroom was just done (need 0 %): the
+  // task reads as its most urgent room, not as an average of room scores.
   assert.equal(taskCleanliness(state, state.tasks[0], now), 0);
+  state.initial["vacuum:living"] = new Date(now).toISOString();
+  assert.equal(taskCleanliness(state, state.tasks[0], now), 100);
+  state.initial["vacuum:bedroom"] = new Date(now - 3.5 * DAY).toISOString();
+  assert.equal(taskCleanliness(state, state.tasks[0], now), 50);
 });
 
 test("rolling twelve months include the current month and eleven previous months", () => {

@@ -1,4 +1,4 @@
-import { test, expect, signIn } from "./fixtures.ts";
+import { test, expect, signIn, expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 const sql = (input: string) => {
@@ -71,6 +71,7 @@ for (const lang of ["fr", "en"] as const) {
         exact: true,
       })
       .click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     const d = page.getByRole("dialog");
     await expect(d.locator("details[open]")).toHaveCount(0);
@@ -95,6 +96,7 @@ for (const lang of ["fr", "en"] as const) {
         exact: true,
       })
       .click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("7");
@@ -149,6 +151,7 @@ for (const lang of ["fr", "en"] as const) {
     await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
     await page.reload();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
     await expect(page.locator(".catalog-list")).not.toContainText(
       "Unsaved edit",
@@ -258,6 +261,7 @@ test("administrator publishes a template and defaults, household copies remain i
   try {
     await page.locator("[data-admin-toggle]").click();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("#add-task-button").click();
     await page.locator(`[data-import-template="${model.id}"]`).click();
     await expect(
@@ -363,6 +367,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   page,
 }) => {
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   const endpoint = "**/rest/v1/rpc/household_action";
   await page.route(endpoint, async (route) => {
     if (route.request().postDataJSON().action !== "task-import")
@@ -416,6 +421,7 @@ for (const lang of ["fr", "en"] as const)
   }, info) => {
     if (lang === "en") await page.locator("#language").click();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     const trigger = page.getByRole("button", {
       name: lang === "fr" ? "Ajouter une tâche" : "Add a task",
       exact: true,
@@ -492,6 +498,7 @@ for (const language of ["fr", "en"])
         request.url().endsWith("/rpc/household_invitation"),
       );
       await page.locator('[data-page="settings"]').click();
+      await expandAllFolds(page);
       await requested;
       await page.locator("[data-edit-task=vacuum]").click();
       const editor = page.locator("#task-editor-form");

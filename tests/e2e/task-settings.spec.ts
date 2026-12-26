@@ -1,10 +1,11 @@
-import { test, expect } from "./fixtures";
+import { test, expect, expandAllFolds } from "./fixtures";
 
 for (const lang of ["fr"] as const) {
   test(`${lang}: all task fields persist after save and reload`, async ({
     page,
   }) => {
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     const d = page.getByRole("dialog");
 
@@ -28,6 +29,7 @@ for (const lang of ["fr"] as const) {
 
     await page.reload();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("9");
@@ -45,6 +47,7 @@ for (const lang of ["fr"] as const) {
     page,
   }) => {
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     const d = page.getByRole("dialog");
 
@@ -62,6 +65,7 @@ for (const lang of ["fr"] as const) {
 
     await page.reload();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     // The living room was customized and keeps its settings...
     await d.locator("[data-room-config=living] summary").click();
@@ -80,3 +84,16 @@ for (const lang of ["fr"] as const) {
     );
   });
 }
+
+test("settings sections start collapsed and expand on demand", async ({ page }) => {
+  await page.locator("[data-page=settings]").click();
+  const toggle = page.locator('[data-fold="fold-catalog"]');
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#fold-catalog")).toBeHidden();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.locator("#fold-catalog")).toBeVisible();
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#fold-catalog")).toBeHidden();
+});

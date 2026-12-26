@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -45,7 +45,7 @@ for (const lang of ["fr", "en"] as const)
         en: "Acceptance room " + suffix,
       },
       renamed = { fr: "Bureau " + suffix, en: "Office " + suffix };
-    const userSettings=async()=>{if(await page.locator("[data-admin-toggle]").getAttribute("aria-pressed")==="true")await page.locator("[data-admin-toggle]").click();await page.locator("[data-page=settings]").click();};
+    const userSettings=async()=>{if(await page.locator("[data-admin-toggle]").getAttribute("aria-pressed")==="true")await page.locator("[data-admin-toggle]").click();await page.locator("[data-page=settings]").click();await expandAllFolds(page);};
     const adminSection=async(section:string)=>{if(await page.locator("[data-admin-toggle]").getAttribute("aria-pressed")==="false")await page.locator("[data-admin-toggle]").click();await page.locator(`[data-page=${section}]`).click();};
     let typeId = "";
     try {

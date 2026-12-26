@@ -70,23 +70,24 @@ export function taskCatalog(
 ): string {
   const t = messages[lang],
     c = roomCopy[lang],
-    editable = canConfigureTasks(state),
-    manager = canManageHousehold(state);
+    editable = canConfigureTasks(state);
   return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${availableTasks(state, lang).map((task) => {
     const total = taskTotals(state, task),
       icon = task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓",
       name = task.name[lang] || "";
-    const leading = itemIcon(icon, `${manager ? t.editIcon : c.icon} : ${name}`, manager ? { attribute: "data-edit-task-icon", id: task.id } : {});
+    // List icons stay static: the edit pencil lives in the task sheet, opened
+    // from the row's edit action.
+    const leading = itemIcon(icon, `${c.icon} : ${name}`);
     const actions = editable ? `<div class="catalog-actions item-actions">${itemActionButton("edit", `${task.adhoc ? messages[lang].promote : t.editTask} : ${name}`, "data-edit-task", task.id)}${itemActionButton("delete", `${c.archive} : ${name}`, "data-archive-task", task.id)}</div>` : "";
     return `<article class="catalog-task">${leading}<div class="catalog-item-copy"><h3>${esc(name)}</h3><p>${configuredRooms(state, task).map((r) => esc(r.name[lang])).join(" · ") || c.noRooms}</p>${task.needsReview ? `<small>${c.needsReview}</small>` : ""}${task.adhoc ? `<small>${messages[lang].adhocHelp}</small>` : ""}<span class="tag">${total.minutes} min · ${total.points} pts</span></div>${actions}</article>`;
   }).join("") || `<p>${t.emptyCatalog}</p>`}</div></div></section>`;
 }
 export function siteAdministration(catalog: Catalog, lang: Lang, section: string) {
-  const c = roomCopy[lang], t = messages[lang];
+  const c = roomCopy[lang];
   if (!catalog.isAdmin) return "";
   return `${section === "admin-templates" ? `<section class="card settings-card"><div class="catalog-heading"><h2>${c.admin}</h2><a href="/design-system/">Design System</a><button data-edit-template="">${c.newTemplate}</button></div>${catalog.templates.map((model) => {
     const name = model.name[lang] || model.name.fr || model.name.en || c.draft;
-    return `<article class="catalog-task">${itemIcon(model.icon || "🧹", `${t.editIcon} : ${name}`, { attribute: "data-edit-template-icon", id: model.id })}<div class="catalog-item-copy"><h3>${esc(name)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions item-actions">${itemActionButton("edit", `${c.edit} : ${name}`, "data-edit-template", model.id)}${itemActionButton("delete", `${c.archive} : ${name}`, "data-archive-template", model.id)}</div></article>`;
+    return `<article class="catalog-task">${itemIcon(model.icon || "🧹", `${c.icon} : ${name}`)}<div class="catalog-item-copy"><h3>${esc(name)}</h3><small>${model.published ? c.published : c.draft}${model.isDefault ? " · " + c.isDefault : ""}</small></div><div class="catalog-actions item-actions">${itemActionButton("edit", `${c.edit} : ${name}`, "data-edit-template", model.id)}${itemActionButton("delete", `${c.archive} : ${name}`, "data-archive-template", model.id)}</div></article>`;
   }).join("")}</section>` : ""}${section === "admin-rooms" ? roomTypeAdministration(catalog, lang) : ""}`;
 }
 function taskPicker(state: State, lang: Lang, catalog: Catalog | null): string {
