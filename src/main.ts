@@ -26,6 +26,7 @@ import {
   configuredRooms,
   configFor,
   taskTotals,
+  taskImportCopy,
   roomPoints,
   roomPointTenths,
   type Catalog,
@@ -1050,9 +1051,7 @@ function bind() {
         } finally {
           busy = false;
         }
-        const copy = added?.tasks.find(
-          (task) => !task.archived && task.originTemplateId === model.id,
-        );
+        const copy = added ? taskImportCopy(added, model.id) : undefined;
         if (added && copy) {
           persist(added);
           editingTaskId = copy.id;

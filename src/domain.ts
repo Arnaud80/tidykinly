@@ -66,6 +66,8 @@ export type Task = {
   suggestedPresets?: Record<string, TaskConfig>;
   archived?: boolean;
   needsReview?: boolean;
+  // Server-set review marker for ambiguous metadata; never an authorization grant.
+  securityReview?: boolean;
   // Unlisted task declared directly by a member; excluded from catalogs until
   // the household owner saves it through the task editor.
   adhoc?: boolean;
@@ -558,6 +560,11 @@ export function availableTasks(state: State, language: "fr" | "en"): Task[] {
 export function listedTasks(state: State, language: "fr" | "en"): Task[] {
   return availableTasks(state, language).filter((task) => !task.adhoc);
 }
+export function taskImportCopy(state: State, templateId: string): Task | undefined {
+  return state.tasks.find(
+    (task) => !task.archived && !task.securityReview && task.originTemplateId === templateId,
+  );
+}
 
 export function canConfigureTasks(state: State): boolean {
   const member = state.members.find(
@@ -652,10 +659,10 @@ export function saveTask(state: State, input: TaskInput): State {
       : (existing!.revision ?? 1),
     ...(input.icon !== undefined
       ? { icon: input.icon.trim() }
-      : existing?.icon !== undefined
+      : existing?.icon !== undefined && !existing.securityReview
         ? { icon: existing.icon }
         : {}),
-    ...(existing?.originTemplateId
+    ...(existing?.originTemplateId && !existing.securityReview
       ? {
           originTemplateId: existing.originTemplateId,
           suggestedPresets: existing.suggestedPresets,

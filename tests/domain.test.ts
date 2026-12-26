@@ -19,6 +19,7 @@ import {
   rollingMonthKeys,
   trophyEntries,
   taskTotals,
+  taskImportCopy,
   ranking,
   roomScore,
   roomTaskNeed,
@@ -267,6 +268,68 @@ test("task icons are manager-only and survive delegated settings edits", () => {
   assert.throws(() => saveTask(state, { ...base, icon: "ab" }), /invalid_icon/);
   assert.throws(() => saveTask(state, { ...base, icon: "🚀🚀" }), /invalid_icon/);
   assert.throws(() => saveTask(state, { ...base, icon: "x".repeat(17) }), /invalid_icon/);
+});
+
+test("security review clears ambiguous metadata only on an explicit save", () => {
+  let state = demoState();
+  const original = state.tasks[0];
+  state.tasks[0] = {
+    ...original,
+    icon: "❌",
+    originTemplateId: "template",
+    suggestedPresets: { bedroom: { minutes: 10, difficulty: 2, frequencyDays: 7, factor: 3 } },
+    securityReview: true,
+    needsReview: true,
+  };
+  state = saveTask(state, {
+    ...state.tasks[0],
+    name: "Reviewed",
+    language: "fr",
+    icon: undefined,
+    originTemplateId: undefined,
+    suggestedPresets: undefined,
+    securityReview: undefined,
+    needsReview: undefined,
+    configs: Object.fromEntries(state.tasks[0].roomIds.map((roomId) => [roomId, {
+      minutes: 10, difficulty: 2, frequencyDays: 7, factor: 3,
+    }])),
+  });
+  const reviewed = state.tasks[0];
+  assert.equal(reviewed.icon, undefined);
+  assert.equal(reviewed.originTemplateId, undefined);
+  assert.equal(reviewed.suggestedPresets, undefined);
+  assert.equal(reviewed.securityReview, undefined);
+  assert.equal(reviewed.needsReview, false);
+
+  state.tasks[0] = {
+    ...reviewed,
+    icon: "🧹",
+    originTemplateId: "template",
+    suggestedPresets: { bedroom: { minutes: 10, difficulty: 2, frequencyDays: 7, factor: 3 } },
+    securityReview: false,
+  };
+  state = saveTask(state, {
+    ...state.tasks[0],
+    name: "Normal",
+    language: "fr",
+    icon: undefined,
+    originTemplateId: undefined,
+    suggestedPresets: undefined,
+    securityReview: undefined,
+  });
+  assert.equal(state.tasks[0].icon, "🧹");
+  assert.equal(state.tasks[0].originTemplateId, "template");
+});
+
+test("import copy lookup ignores security-review and archived tasks", () => {
+  const state = demoState();
+  const task = state.tasks[0];
+  state.tasks = [{ ...task, originTemplateId: "template", securityReview: true, archived: false }];
+  assert.equal(taskImportCopy(state, "template"), undefined);
+  state.tasks[0].securityReview = false;
+  assert.equal(taskImportCopy(state, "template")?.id, task.id);
+  state.tasks[0].archived = true;
+  assert.equal(taskImportCopy(state, "template"), undefined);
 });
 
 test("catalog rejects invalid bounds, blank names and foreign rooms", () => {
