@@ -49,7 +49,7 @@ export function configFields(
     ["monthly", m.freqMonthly],
     ["yearly", m.freqYearly],
     ["other", m.freqOther],
-  ] as const).map(([value, text]) => `<option value="${value}" ${mode.mode === value ? "selected" : ""}>${text}</option>`).join("")}</select></label><label data-frequency-count="${prefix}"><span data-frequency-unit>${m.freqDaysUnit}</span><input name="${prefix}-frequencyCount" type="number" min="1" max="3650" step="1" value="${mode.count}"></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="0" max="5" step="1" value="${config.factor}" inputmode="none">${ratingScale(5, 0)}</label></div>`;
+  ] as const).map(([value, text]) => `<option value="${value}" ${mode.mode === value ? "selected" : ""}>${text}</option>`).join("")}</select></label><label data-frequency-count="${prefix}"><span data-frequency-unit>${m.freqDaysUnit}</span><input name="${prefix}-frequencyCount" type="number" min="1" max="3650" step="1" value="${esc(mode.count)}"></label><label class="rating-control"><span>${t.impact}<span data-range-value aria-hidden="true">${config.factor}</span></span><input aria-label="${t.impact}" aria-describedby="${helpId}" type="range" name="${prefix}-factor" min="0" max="5" step="1" value="${config.factor}" inputmode="none">${ratingScale(5, 0)}</label></div>`;
 }
 function ratingScale(count: number, from = 0) {
   // Inclusive range: from..count so the impact scale shows 0..5.
