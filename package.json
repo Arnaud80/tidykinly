@@ -1,6 +1,6 @@
 {
   "name": "tidykinly",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -21,16 +21,16 @@
     "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes"
   },
   "dependencies": {
-    "@supabase/supabase-js": "2.120.1",
+    "@supabase/supabase-js": "2.121.0",
     "@vercel/functions": "3.13.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.3",
+    "@electric-sql/pglite": "0.6.4",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",
-    "supabase": "3.7.0",
+    "supabase": "3.8.0",
     "typescript": "7.1.2",
-    "vite": "8.4.4"
+    "vite": "8.4.6"
   },
   "engines": {
     "node": ">=24"

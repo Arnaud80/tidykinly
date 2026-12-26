@@ -248,6 +248,21 @@ test("task creation, one-off recurrence and catalog authorization", () => {
   assert.throws(() => saveTask(state, definition), /forbidden/);
 });
 
+test("task icons are manager-only and survive delegated settings edits", () => {
+  let state = demoState();
+  const base = { ...state.tasks[0], name: "Icône", language: "fr" as const };
+  state = saveTask(state, { ...base, icon: "🧹" });
+  assert.equal(state.tasks[0].icon, "🧹");
+  state.currentMemberId = "alex";
+  state.canConfigureTasks = true;
+  assert.throws(() => saveTask(state, { ...base, icon: "❌" }), /forbidden/);
+  state = saveTask(state, { ...base, name: "Réglage délégué" });
+  assert.equal(state.tasks[0].icon, "🧹");
+  state.currentMemberId = "camille";
+  assert.throws(() => saveTask(state, { ...base, icon: "" }), /invalid_icon/);
+  assert.throws(() => saveTask(state, { ...base, icon: "x".repeat(17) }), /invalid_icon/);
+});
+
 test("catalog rejects invalid bounds, blank names and foreign rooms", () => {
   const state = demoState(),
     task = {
