@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizeInvitationError } from "./invitation-error.ts";
 import { readRecoveryReturn } from "./password-recovery.ts";
 import type { State } from "./domain.ts";
 const env = (import.meta as unknown as { env: Record<string, string> }).env;
@@ -62,7 +63,7 @@ export async function invitationAction<T>(
     action,
     payload,
   });
-  if (error) throw error;
+  if (error) throw normalizeInvitationError(error);
   if (data?.error) throw new Error(data.error);
   return data as T;
 }
