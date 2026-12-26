@@ -10,7 +10,7 @@ const args = {
   cleanliness: 48,
 } as const;
 
-test("task cards describe necessity and keep cleanliness as the percentage", () => {
+test("task cards describe necessity and show the task cleanliness as the percentage", () => {
   const now = taskActionCard({ ...args, due: true, lang: "fr" });
   assert.match(now, /^<button/);
   assert.match(now, /À faire maintenant · 48 %/);

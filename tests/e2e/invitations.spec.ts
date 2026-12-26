@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { expandAllFolds } from './fixtures.ts';
 import { createClient } from '@supabase/supabase-js';
 import { existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -45,6 +46,7 @@ test('signup, confirmation, create, email invitation with prefilled confirmed si
   await page.locator('#setup-form').getByLabel('Votre prénom').fill('Owner');
   await page.locator('#setup-form').getByRole('button').click();
   await page.getByRole('button',{name:'Paramètres',exact:true}).click();
+  await expandAllFolds(page);
   await expect(page.locator('#generate-code,#shared-code')).toHaveCount(0);
   await page.locator('#invite-form').getByLabel('Adresse e-mail').fill(emails[2]);
   await page.getByRole('button',{name:'Envoyer l’invitation',exact:true}).click();
@@ -79,6 +81,7 @@ test('signup, confirmation, create, email invitation with prefilled confirmed si
    await expect(guest.locator('#invite-form')).toHaveCount(0);
   }
   await page.reload(); await page.getByRole('button',{name:'Paramètres',exact:true}).click();
+  await expandAllFolds(page);
   await expect(page.locator('#fold-family .member')).toHaveCount(2);
   await expect(page.locator('.invitation-list')).toContainText('Acceptée');
  } finally {

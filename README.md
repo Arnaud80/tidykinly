@@ -1,4 +1,4 @@
-# Tidykinly — 0.22.0
+# Tidykinly — 0.22.2
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -22,6 +22,26 @@ Compatible dependency updates included after reviewing their release notes: `@su
 Local review: http://127.0.0.1:5173 and the archived proposal at http://127.0.0.1:5173/maquettes/task-icon-actions/. Targeted FR/EN desktop/mobile checks are used during the iteration; the full TNR runs in `Quality` after the explicit preproduction request and is not duplicated locally.
 
 **Release authorization — December 26, 2026:** the owner explicitly requested preproduction followed by production. The branch push, `develop`/`main` pull requests, coordinated hosted migrations, Vercel deployment and post-deployment verification are authorized for 0.22.0, subject to `Quality` and commit/domain checks.
+
+## Single-character icons, picker help copy and collapsed settings sections — 0.22.2
+
+Owner requests from the local acceptance session:
+
+- **Icons are limited to one user-perceived character** (was 16). The picker input keeps only the first grapheme cluster while typing (IME composition preserved), the domain validates the grapheme count, and the idempotent migration `supabase/migrations/20261226143000_single_character_icons.sql` aligns the server-side validations and the `room_type_catalog_icon_check` constraint. Variation selectors, joiners, keycap marks and skin-tone modifiers never count as extra characters, so existing emoji (🛏️, 🛋️…) remain valid — verified against local and hosted data before writing. Apply this migration with the release.
+- **Picker help copy** becomes "Choisissez un emoji dans la grille ou saisissez le vôtre" / "Choose an emoji from the grid or enter your own"; the room-type error message mentions the single-character icon.
+- **Settings sections start collapsed** (invitations, managers, rooms, tasks, family); the expanded set replaces the folded set and `foldToggle` renders `aria-expanded="false"`.
+
+Verified locally with the build, 79 unit tests and 44 targeted FR/EN desktop/mobile browser journeys across every spec touching settings, plus a double application of the migration on the local Docker database (idempotent; rejects "ab", accepts 🛋️). Full TNR stays with `Quality` after an explicit preproduction request; no push or hosted change without owner authorization.
+
+## Task card cleanliness, one-off due dates and sheet-only icon pencil — 0.22.1
+
+Owner acceptance tests in production (household "La Croix des 6") exposed three behaviors, fixed in this patch release:
+
+- **Task cards show the task's own cleanliness** (100 − execution need) instead of the room score shared by every task of the room. In an expanded room card, each task shows its need in that room; on the Tasks page, a multi-room task shows its most urgent configured room (explicit owner choice over the previous room-score average). A task completed moments ago therefore reads close to 100 % · "To plan". The room score stays on the room card header.
+- **One-off tasks never show their completion date as a due date.** `taskDueDate` returns `null` without a frequency, and the "Due date" line is only rendered for recurring tasks, which keep their calendar-accurate next due date.
+- **List icons in settings are static, without an edit pencil.** The pencil now appears only inside the task/room/template/room-type sheet opened from the row's Edit action, where the inline picker keeps entered values. The direct list-icon pickers and their handlers were removed; the Design System reference documents the three icon states (static list, sheet pencil, read-only).
+
+No SQL migration: application-only patch. Verified locally with the build, 79 unit tests and 27 targeted FR/EN desktop/mobile browser journeys plus inspected screenshots. Full TNR stays with `Quality` after an explicit preproduction request; no push or hosted change without owner authorization.
 
 ## Release workflow
 
