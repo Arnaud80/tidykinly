@@ -1,6 +1,6 @@
 # Tidykinly — Design System / PRD v0.27
 
-**Statut** — Référence courante pour la version 0.22.0 en recette locale. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
+**Statut** — Référence courante pour la version 0.22.4 soumise à `Quality` via la PR #69, après livraison de la version 0.22.3 en production. La mascotte maison et les tokens approuvés restent inchangés ; les décisions antérieures sont historisées ci-dessous.
 
 ## Impact map — actions compactes et icônes — 0.22.0
 
@@ -8,8 +8,9 @@
 - **Sources partagées :** `src/ui/item-actions.ts`, `src/ui/icon-field.ts` et `src/ui/item-actions.css` alimentent l’application et la référence. Les listes utilisent `src/catalog.ts` et `src/rooms.ts` ; les formulaires intègrent le sélecteur sans reconstruire les champs à son ouverture.
 - **États :** icône colorée statique dans les listes (sans crayon), limitée à un caractère perçu (graphème ; sélecteurs de variation et modificateurs de teint non comptés) ; crayon de modification réservé à la fiche tâche/pièce ouverte par le bouton Modifier, avec grisation au survol, au focus clavier et pendant la pression tactile ; icône en lecture seule pour les adultes habilités sans responsabilité ; focus vert visible ; boutons sans ombre ; état désactivé conservé pour la dernière pièce et le type personnalisé obligatoire ; transitions supprimées avec `prefers-reduced-motion`.
 - **Droits et persistance :** seuls les responsables du foyer modifient les icônes des tâches/pièces ; un adulte seulement habilité à configurer les voit en lecture seule. L’administrateur du site modifie les modèles/types. Les payloads `task-save`, `room-save` et `save` portent l’icône dans la même transaction ; les anciennes valeurs sont préservées si le champ est absent et les imports copient l’icône du modèle.
-- **Revue de sécurité SQL — correctif 0.22.3 en préproduction :** une tâche marquée `securityReview` par le serveur ne bloque pas un import légitime et ne conserve pas ses métadonnées ambiguës lors de l’enregistrement explicite d’une configuration valide. Les autres tâches gardent la règle de préservation ci-dessus. Ce comportement logique ne change ni les états visuels, ni les libellés, ni les points ou historiques.
-- **Archive de conception :** `maquettes/task-icon-actions/` conserve la proposition validée et sa correction de compacité. La migration incrémentale est `supabase/migrations/20261226123000_task_icon_actions.sql` ; aucune application hébergée n’est autorisée par cette référence.
+- **Revue de sécurité SQL — correctif 0.22.3 livré en production :** une tâche marquée `securityReview` par le serveur ne bloque pas un import légitime et ne conserve pas ses métadonnées ambiguës lors de l’enregistrement explicite d’une configuration valide. Les autres tâches gardent la règle de préservation ci-dessus. Ce comportement logique ne change ni les états visuels, ni les libellés, ni les points ou historiques.
+- **Encodage de sortie — correctif 0.22.4 :** la valeur `frequencyCount` stockée est échappée (`escapeHtml`) dans l’attribut `value` de l’entrée de fréquence des éditeurs de tâche et de modèle, ce qui neutralise toute chaîne malformée héritée. Aucune convention visuelle, aucun libellé, état ou mise en page ne change ; les valeurs numériques légitimes s’affichent à l’identique.
+- **Archive de conception :** `maquettes/task-icon-actions/` conserve la proposition validée et sa correction de compacité. La migration incrémentale est `supabase/migrations/20261226123000_task_icon_actions.sql` ; cette archive ne constitue pas une autorisation de déploiement.
 
 ## Itération droits, graphique et trophées — 20 décembre 2026
 
