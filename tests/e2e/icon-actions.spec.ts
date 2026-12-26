@@ -1,4 +1,4 @@
-import { test, expect, signIn } from "./fixtures.ts";
+import { test, expect, signIn, expandAllFolds } from "./fixtures.ts";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 
@@ -13,6 +13,7 @@ for (const lang of ["fr", "en"] as const) {
   test(`${lang}: compact household actions and inline icon editing`, { tag: lang === "en" ? ["@en-flow"] : [] }, async ({ page }, info) => {
     if (lang === "en") await page.locator("#language").click();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     const taskName = lang === "fr" ? "Tâche compact" : "Compact task";
     await page.locator("#add-task-button").click();
     await page.locator('[data-edit-task=""]').click();
@@ -53,12 +54,18 @@ for (const lang of ["fr", "en"] as const) {
     await expect(dialog.locator("#form-icon-picker")).toBeHidden();
     await dialog.locator("[data-icon-toggle]").click();
     await expect(dialog.locator("#form-icon-picker")).toBeVisible();
+    // The icon field keeps a single user-perceived character.
+    await dialog.locator("[name=icon]").fill("ab");
+    await expect(dialog.locator("[name=icon]")).toHaveValue("a");
+    await dialog.locator("[name=icon]").fill("🚀🚀");
+    await expect(dialog.locator("[name=icon]")).toHaveValue("🚀");
     await dialog.locator("[name=icon]").fill("🚀");
     await dialog.locator("[type=submit]").click();
     await expect(dialog).toHaveCount(0);
     await expect(task.locator(".item-icon-static")).toContainText("🚀");
     await page.reload();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await expect(task.locator(".item-icon-static")).toContainText("🚀");
 
     // Opening the ordinary editor keeps the picker collapsed and preserves input
@@ -89,6 +96,7 @@ for (const lang of ["fr", "en"] as const) {
 
 test("an authorized non-manager edits settings with a read-only icon", async ({ page, connectedHousehold }) => {
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   // The owner sets the icon from the task sheet.
   await page.locator(".catalog-list .catalog-task [data-edit-task]").first().click();
   let dialog = page.getByRole("dialog");
@@ -100,6 +108,7 @@ test("an authorized non-manager edits settings with a read-only icon", async ({ 
   await page.locator("#logout").click();
   await signIn(page, connectedHousehold.adultEmail, connectedHousehold.password);
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   const task = page.locator(".catalog-list .catalog-task").first();
   await expect(task.locator("[data-edit-task]")).toBeVisible();
   await expect(task.locator("[data-edit-task-icon]")).toHaveCount(0);

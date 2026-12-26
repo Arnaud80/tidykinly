@@ -581,6 +581,14 @@ export function canAdministerHousehold(state: State): boolean {
   return canManageHousehold(state);
 }
 
+// One user-perceived character per icon: grapheme clusters keep emoji with
+// variation selectors, joiners or skin-tone modifiers counting as one.
+export function iconGraphemeCount(value: string): number {
+  return [
+    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value),
+  ].length;
+}
+
 export function saveTask(state: State, input: TaskInput): State {
   if (!canConfigureTasks(state)) throw new Error("forbidden");
   if (input.icon !== undefined && !canManageHousehold(state))
@@ -589,7 +597,7 @@ export function saveTask(state: State, input: TaskInput): State {
     input.icon !== undefined &&
     (typeof input.icon !== "string" ||
       !input.icon.trim() ||
-      [...input.icon.trim()].length > 16)
+      iconGraphemeCount(input.icon.trim()) > 1)
   )
     throw new Error("invalid_icon");
   if (

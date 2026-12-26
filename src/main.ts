@@ -204,7 +204,7 @@ let pendingArchive: {
 let historyMember = "me";
 let trophiesMember = "me";
 // Collapsed settings sections survive re-renders within the session.
-const foldedSections = new Set<string>();
+const expandedSections = new Set<string>();
 // The email address waiting for confirmation after a signup.
 let signupEmail = "";
 // Retire the browser-only household without importing it into any connected account.
@@ -943,7 +943,19 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
     button.onclick = () => updateIcon(button.dataset.iconChoice || "", true);
   });
-  iconInput?.addEventListener("input", () => updateIcon(iconInput.value));
+  iconInput?.addEventListener("input", (event) => {
+    // Icons hold a single user-perceived character: keep the first grapheme
+    // cluster and never fight an active IME composition.
+    if (!(event as InputEvent).isComposing) {
+      const graphemes = [
+        ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+          iconInput.value,
+        ),
+      ];
+      if (graphemes.length > 1) iconInput.value = graphemes[0].segment;
+    }
+    updateIcon(iconInput.value);
+  });
   document.querySelectorAll<HTMLButtonElement>("[data-icon-toggle]").forEach((button) => {
     button.onclick = () => {
       const panel = document.getElementById(button.getAttribute("aria-controls") || "");
@@ -1670,18 +1682,18 @@ function bind() {
     document.querySelector<HTMLSelectElement>("#trophies-member")?.focus();
   });
   bindPointsChart();
-  // Settings sections fold/unfold; the collapsed set survives re-renders.
+  // Settings sections start collapsed; the expanded set survives re-renders.
   document.querySelectorAll<HTMLButtonElement>("[data-fold]").forEach((b) => {
     const id = b.dataset.fold!,
       body = document.getElementById(id);
     const apply = () => {
-      if (body) body.hidden = foldedSections.has(id);
-      b.setAttribute("aria-expanded", String(!foldedSections.has(id)));
+      if (body) body.hidden = !expandedSections.has(id);
+      b.setAttribute("aria-expanded", String(expandedSections.has(id)));
     };
     apply();
     b.onclick = () => {
-      if (foldedSections.has(id)) foldedSections.delete(id);
-      else foldedSections.add(id);
+      if (expandedSections.has(id)) expandedSections.delete(id);
+      else expandedSections.add(id);
       apply();
     };
   });

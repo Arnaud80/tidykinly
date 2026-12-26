@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { existsSync } from "node:fs";
 import { randomBytes } from "node:crypto";
@@ -77,6 +78,7 @@ test("an account keeps its own household and joins another one, switching betwee
 
     // The owner invites the joiner, who already manages Foyer B.
     await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+    await expandAllFolds(page);
     await page.locator("#invite-form").getByLabel("Adresse e-mail").fill(emails[1]);
     await page.getByRole("button", { name: "Envoyer l’invitation", exact: true }).click();
     await expect(page.getByRole("status")).toContainText("Invitation envoyée");
@@ -132,6 +134,7 @@ test("an account keeps its own household and joins another one, switching betwee
     // create a second household from the menu.
     await page.reload();
     await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+    await expandAllFolds(page);
     await expect(page.locator("#fold-family .member")).toHaveCount(2);
     await expect(page.locator(".household-switcher [role=menuitem]")).toHaveText([
       `Foyer A ${suffix}`,
