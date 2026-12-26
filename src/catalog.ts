@@ -7,6 +7,7 @@ import {
   configFor,
   configuredRooms,
   taskTotals,
+  taskImportCopy,
   roomPoints,
   roomPointTenths,
   type State,
@@ -100,9 +101,7 @@ function taskPicker(state: State, lang: Lang, catalog: Catalog | null): string {
     catalog
       ? models
           .map((model) => {
-            const added = state.tasks.some(
-              (task) => !task.archived && task.originTemplateId === model.id,
-            );
+            const added = !!taskImportCopy(state, model.id);
             return `<button type="button" role="menuitem" tabindex="-1" data-import-template="${esc(model.id)}" ${added ? "disabled" : ""}>${esc(model.name[lang])}${added ? ` <small>· ${c.added}</small>` : ""}</button>`;
           })
           .join("") ||
