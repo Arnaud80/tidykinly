@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Tidykinly · Notifications et récapitulatifs — prototype</title>
+    <link rel="stylesheet" href="./prototype.css">
+    <script type="module" src="./prototype.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#prototype-main">Aller au prototype</a>
+    <header class="atelier-header">
+      <a class="atelier-brand" href="./" aria-label="Tidykinly, accueil du prototype">
+        <span class="brand-chevron" aria-hidden="true">⌃</span>
+        <span>tidykinly</span>
+      </a>
+      <div class="atelier-header-actions">
+        <span class="atelier-meta" id="prototype-meta">PROTOTYPE · 27 DÉCEMBRE 2026</span>
+        <button class="atelier-language" id="language-toggle" type="button">English</button>
+      </div>
+    </header>
+
+    <main class="atelier-main" id="prototype-main">
+      <section class="atelier-intro" aria-labelledby="prototype-title">
+        <p class="eyebrow" id="prototype-eyebrow">ATELIER DE CONCEPTION · PROPOSITION UNIQUE</p>
+        <h1 id="prototype-title">Des nouvelles utiles, au bon moment.</h1>
+        <p class="atelier-lead" id="prototype-lead">Un centre de notifications discret dans l’application, et des récapitulatifs qui donnent envie de continuer.</p>
+        <p class="prototype-disclaimer" id="prototype-disclaimer" role="note">Prototype visuel · données fictives · aucun e-mail envoyé · aucune donnée réelle · règles d’envoi à valider.</p>
+      </section>
+
+      <nav class="view-tabs" id="view-tabs" aria-label="Vues du prototype">
+        <button type="button" data-view="app" aria-pressed="true">Application</button>
+        <button type="button" data-view="preferences" aria-pressed="false">Préférences</button>
+        <button type="button" data-view="email" aria-pressed="false">E-mails de récapitulatif</button>
+      </nav>
+
+      <section class="view-section" id="view-app" aria-labelledby="app-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="app-eyebrow">VUE 01 · APPLICATION CONNECTÉE</p>
+            <h2 id="app-heading">Le centre de notifications</h2>
+          </div>
+          <p class="section-description" id="app-description">La cloche rassemble les rappels et le classement. Chaque notification a une action claire et un état lu/non lu explicite.</p>
+        </div>
+        <div id="app-preview"></div>
+        <div class="design-notes" id="app-notes"></div>
+      </section>
+
+      <section class="view-section" id="view-preferences" aria-labelledby="preferences-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="preferences-eyebrow">VUE 02 · MON COMPTE</p>
+            <h2 id="preferences-heading">Choisir ce que l’on reçoit</h2>
+          </div>
+          <p class="section-description" id="preferences-description">Des réglages séparés pour l’application et chaque fréquence d’e-mail, avec le fuseau du foyer visible.</p>
+        </div>
+        <div id="preferences-preview"></div>
+      </section>
+
+      <section class="view-section" id="view-email" aria-labelledby="email-heading" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="email-eyebrow">VUE 03 · MODÈLE PARTAGÉ FR/EN</p>
+            <h2 id="email-heading">Un récapitulatif qui célèbre les progrès</h2>
+          </div>
+          <p class="section-description" id="email-description">Le même gabarit à la charte décline les périodes. Les chiffres ci-dessous sont fictifs et servent uniquement à évaluer la hiérarchie visuelle.</p>
+        </div>
+        <div class="email-toolbar">
+          <div class="period-tabs" id="period-tabs" role="group" aria-label="Période du récapitulatif">
+            <button type="button" data-period="weekly" aria-pressed="true">Hebdomadaire</button>
+            <button type="button" data-period="monthly" aria-pressed="false">Mensuel</button>
+            <button type="button" data-period="yearly" aria-pressed="false">Annuel</button>
+          </div>
+          <div class="format-tabs" id="format-tabs" role="group" aria-label="Format de l’e-mail">
+            <button type="button" data-format="html" aria-pressed="true">HTML</button>
+            <button type="button" data-format="text" aria-pressed="false">Texte</button>
+          </div>
+        </div>
+        <p class="prototype-inline-status" id="email-inline-status" role="status" aria-live="polite"></p>
+        <div class="email-layout">
+          <div id="email-preview"></div>
+          <aside class="email-notes" id="email-notes"></aside>
+        </div>
+      </section>
+    </main>
+
+    <footer class="atelier-footer" id="prototype-footer">Tidykinly · Prototype de conception, sans connexion à Supabase ni à Resend.</footer>
+    <div class="sr-only" id="prototype-status" role="status" aria-live="polite"></div>
+  </body>
+</html>

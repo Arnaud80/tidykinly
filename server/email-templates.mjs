@@ -1,4 +1,7 @@
 // Shared transactional layout. Plain HTML avoids adding a second rendering stack.
+import { recapEmail, recapEmailKinds } from './recap-email-templates.mjs';
+
+export { recapEmail, recapEmailKinds };
 export const emailKinds = ['confirmation', 'invitation', 'reminder', 'summary', 'recovery', 'email_change', 'security_alert'];
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const copy = {
@@ -28,7 +31,8 @@ function safeUrl(value) {
  if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('invalid_email_url');
  return url.href;
 }
-export function notificationEmail({ kind, language = 'fr', origin, actionUrl, householdName, recipientEmail, details = [], preferencesUrl }) {
+export function notificationEmail({ kind, language = 'fr', origin, actionUrl, householdName, recipientEmail, details = [], preferencesUrl, privacyUrl, payload }) {
+ if (recapEmailKinds.includes(kind)) return recapEmail({ kind, language, origin, actionUrl, preferencesUrl, privacyUrl, payload });
  if (!emailKinds.includes(kind)) throw new Error('invalid_email_kind');
  const lang = language === 'en' ? 'en' : 'fr';
  const en = lang === 'en';

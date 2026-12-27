@@ -2,6 +2,11 @@ import { createClient } from "@supabase/supabase-js";
 import { normalizeInvitationError } from "./invitation-error.ts";
 import { readRecoveryReturn } from "./password-recovery.ts";
 import type { State } from "./domain.ts";
+import type {
+  DailyPayload,
+  RecapPayload,
+  NotificationPreferences as ChannelPreferences,
+} from "./notification-domain.ts";
 const env = (import.meta as unknown as { env: Record<string, string> }).env;
 export const environment = env.VITE_APP_ENV || "development";
 const targetAllowed =
@@ -109,4 +114,73 @@ export async function invitationRecipient(
     email: typeof data?.email === "string" ? data.email : "",
     canConfirm: data?.canConfirm === true,
   };
+}
+
+export type NotificationPayload = DailyPayload | RecapPayload;
+export type NotificationItem = {
+  id: string;
+  kind: "daily" | "ranking";
+  periodKey: string;
+  payload: NotificationPayload;
+  createdAt: string;
+  readAt: string | null;
+};
+export type NotificationSchedule = {
+  dailyHour: number;
+  dailyMinute: number;
+  weeklyWeekday: number;
+  weeklyHour: number;
+  weeklyMinute: number;
+};
+export type NotificationPreferencesSnapshot = ChannelPreferences & {
+  householdId: string;
+  householdName: string;
+  timezone: string;
+  language: "fr" | "en";
+  canManage: boolean;
+  schedule: NotificationSchedule;
+};
+export type NotificationSnapshot = {
+  source: "app" | "email";
+  id: string;
+  kind: "daily" | "ranking" | "weekly" | "monthly" | "yearly";
+  periodKey: string;
+  householdId: string;
+  payload: NotificationPayload;
+};
+
+async function notificationRpc<T>(name: string, args?: Record<string, unknown>): Promise<T> {
+  if (!supabase) throw new Error("not_configured");
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw error;
+  return data as T;
+}
+export async function notificationPreferences(): Promise<NotificationPreferencesSnapshot | null> {
+  return notificationRpc<NotificationPreferencesSnapshot | null>("notification_preferences");
+}
+export async function saveNotificationPreferences(
+  payload: ChannelPreferences & { language: "fr" | "en" },
+): Promise<NotificationPreferencesSnapshot> {
+  return notificationRpc<NotificationPreferencesSnapshot>("notification_preferences_save", { payload });
+}
+export async function saveNotificationLanguage(language: "fr" | "en"): Promise<string> {
+  return notificationRpc<string>("notification_language_save", { language });
+}
+export async function saveNotificationSchedule(payload: NotificationSchedule): Promise<NotificationPreferencesSnapshot> {
+  return notificationRpc<NotificationPreferencesSnapshot>("notification_schedule_save", { payload });
+}
+export async function listNotifications(): Promise<NotificationItem[]> {
+  return (await notificationRpc<NotificationItem[] | null>("notifications_list")) || [];
+}
+export async function setNotificationRead(id: string, read: boolean): Promise<boolean> {
+  return notificationRpc<boolean>("notification_set_read", { id, read });
+}
+export async function markAllNotifications(read = true): Promise<number> {
+  return notificationRpc<number>("notifications_mark_all", { read });
+}
+export async function notificationSnapshot(
+  source: "app" | "email",
+  id: string,
+): Promise<NotificationSnapshot | null> {
+  return notificationRpc<NotificationSnapshot | null>("notification_snapshot", { source, id });
 }
