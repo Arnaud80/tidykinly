@@ -12,7 +12,7 @@ const duration = (value, language) => {
  if (language === 'en') return hours ? `${hours} hr${rest ? ` ${rest} min` : ''}` : `${rest} min`;
  return hours ? `${hours} h${rest ? ` ${String(rest).padStart(2, '0')}` : ''}` : `${rest} min`;
 };
-const points = (value, language) => `${number(value, language)} ${language === 'en' ? 'pts' : 'pts'}`;
+const points = (value, language) => `${number(value, language)} pts`;
 const day = (value, language) => {
  const date = new Date(`${asText(value, '1970-01-01')}T12:00:00Z`);
  return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat(locale(language), { timeZone: 'UTC', day: 'numeric', month: 'long', year: 'numeric' }).format(date) : asText(value);

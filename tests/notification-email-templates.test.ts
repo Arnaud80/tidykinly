@@ -56,6 +56,15 @@ for (const kind of recapEmailKinds) for (const language of ["fr", "en"]) {
   });
 }
 
+test("recap point units remain pts in French and English", () => {
+  for (const language of ["fr", "en"]) {
+    const email = recapEmail({ kind: "weekly", language, origin, payload: recapPayload, actionUrl: `${origin}/#snapshot=email:id`, preferencesUrl: `${origin}/#preferences` });
+    assert.ok(email.text.includes("25 pts"), language);
+    assert.ok(email.html.includes("25 pts"), language);
+    assert.ok(!email.text.includes("25 points"), language);
+  }
+});
+
 test("the shared template entry point delegates new kinds without changing their output", () => {
   const args = { kind: "daily", language: "fr", origin, payload: dailyPayload, actionUrl: `${origin}/#declare:household`, preferencesUrl: `${origin}/#preferences` };
   assert.deepEqual(notificationEmail(args), recapEmail(args));

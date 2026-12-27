@@ -1,4 +1,4 @@
-# Tidykinly — 0.23.2
+# Tidykinly — 0.23.3
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -17,13 +17,15 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
 
-## Notifications and recap emails — 0.23.2 (preproduction candidate)
+## Notifications and recap emails — 0.23.3 (preproduction candidate)
 
 The owner approved the interactive prototype in `maquettes/notifications-recap/` on December 27, 2026 and authorized local implementation on `vibe/notifications-recap-0-23-0`; after local acceptance, the owner explicitly requested preproduction. Confirmed defaults: daily account-level logging reminder at 18:00 in the household timezone, previous-week ranking on Monday at 09:00, one combined ranking/weekly recap email, monthly recap on the first day of the month at 09:00, and yearly recap on January 1 at 09:00. In-app and email channels have independent user preferences; the weekly email preference covers the single combined message. Recap emails contain personal and household data, with a manager-only section for children without accounts. Push and a PR into `develop` are authorized for `Quality`. Production promotion, hosted migrations, deployment, hosted scheduling, and external sending still require separate explicit approval.
 
 Version 0.23.1 contains only the CI bootstrap compatibility patch for the approved 0.23.0 scope: optional Auth metadata is read through `to_jsonb(u)` so minimal test schemas without `raw_user_meta_data` can apply the same migration. It does not expand the authorized release scope.
 
 Version 0.23.2 removes the duplicate notification SQL snapshot and refactors the parallel FR/EN catalogs in the application and approved prototype without changing localized copy, fixture data or rendered behavior. The migration is now the single canonical schema source for both local bootstrap and the hosted migration path. No CPD exclusion or NOSONAR suppression is used. Targeted tests, SQL replay, copy/runtime comparisons and the 84-module build pass; fresh Quality and Sonar results are recorded after the authorized push.
+
+Version 0.23.3 addresses `javascript:S3923` by simplifying the recap point suffix to the invariant `pts`, with FR/EN HTML and plain-text regression assertions preserving the previous output. The `javascript:S4036` review found no remote input path to the Docker executable's inherited `PATH`; the same pattern exists in several local scripts, so no line-only or absolute-path change was made. That finding remains pending explicit owner arbitration in Sonar. No CPD exclusion, NOSONAR suppression or scanner-scope workaround is introduced. Fresh Quality and Sonar results are required after an authorized push.
 
 The local implementation includes the notification centre and unread state, account preferences and manager schedule editing, immutable app/email snapshots, FR/EN HTML and plain-text templates, and the idempotent dispatch worker. Routes are `#preferences`, `#declare=<householdId>`, `#snapshot=app:<uuid>` and `#snapshot=email:<uuid>`; snapshot RPCs recheck current membership and redact manager-only child details after a demotion. The daily condition uses the creation journal (`createdAt`/`authorId`), not the performed date. Existing refusal banners and their acknowledgment are unchanged. The FR/EN privacy draft also covers notification preferences, dated snapshots, server-side language synchronization and conditional Resend processing.
 
