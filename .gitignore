@@ -12,3 +12,10 @@ supabase/.branches/
 
 **/supabase/.temp/
 **/supabase/.branches/
+
+# Internal product documentation and agent instructions live in the separate
+# private repository tidykinly-internal; they are not part of this public
+# codebase.
+AGENTS.md
+PRD.md
+docs/

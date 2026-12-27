@@ -27,6 +27,9 @@ test("household managers are distinct from the singleton site administrator", as
     ]) {
       await db.exec(await readFile(file, "utf8"));
     }
+    // The public migration pins no account (see CONTRIBUTING.md): designate
+    // the fixture site administrator explicitly after applying the schema.
+    await db.exec(`insert into private.site_administrators(user_id) values('${siteAdmin}') on conflict do nothing`);
     const identity = async (id: string) =>
       db.exec(`reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`);
     const rpc = async (action: string, payload: unknown = {}) =>
@@ -123,16 +126,21 @@ test("household managers are distinct from the singleton site administrator", as
     state = await snapshot();
     assert.equal(state.canManage, true);
 
-    // A household membership never grants site administration. Replaying the
-    // migration removes any legacy administrator and pins the singleton row to
-    // the verified Arnaud Auth account.
+    // A household membership never grants site administration: only a row in
+    // private.site_administrators does. The public migration pins no account
+    // and never deletes existing rows, so replaying it is safe.
+    await identity(joiner);
+    assert.equal((await catalog()).isAdmin, false);
+    await assert.rejects(() => db.query("select public.task_catalog('save',$1::jsonb)", [JSON.stringify({})]), /forbidden/);
     await db.exec("reset role");
     await db.exec(`insert into private.site_administrators(user_id) values('${joiner}')`);
     await db.exec("reset role");
     await db.exec(await readFile("supabase/migrations/20261220190000_household_managers.sql", "utf8"));
+    // Replay preserves existing administrator rows instead of pinning one.
     await identity(joiner);
-    assert.equal((await catalog()).isAdmin, false);
-    await assert.rejects(() => db.query("select public.task_catalog('save',$1::jsonb)", [JSON.stringify({})]), /forbidden/);
+    assert.equal((await catalog()).isAdmin, true);
+    await db.exec("reset role");
+    await db.exec(`delete from private.site_administrators where user_id='${joiner}'`);
     await identity(siteAdmin);
     assert.equal((await catalog()).isAdmin, true);
     await db.exec("reset role");
