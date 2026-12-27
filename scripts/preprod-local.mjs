@@ -89,9 +89,14 @@ function applyLocalTaskRoomSchema() {
 function applyLocalNotificationsSchema() {
   // Run after fixtures as well as on existing volumes so the creation backfill
   // covers every local household. The module and its trigger are idempotent.
+  const files = [
+    'migrations/20261227190000_notifications_recap.sql',
+    'migrations/20261227223000_notification_language_default.sql',
+  ];
+  const sql = files.map(file => readFileSync(resolve(root, 'supabase', file), 'utf8')).join('\n');
   const result = spawnSync('docker', ['exec', '-i', 'supabase_db_tidykinly-local',
     'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
-    input: 'begin;\n' + readFileSync(resolve(root, 'supabase', 'migrations/20261227190000_notifications_recap.sql'), 'utf8') + '\ncommit;\n',
+    input: 'begin;\n' + sql + '\ncommit;\n',
     encoding: 'utf8',
   });
   if (result.status !== 0) throw new Error('Could not upgrade the local notifications schema: ' + result.stderr);
