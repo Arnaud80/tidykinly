@@ -75,8 +75,10 @@ import {
   invitationAction,
   invitationRecipient,
   sendInvitation,
+  saveNotificationLanguage,
   type Invitation,
 } from "./api.ts";
+import { NotificationCenter } from "./ui/notifications.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
 let recoveryActive = recoveryReturn.active;
@@ -249,6 +251,41 @@ const icon: Record<string, string> = {
 function persist(next: State) {
   state = next;
 }
+const notifications = new NotificationCenter({
+  lang: () => lang,
+  state: () => state,
+  live: () => live,
+  render: () => render(),
+  navigate: (nextPage) => {
+    page = nextPage;
+    modal = "";
+    notice = "";
+    accountDraft = null;
+    adminMode = false;
+  },
+  openDeclare: () => {
+    page = "home";
+    modal = "declare";
+    selectedRoom = "";
+    editingCompletionId = "";
+    declarationDetails = {};
+    duplicate = false;
+    selectedTask = availableTasks(state, lang)[0]?.id || "";
+    render();
+  },
+  switchHousehold: async (householdId) => {
+    persist(await switchHousehold(householdId));
+    await refreshCatalog();
+  },
+  requireAuth: () => {
+    page = "home";
+    modal = "auth";
+  },
+  languageChanged: (language) => {
+    lang = language;
+    localStorage.setItem("tidykinly.lang", language);
+  },
+});
 async function action(name: string, payload: unknown) {
   if (busy || !live) return;
   busy = true;
@@ -730,7 +767,7 @@ function render() {
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
     app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div class="topbar-actions">${notifications.bell()}${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div>${notifications.panel()}<div id="feedback">${feedback}</div>${refusalNotices()}${page === "notification-snapshot" ? notifications.snapshotPage() : page === "account" ? `${accountPage(state,accountIdentity,lang,accountDraft)}${notifications.preferencesSection()}` : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -1336,6 +1373,7 @@ function bind() {
     if (recoveryPending) return;
     lang = lang === "fr" ? "en" : "fr";
     localStorage.setItem("tidykinly.lang", lang);
+    if (authenticated) void saveNotificationLanguage(lang).catch(() => undefined);
     render();
   });
   document.querySelector("#dismiss")?.addEventListener("click", () => {
@@ -1896,7 +1934,9 @@ function bind() {
     page = "home";
     notice = "";
     modal = "";
+    notifications.clear(true);
     render();
+    notifications.route(location.hash);
   });
   document
     .querySelectorAll<HTMLButtonElement>("[data-switch-household]")
@@ -1912,6 +1952,7 @@ function bind() {
           try {
             persist(await switchHousehold(b.dataset.switchHousehold!));
             await refreshCatalog();
+            await notifications.refresh();
             page = "home";
             notice = "";
             modal = "";
@@ -2074,6 +2115,7 @@ function bind() {
       if (!name) return;
       void action("member", { name, role });
     });
+  notifications.bind();
 }
 async function acceptPendingInvitation(name: string) {
   const joined = await invitationAction<State>("join", {
@@ -2093,6 +2135,7 @@ async function acceptPendingInvitation(name: string) {
   modal = "";
   page = "home";
   await refreshCatalog();
+  await notifications.refresh();
 }
 async function initializeRecovery() {
   recoveryPending = true;
@@ -2147,6 +2190,7 @@ async function restore() {
     live = false;
     authenticated = false;
     state = emptyState();
+    notifications.clear(true);
     if (pendingInvite && !isLegalPage(location.hash.slice(1)))
       modal = ["auth", "signup"].includes(modal) ? modal : "invitation-auth";
     else if (modal !== "auth" && modal !== "signup") modal = "";
@@ -2163,6 +2207,7 @@ async function restore() {
       state = loaded;
       live = true;
       await refreshCatalog();
+      await notifications.refresh();
       // An invitation link kept for an already-onboarded account still asks
       // for its explicit acceptance through the join dialog.
       modal =
@@ -2170,12 +2215,15 @@ async function restore() {
     } else {
       live = false;
       state = emptyState();
+      notifications.clear(true);
       if (!isLegalPage(location.hash.slice(1)) && page !== "account" && !adminMode) modal = "setup";
     }
     render();
+    await notifications.afterRestore();
   } catch {
     live = false;
     state = emptyState();
+    notifications.clear(true);
     householdFailed = true;
     notice = t("error");
     render();
@@ -2192,7 +2240,9 @@ supabase?.auth.onAuthStateChange((event) => {
     accountIdentity=null;accountDraft=null;adminMode=false;page="home";
     modal = "";
     notice = "";
+    notifications.clear(true);
     render();
+    notifications.route(location.hash);
   }
 });
 if (
@@ -2202,6 +2252,8 @@ if (
   enableSignupTrace();
 window.addEventListener("hashchange", () => {
   if (recoveryActive) return;
+  if (notifications.route(location.hash)) return;
+  notifications.leaveRoute();
   const token = new URLSearchParams(location.hash.slice(1)).get("invite");
   if (token && /^[a-f0-9]{32}$/i.test(token)) {
     modal = "";
@@ -2236,6 +2288,7 @@ if (recoveryActive) {
   render();
   void initializeRecovery();
 } else {
+  notifications.route(location.hash);
   render();
   void restore();
 }
