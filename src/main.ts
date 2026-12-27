@@ -222,8 +222,8 @@ const esc = (s: unknown) =>
 const rawLabel = (o: { fr?: string; en?: string }) =>
   o[lang] ?? t("awaitingTranslation");
 const label = (o: { fr?: string; en?: string }) => esc(rawLabel(o));
-const taskIcon = (task: Task) =>
-  task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓";
+// Tasks never inherit a room's icon: each task and each room keeps its own.
+const taskIcon = (task: Task) => task.icon || "🧹";
 const user = () => state.members.find((m) => m.id === state.currentMemberId)!;
 const owner = () => user()?.role === "owner";
 const householdManager = () => canManageHousehold(state);
@@ -578,7 +578,7 @@ function dialog() {
       modal = "";
       return "";
     }
-    const current = item.icon || (kind === "task" && "roomIds" in item ? state.rooms.find((room) => room.id === item.roomIds[0])?.icon : "") || "✓";
+    const current = item.icon || (kind === "task" ? "🧹" : "🏠");
     body = `<h2>${t("editIcon")}</h2><p><strong>${label(item.name)}</strong></p><form id="icon-editor-form" data-kind="${kind}" data-id="${esc(item.id)}">${iconPicker(kind, current, lang)}<p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
   } else if (modal === "task-editor") {
     body = taskEditor(state, lang, editingTaskId, iconPickerOpen);

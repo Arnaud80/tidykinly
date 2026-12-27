@@ -94,6 +94,51 @@ for (const lang of ["fr", "en"] as const) {
   });
 }
 
+test("room and task icons stay independent", async ({ page }) => {
+  // Demo tasks have no icon of their own: the card shows the neutral task
+  // default, never the first room's icon.
+  await page.locator("[data-page=tasks]").click();
+  const vacuum = page.locator(".task-action-card").filter({ hasText: "aspirateur" }).first();
+  await expect(vacuum.locator(".task-icon")).toHaveText("🧹");
+
+  // Changing a room's icon must not change any task's icon.
+  await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
+  const room = page.locator(".room-setting-row").filter({ hasText: "Salon" }).first();
+  await room.locator("[data-edit-room]").click();
+  let dialog = page.getByRole("dialog");
+  await dialog.locator("[data-icon-toggle]").click();
+  await dialog.locator("[name=icon]").fill("🚽");
+  await dialog.locator("[type=submit]").click();
+  await expect(dialog).toHaveCount(0);
+  await page.locator("[data-page=tasks]").click();
+  await expect(vacuum.locator(".task-icon")).toHaveText("🧹");
+  // The room itself shows its new icon on the home dashboard.
+  await page.locator("[data-page=home]").click();
+  await expect(page.locator(".cleanliness-room").filter({ hasText: "Salon" }).first().locator(".cleanliness-icon")).toHaveText("🚽");
+
+  // A task's own icon is independent too: it survives further room changes.
+  await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
+  const task = page.locator(".catalog-list .catalog-task").filter({ hasText: "aspirateur" }).first();
+  await task.locator("[data-edit-task]").click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("[data-icon-toggle]").click();
+  await dialog.locator("[name=icon]").fill("🚀");
+  await dialog.locator("[type=submit]").click();
+  await expect(dialog).toHaveCount(0);
+  await room.locator("[data-edit-room]").click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("[data-icon-toggle]").click();
+  await dialog.locator("[name=icon]").fill("🌱");
+  await dialog.locator("[type=submit]").click();
+  await expect(dialog).toHaveCount(0);
+  await page.locator("[data-page=tasks]").click();
+  await expect(vacuum.locator(".task-icon")).toHaveText("🚀");
+  await page.locator("[data-page=home]").click();
+  await expect(page.locator(".cleanliness-room").filter({ hasText: "Salon" }).first().locator(".cleanliness-icon")).toHaveText("🌱");
+});
+
 test("an authorized non-manager edits settings with a read-only icon", async ({ page, connectedHousehold }) => {
   await page.locator("[data-page=settings]").click();
   await expandAllFolds(page);

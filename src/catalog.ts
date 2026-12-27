@@ -74,7 +74,7 @@ export function taskCatalog(
     editable = canConfigureTasks(state);
   return `<section class="card settings-card" aria-labelledby="catalog-heading"><div class="catalog-heading"><h2 id="catalog-heading">${c.householdTasks}</h2>${editable ? taskPicker(state, lang, catalog) : ""}${foldToggle("fold-catalog", c.householdTasks)}</div><div id="fold-catalog" class="fold-body">${!editable ? `<p class="muted">${c.permission}</p>` : ""}<div class="catalog-list">${availableTasks(state, lang).map((task) => {
     const total = taskTotals(state, task),
-      icon = task.icon || state.rooms.find((room) => room.id === task.roomIds[0])?.icon || "✓",
+      icon = task.icon || "🧹",
       name = task.name[lang] || "";
     // List icons stay static: the edit pencil lives in the task sheet, opened
     // from the row's edit action.
@@ -206,7 +206,7 @@ export function taskEditor(state: State, lang: Lang, id: string, iconPickerOpen 
     c = roomCopy[lang],
     task = state.tasks.find((x) => x.id === id),
     manager = canManageHousehold(state),
-    currentIcon = task?.icon || state.rooms.find((room) => room.id === task?.roomIds[0])?.icon || "✓";
+    currentIcon = task?.icon || "🧹";
   const configs = Object.fromEntries(
     activeRooms(state).flatMap((r) => {
       const cfg = task ? configFor(task, r.id) : undefined;
