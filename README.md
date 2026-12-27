@@ -1,4 +1,4 @@
-# Tidykinly — 0.23.0
+# Tidykinly — 0.23.1
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -17,9 +17,11 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
 
-## Notifications and recap emails — 0.23.0 (preproduction candidate)
+## Notifications and recap emails — 0.23.1 (preproduction candidate)
 
 The owner approved the interactive prototype in `maquettes/notifications-recap/` on December 27, 2026 and authorized local implementation on `vibe/notifications-recap-0-23-0`; after local acceptance, the owner explicitly requested preproduction. Confirmed defaults: daily account-level logging reminder at 18:00 in the household timezone, previous-week ranking on Monday at 09:00, one combined ranking/weekly recap email, monthly recap on the first day of the month at 09:00, and yearly recap on January 1 at 09:00. In-app and email channels have independent user preferences; the weekly email preference covers the single combined message. Recap emails contain personal and household data, with a manager-only section for children without accounts. Push and a PR into `develop` are authorized for `Quality`. Production promotion, hosted migrations, deployment, hosted scheduling, and external sending still require separate explicit approval.
+
+Version 0.23.1 contains only the CI bootstrap compatibility patch for the approved 0.23.0 scope: optional Auth metadata is read through `to_jsonb(u)` so minimal test schemas without `raw_user_meta_data` can apply the same migration. It does not expand the authorized release scope.
 
 The local implementation includes the notification centre and unread state, account preferences and manager schedule editing, immutable app/email snapshots, FR/EN HTML and plain-text templates, and the idempotent dispatch worker. Routes are `#preferences`, `#declare=<householdId>`, `#snapshot=app:<uuid>` and `#snapshot=email:<uuid>`; snapshot RPCs recheck current membership and redact manager-only child details after a demotion. The daily condition uses the creation journal (`createdAt`/`authorId`), not the performed date. Existing refusal banners and their acknowledgment are unchanged. The FR/EN privacy draft also covers notification preferences, dated snapshots, server-side language synchronization and conditional Resend processing.
 

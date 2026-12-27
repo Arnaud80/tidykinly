@@ -6,7 +6,7 @@ do $language$
 begin
  if not exists(select 1 from information_schema.columns where table_schema='private' and table_name='user_settings' and column_name='language') then
   alter table private.user_settings add column language text not null default 'fr';
-  update private.user_settings us set language=case when u.raw_user_meta_data->>'language'='en' then 'en' else 'fr' end
+  update private.user_settings us set language=case when to_jsonb(u)->'raw_user_meta_data'->>'language'='en' then 'en' else 'fr' end
    from auth.users u where u.id=us.user_id;
  end if;
  if not exists(select 1 from pg_constraint where conname='user_settings_language_check') then
@@ -183,7 +183,7 @@ begin
  if not found then return null; end if;
  select * into np from private.notification_preferences where membership_id=m.id;
  select * into hs from private.household_notification_settings where household_id=m.household_id;
- select coalesce(us.language,case when u.raw_user_meta_data->>'language'='en' then 'en' else 'fr' end),coalesce(nullif(h.state->>'timezone',''),'Europe/Paris'),h.state->>'name'
+ select coalesce(us.language,case when to_jsonb(u)->'raw_user_meta_data'->>'language'='en' then 'en' else 'fr' end),coalesce(nullif(h.state->>'timezone',''),'Europe/Paris'),h.state->>'name'
  into v_language,v_timezone,v_name
  from private.households h join auth.users u on u.id=auth.uid()
  left join private.user_settings us on us.user_id=u.id where h.id=m.household_id;
@@ -374,8 +374,8 @@ language sql stable security definer set search_path='' as $$
     ))) order by position)
     from jsonb_array_elements(coalesce(h.state->'members','[]'::jsonb)) with ordinality as members(member,position)
    ),'[]'::jsonb)) as state,
-   u.email,u.email_confirmed_at,u.raw_user_meta_data,
-   coalesce(us.language,case when u.raw_user_meta_data->>'language'='en' then 'en' else 'fr' end) as language,
+   u.email,u.email_confirmed_at,
+   coalesce(us.language,case when to_jsonb(u)->'raw_user_meta_data'->>'language'='en' then 'en' else 'fr' end) as language,
    coalesce(np.daily_app,true) as daily_app,coalesce(np.daily_email,true) as daily_email,
    coalesce(np.ranking_app,true) as ranking_app,coalesce(np.weekly_email,true) as weekly_email,
    coalesce(np.monthly_email,true) as monthly_email,coalesce(np.yearly_email,true) as yearly_email,
