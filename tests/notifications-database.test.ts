@@ -18,7 +18,7 @@ const schemaFiles = [
   "household-managers.sql", "migrations/20261226105500_household_manager_task_save.sql",
   "migrations/20261226123000_task_icon_actions.sql",
   "migrations/20261226143000_single_character_icons.sql",
-  "migrations/20261226190000_task_config_security.sql", "notifications.sql",
+  "migrations/20261226190000_task_config_security.sql", "migrations/20261227190000_notifications_recap.sql",
 ];
 
 test("persistent notifications, preferences, scheduling and delivery isolation", async (t) => {
@@ -187,7 +187,7 @@ test("persistent notifications, preferences, scheduling and delivery isolation",
     assert.equal((await query("select status from private.email_deliveries where membership_id=$1 and kind='monthly'", [memberId]))[0].status, "suppressed");
 
     await db.exec("reset role");
-    await db.exec(await readFile("supabase/notifications.sql", "utf8"));
+    await db.exec(await readFile("supabase/migrations/20261227190000_notifications_recap.sql", "utf8"));
     await identity(owner);
     assert.equal((await preferences()).monthlyEmail, false);
     assert.equal((await query("select public.notifications_list() data"))[0].data.length, 1);

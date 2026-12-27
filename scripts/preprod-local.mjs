@@ -91,7 +91,7 @@ function applyLocalNotificationsSchema() {
   // covers every local household. The module and its trigger are idempotent.
   const result = spawnSync('docker', ['exec', '-i', 'supabase_db_tidykinly-local',
     'psql', '-U', 'postgres', '-d', 'postgres', '-v', 'ON_ERROR_STOP=1'], {
-    input: 'begin;\n' + readFileSync(resolve(root, 'supabase', 'notifications.sql'), 'utf8') + '\ncommit;\n',
+    input: 'begin;\n' + readFileSync(resolve(root, 'supabase', 'migrations/20261227190000_notifications_recap.sql'), 'utf8') + '\ncommit;\n',
     encoding: 'utf8',
   });
   if (result.status !== 0) throw new Error('Could not upgrade the local notifications schema: ' + result.stderr);
