@@ -1,7 +1,7 @@
 {
   "github": {
     "repository": "Arnaud80/tidykinly",
-    "visibility": "private",
+    "visibility": "public",
     "productionBranch": "main",
     "preproductionBranch": "develop",
     "status": "main_and_dev_published"

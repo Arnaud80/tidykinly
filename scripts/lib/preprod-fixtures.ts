@@ -1,7 +1,11 @@
+import { existsSync } from 'node:fs';
 import { demoState } from '../../src/demo.ts';
 import { DAY, points, type State } from '../../src/domain.ts';
 
-export const fixturePassword = 'redacted-local-fixture-password';
+// Local-only fixture credential. Load the ignored .env.local before reading
+// the environment: no credential default is committed to the repository.
+if (existsSync('.env.local')) process.loadEnvFile('.env.local');
+export const fixturePassword = process.env.PREPROD_FIXTURE_PASSWORD ?? '';
 export const fixtureAccounts = [
   { email: 'camille@tidykinly.invalid', name: 'Camille', household: 0, role: 'owner' },
   { email: 'alex@tidykinly.invalid', name: 'Alex', household: 0, role: 'adult' },
