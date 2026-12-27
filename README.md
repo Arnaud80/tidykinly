@@ -1,4 +1,4 @@
-# Tidykinly — 0.22.5
+# Tidykinly — 0.22.6
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,10 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Independent room and task icons — 0.22.6
+
+The 0.22.6 release fixes a display bug reported in owner testing: changing a room's icon appeared to apply it to every task. The server always stored icons independently (`room-icon-save` and `task-icon-save` in `supabase/schema.sql` update only the targeted record, and `task-import` copies the template's icon), but four client-side render paths fell back to the first assigned room's icon whenever a task had no icon of its own: `taskIcon` (`src/main.ts`, used by the Tasks page cards, the room details on Home and the History entries), the legacy icon-editor dialog prefill (`src/main.ts`), the settings task list (`src/catalog.ts` `taskCatalog`) and the task editor prefill (`src/catalog.ts` `taskEditor`). Seed and demo tasks carry no icon, so every one of them mirrored its room's icon. The fallback is removed in all four places: a task without its own icon now shows the neutral task default `🧹` (the same default the template list and template editor already use), and a room keeps its own icon everywhere. Verification (targeted only; the full TNR stays with `Quality` after an explicit preproduction request): new e2e regression test `room and task icons stay independent` in `tests/e2e/icon-actions.spec.ts` (a task without icon shows `🧹` and keeps it across two room icon changes; a task with its own `🚀` icon keeps it while the room icon changes again; the room card shows each new room icon), the full `icon-actions` spec green on desktop and mobile (10/10), the `app`, `household-iteration` and `room-type-catalog` specs green (48/48), 100 unit tests and `npm run build` green. No SQL migration, no localized copy change. Version 0.22.6 is aligned in `package.json` and `package-lock.json` (`src/version.ts` exposes it). Local fix only at this stage: no push, PR or deployment without the owner's acceptance and an explicit preproduction request.
 
 ## Invitation email_unconfirmed experience — 0.22.5
 
