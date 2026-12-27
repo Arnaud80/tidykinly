@@ -96,3 +96,46 @@ for (const language of ['fr', 'en']) for (const signup of [true, false]) test(`p
  await expect(form.locator('[name=email]')).toHaveValue('visibility@example.test');
  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+for (const language of ['fr', 'en'] as const) test(`dialog focus is not stolen by a delayed render (${language})`, async ({ page }) => {
+ await page.addInitScript(l => localStorage.setItem('tidykinly.lang', l), language);
+ await page.goto('/');
+ await page.locator('[data-open="signup"]').first().click();
+ const form = page.locator('#auth-form');
+ await expect(form).toBeVisible();
+ await expect(form).toHaveAttribute('data-language', language);
+ expect(await page.evaluate(() => (document.activeElement as HTMLElement)?.id)).toBe('auth-email');
+ const now = new Date();
+ await page.clock.install({ time: now });
+ await page.clock.pauseAt(new Date(now.getTime() + 1000));
+ try {
+  // Re-render in another language while virtual time is paused. Both the
+  // language change and initial focus must happen synchronously; the old
+  // deferred callback would move focus back to email after this input.
+  const nextLanguage = language === 'fr' ? 'en' : 'fr';
+  const rerendered = await page.evaluate(() => {
+   (document.querySelector('#language') as HTMLElement).click();
+   return {
+    language: document.querySelector('#auth-form')?.getAttribute('data-language'),
+    active: (document.activeElement as HTMLElement)?.id,
+   };
+  });
+  expect(rerendered).toEqual({ language: nextLanguage, active: 'auth-email' });
+  await page.evaluate(() => {
+   const field = document.querySelector<HTMLInputElement>('#auth-password')!;
+   field.focus();
+   field.value = 'Focus.QA!42';
+  });
+  await page.clock.runFor(50);
+  const state = await page.evaluate(() => ({
+   active: (document.activeElement as HTMLElement)?.id,
+   email: (document.querySelector('#auth-email') as HTMLInputElement).value,
+   password: (document.querySelector('#auth-password') as HTMLInputElement).value,
+  }));
+  expect(state.active).toBe('auth-password');
+  expect(state.email).toBe('');
+  expect(state.password).toBe('Focus.QA!42');
+ } finally {
+  await page.clock.resume();
+ }
+});
