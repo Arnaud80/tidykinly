@@ -2,6 +2,12 @@
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
+## License
+
+Copyright (C) 2026 Arnaud DUHAMEL. All rights reserved.
+
+Tidykinly is free software released under the **GNU Affero General Public License v3.0** (AGPL-3.0): you can use, study, modify and share it, and any modified version distributed or offered as a network service must release its source code under the same license. See [LICENSE](LICENSE) for the full text and [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
+
 ## Environments
 
 | Environment | Application | Data and authentication |
@@ -151,11 +157,11 @@ Signed-out visitors see only public account access and legal information. No hou
 | `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
 | `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
 | `sam@tidykinly.invalid` | Owner | Appartement des Érables |
-| `admin@tidykinly.invalid` | Singleton site administrator | Created locally only when absent |
+| `admin@tidykinly.invalid` (ou `PREPROD_SITE_ADMIN_EMAIL`) | Singleton site administrator | Created locally only when absent |
 
-The three household accounts use the local-only password. An existing Arnaud
-account is never modified; the local administrator fixture is created only when
-that email is absent from the dedicated local stack. `redacted-local-fixture-password`. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
+The three household accounts use the local-only password. An existing site
+administrator account is never modified; the local administrator fixture is created only when
+that email is absent from the dedicated local stack. The fixture password comes from `PREPROD_FIXTURE_PASSWORD` in the ignored `.env.local` (see `.env.example`); no credential default is committed. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
 
 ```sh
 npm run preprod:seed   # Add missing local fixtures without resetting existing records
@@ -286,8 +292,8 @@ for sorting and priority. The home coverage counter is removed.
 Household creators and connected adults designated as additional household
 managers can manage household tasks, rooms, icons and declarations. Managers
 can designate or revoke other connected adult managers; the legacy household
-administrator role is removed. The singleton site administrator is pinned by
-the server migration to `admin@tidykinly.invalid` and alone can manage the shared
+administrator role is removed. The singleton site administrator is designated
+per environment (see CONTRIBUTING.md) and alone can manage the shared
 catalog and access the Design System. Existing task-configuration and
 validation delegations remain separate. Authors can delete their own
 completions, while household managers can delete any household completion
@@ -376,8 +382,8 @@ updating the branch does not require deleting local data.
 
 `public.task_catalog` lists published templates for signed-in users. Only the
 singleton site administrator can create, edit, publish, archive templates or
-select defaults for new households. The production migration pins that row to
-`admin@tidykinly.invalid`; household managers never receive this privilege. The
+select defaults for new households. Each environment designates its own
+administrator row (see CONTRIBUTING.md); household managers never receive this privilege. The
 administrator edits French and English names and presets per room type; both
 names are required for publication. Template changes never update imported
 tasks or their copied room suggestions.
@@ -782,10 +788,10 @@ Historical artwork now lives under `maquettes/archives/illustrations/`, outside
 the public build. Historical migrations remain chronological upgrade records.
 
 The approved account/admin prototype is archived at
-`/maquettes/account-administration/`; the real implementation is integrated. The verified site administrator is
-`admin@tidykinly.invalid` in both environments; `camille@tidykinly.invalid` is also a
-local fixture administrator. The separately documented CI/CD notification address
-is `notifications@tidykinly.invalid`.
+`/maquettes/account-administration/`; the real implementation is integrated. Each environment designates its own
+site administrator (see CONTRIBUTING.md); `camille@tidykinly.invalid` is also a
+local fixture administrator. The CI/CD notification address is configured
+separately and kept out of the public repository.
 
 The Design System is administrator-only. Public/user footers have no link; the
 administration area exposes it. `/api/design-system` verifies the authenticated

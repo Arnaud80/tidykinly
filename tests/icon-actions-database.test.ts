@@ -28,6 +28,10 @@ test("icon editing is atomic, preserved and manager-only across current and lega
     ])
       await db.exec(await readFile(file, "utf8"));
 
+    // The public migration pins no account (see CONTRIBUTING.md): designate
+    // the fixture site administrator explicitly after applying the schema.
+    await db.exec(`insert into private.site_administrators(user_id) values('${siteAdmin}') on conflict do nothing`);
+
     const identity = async (id: string) =>
       db.exec(`reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`);
     const rpc = async (action: string, payload: unknown = {}) =>

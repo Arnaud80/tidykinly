@@ -8,8 +8,8 @@ alter table private.memberships add column if not exists can_admin boolean not n
 update private.memberships set can_admin=false;
 
 -- Site administration is server-only: clients cannot write this table and
--- editable user metadata is ignored. The migration above pins its singleton
--- row to the verified Arnaud Auth account; household ownership is irrelevant.
+-- editable user metadata is ignored. This public edition pins no account;
+-- household ownership is irrelevant.
 create or replace function private.is_site_admin() returns boolean
 language sql stable security definer set search_path='' as $$
  select exists(
@@ -19,16 +19,13 @@ language sql stable security definer set search_path='' as $$
 $$;
 revoke all on function private.is_site_admin() from public,anon,authenticated;
 
--- Keep the hosted administrator list singleton and pinned to the confirmed
--- owner account. This is a data migration; it is never applied by the app.
-delete from private.site_administrators a
-where not exists(
- select 1 from auth.users u
- where u.id=a.user_id and lower(u.email)='admin@tidykinly.invalid'
-);
-insert into private.site_administrators(user_id)
-select id from auth.users where lower(email)='admin@tidykinly.invalid'
-on conflict(user_id) do nothing;
+-- Site administrator configuration: this public edition pins no account and
+-- never deletes existing administrator rows, so replaying this file is safe.
+-- After applying the schema to your own project, designate your own
+-- administrator with your own account email (see CONTRIBUTING.md):
+--   insert into private.site_administrators(user_id)
+--   select id from auth.users where lower(email)='your-admin@example.org'
+--   on conflict(user_id) do nothing;
 
 -- Patch the installed function chain in place. The guards make replay safe and
 -- prevent a future schema change from silently retaining the old privilege.

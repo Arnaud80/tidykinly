@@ -52,6 +52,9 @@ async function setup(db: PGlite, withFix = true) {
     if (!withFix && file === fix) continue;
     await db.exec(await readFile(file, "utf8"));
   }
+  // The public migration pins no account (see CONTRIBUTING.md): designate
+  // the fixture site administrator explicitly after applying the schema.
+  await db.exec(`insert into private.site_administrators(user_id) values('${siteAdmin}') on conflict do nothing`);
 }
 
 async function identity(db: PGlite, id: string) {
