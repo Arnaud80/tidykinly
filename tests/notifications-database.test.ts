@@ -19,6 +19,7 @@ const schemaFiles = [
   "migrations/20261226123000_task_icon_actions.sql",
   "migrations/20261226143000_single_character_icons.sql",
   "migrations/20261226190000_task_config_security.sql", "migrations/20261227190000_notifications_recap.sql",
+  "migrations/20261227223000_notification_language_default.sql",
 ];
 
 test("persistent notifications, preferences, scheduling and delivery isolation", async (t) => {
@@ -188,6 +189,7 @@ test("persistent notifications, preferences, scheduling and delivery isolation",
 
     await db.exec("reset role");
     await db.exec(await readFile("supabase/migrations/20261227190000_notifications_recap.sql", "utf8"));
+    await db.exec(await readFile("supabase/migrations/20261227223000_notification_language_default.sql", "utf8"));
     await identity(owner);
     assert.equal((await preferences()).monthlyEmail, false);
     assert.equal((await query("select public.notifications_list() data"))[0].data.length, 1);
@@ -228,6 +230,46 @@ test("persistent notifications, preferences, scheduling and delivery isolation",
     await query("select public.worker_finish_delivery($1,true,null)", [id]);
     await identity(owner);
     await query("select public.notification_language_save('en') data");
+  });
+
+  await t.test("Auth metadata is the fallback only without an explicit language", async () => {
+    await identity(other);
+    const englishHome = await householdAction("create", { name: "English Home", memberName: "Other" });
+    const englishMemberId = englishHome.currentMemberId;
+    assert.equal((await preferences()).language, "en");
+    await service();
+    assert.equal((await query("select language from private.user_settings where user_id=$1", [other]))[0].language, null);
+    const languageColumn = (await query("select is_nullable,column_default from information_schema.columns where table_schema='private' and table_name='user_settings' and column_name='language'"))[0];
+    assert.equal(languageColumn.is_nullable, "YES");
+    assert.equal(languageColumn.column_default, null);
+
+    const candidates = await query("select public.worker_due_candidates($1) data", ["2026-12-28T08:00:00Z"]);
+    const candidate = candidates[0].data.find((item: any) => item.membershipId === englishMemberId && item.kind === "weekly");
+    assert.equal(candidate.language, "en");
+    const payload = { version: 1, householdId: englishHome.householdId, householdName: "English Home", timezone: "Europe/Paris", period: { kind: "yearly", key: "2025" }, generatedAt: "2026-01-01T08:00:00Z", ranking: [] };
+    await query("select public.worker_save_generated('[]'::jsonb,$1::jsonb) data", [JSON.stringify([{ membershipId: englishMemberId, kind: "yearly", periodKey: "2025", payload }])]);
+    const delivery = (await query("select id,language from private.email_deliveries where membership_id=$1 and kind='yearly' and period_key='2025'", [englishMemberId]))[0];
+    assert.equal(delivery.language, "en");
+    const claimed = await query("select public.worker_claim_deliveries(20) data");
+    assert.equal(claimed[0].data.find((item: any) => item.id === delivery.id).language, "en");
+    await query("select public.worker_finish_delivery($1,true,null)", [delivery.id]);
+
+    await identity(other);
+    await query("select public.notification_language_save('fr')");
+    assert.equal((await preferences()).language, "fr");
+    await service();
+    const frPayload = { ...payload, period: { kind: "yearly", key: "2024" } };
+    await query("select public.worker_save_generated('[]'::jsonb,$1::jsonb) data", [JSON.stringify([{ membershipId: englishMemberId, kind: "yearly", periodKey: "2024", language: "en", payload: frPayload }])]);
+    const frDelivery = (await query("select id,language from private.email_deliveries where membership_id=$1 and kind='yearly' and period_key='2024'", [englishMemberId]))[0];
+    assert.equal(frDelivery.language, "fr");
+    const frClaimed = await query("select public.worker_claim_deliveries(20) data");
+    assert.equal(frClaimed[0].data.find((item: any) => item.id === frDelivery.id).language, "fr");
+    await query("select public.worker_finish_delivery($1,true,null)", [frDelivery.id]);
+    await db.exec(await readFile("supabase/migrations/20261227190000_notifications_recap.sql", "utf8"));
+    await db.exec(await readFile("supabase/migrations/20261227223000_notification_language_default.sql", "utf8"));
+    assert.equal((await query("select language from private.email_deliveries where id=$1", [frDelivery.id]))[0].language, "fr");
+    await identity(other);
+    assert.equal((await preferences()).language, "fr");
   });
 
   await db.close();
