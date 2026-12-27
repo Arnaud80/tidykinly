@@ -7,10 +7,13 @@ on:
     branches: [develop, main]
 permissions:
   contents: read
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  verify:
+  validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - name: Check production PR source
         if: github.event_name == 'pull_request' && github.base_ref == 'main'
@@ -23,20 +26,131 @@ jobs:
             echo "::error::Production pull requests must come from this repository's develop branch."
             exit 1
           fi
+  unit-build:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npm run preprod:start
-      - run: npm run preprod:check
       - run: npm run check
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+  audit:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci --ignore-scripts
       - run: npm audit --audit-level=high
+  e2e:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      # Cache the Supabase Docker images so `preprod:start` boots without
+      # re-pulling several GB on every run. Tags are pinned by the supabase
+      # CLI version (package-lock) and config.toml.
+      - name: Restore Supabase Docker images
+        id: supabase-images
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: /tmp/supabase-images.tar
+          key: supabase-docker-${{ runner.os }}-${{ hashFiles('package-lock.json', 'supabase/config.toml') }}
+          restore-keys: supabase-docker-${{ runner.os }}-
+      - name: Load Supabase Docker images
+        if: steps.supabase-images.outputs.cache-hit == 'true'
+        run: docker load --input /tmp/supabase-images.tar || true
+      # Start the stack in the background and overlap its Docker boot with
+      # the browser install. The fixture credential is generated per run:
+      # no credential default is committed to the repository.
+      - name: Generate local fixture credential
+        run: echo "PREPROD_FIXTURE_PASSWORD=$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - name: Start local preproduction (background)
+        run: |
+          nohup npm run preprod:start > preprod.log 2>&1 &
+          echo $! > preprod.pid
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Install Playwright browser and dependencies
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
+            npx playwright install chromium
+          fi
+          npx playwright install-deps chromium
+      - name: Wait for local preproduction
+        run: |
+          for _ in $(seq 1 120); do
+            if grep -q "Local preproduction ready" preprod.log 2>/dev/null && grep -q "Local fixtures ready" preprod.log 2>/dev/null; then
+              exit 0
+            fi
+            if ! kill -0 "$(cat preprod.pid)" 2>/dev/null; then
+              echo "::error::preprod:start exited early."
+              tail -50 preprod.log
+              exit 1
+            fi
+            sleep 3
+          done
+          echo "::error::preprod:start did not become ready in time."
+          tail -50 preprod.log
+          exit 1
+      - run: npm run preprod:check
+      - name: Save Supabase Docker images
+        if: steps.supabase-images.outputs.cache-hit != 'true'
+        run: |
+          images=$(docker images --format '{{.Repository}}:{{.Tag}}' | grep -Ei 'supabase|tidykinly' | tr '\n' ' ')
+          if [ -n "$images" ]; then
+            docker save $images --output /tmp/supabase-images.tar
+          fi
+      # PR runs skip the @en-flow scenario duplicates (FR + localization
+      # coverage only); pushes to develop/main always run the full suite.
+      - name: Run e2e tests
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "PR run: skipping @en-flow duplicates; the full suite runs on develop/main."
+            npx playwright test --grep-invert "@en-flow"
+          else
+            npx playwright test
+          fi
       - name: Stop local preproduction
         if: always()
         run: npm run preprod:stop
+  # Keep the original job id as the aggregate status for branch protection.
+  verify:
+    if: always()
+    needs: [unit-build, audit, e2e]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify required checks
+        run: |
+          for result in "${{ needs.unit-build.result }}" "${{ needs.audit.result }}" "${{ needs.e2e.result }}"; do
+            if [ "$result" != "success" ]; then
+              echo "::error::One or more Quality checks did not pass."
+              exit 1
+            fi
+          done
+          echo "All Quality checks passed"

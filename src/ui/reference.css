@@ -1,0 +1,106 @@
+.reference-shell {
+  max-width: 1440px;
+  margin: auto;
+  padding: 0 24px 48px;
+}
+.reference-shell main {
+  padding: 24px 0;
+}
+.reference-shell section[id] {
+  margin: 32px 0;
+  scroll-margin-top: 20px;
+}
+.reference-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  margin: 24px 0;
+}
+.reference-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.reference-item-actions {
+  margin-top: 16px;
+}
+.reference-item-actions h3 {
+  margin-bottom: 12px;
+}
+.reference-item-actions > p {
+  margin: 12px 0 0;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+.reference-item-list {
+  display: grid;
+}
+.reference-gallery {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.reference-gallery .card {
+  padding: 16px;
+  text-align: center;
+}
+.reference-swatches {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.reference-swatches code {
+  display: block;
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+.reference-swatch {
+  height: 64px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  margin-bottom: 12px;
+}
+.swatch-ink {
+  background: var(--color-ink);
+}
+.swatch-canvas {
+  background: var(--color-canvas);
+}
+.swatch-surface {
+  background: var(--color-surface);
+}
+.swatch-action {
+  background: var(--color-action);
+}
+.swatch-accent {
+  background: var(--color-accent);
+}
+.swatch-focus {
+  background: var(--color-focus);
+}
+.swatch-danger {
+  background: var(--color-danger);
+}
+.reference-shell input {
+  display: block;
+  width: 100%;
+  margin-bottom: 16px;
+}
+.reference-shell [aria-invalid="true"] {
+  border-color: var(--color-late);
+}
+@media (max-width: 850px) {
+  .reference-gallery {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reference-shell .public-header {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 450px) {
+  .reference-gallery {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,9 +1,14 @@
+import { accountCopy, accountPage, accountDialog, type ProfileDraft } from "./account.ts";
+import "./ui/account.css";
+import type { User } from "@supabase/supabase-js";
+import { appVersion } from "./version.ts";
 import "./style.css";
 import { cleanRecoveryReturn, recoveryRedirect } from "./password-recovery.ts";
 import { rememberOAuthFlow, consumeOAuthReturn } from "./oauth.ts";
 import { enableSignupTrace } from "./signup-trace.ts";
 import {
   taskCatalog,
+  siteAdministration,
   bindTaskPicker,
   taskEditor,
   readTaskInput,
@@ -21,21 +26,43 @@ import {
   configuredRooms,
   configFor,
   taskTotals,
+  taskImportCopy,
+  roomPoints,
+  roomPointTenths,
   type Catalog,
   availableTasks,
+  listedTasks,
   canConfigureTasks,
+  canManageHousehold,
   houseScore,
   latest,
+  nextDue,
   ranking,
+  roomsByNecessity,
   roomScore,
+  roomTaskNeed,
+  taskDueDate,
+  taskNeed,
+  taskCleanliness,
   scoreStatus,
   trophies,
-  DAY,
+  trophyEntries,
   type State,
-  type Theme,
+  type Task,
+  type RankingPeriod,
 } from "./domain.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
-import { houseImageSettings, houseImageCopy } from "./house-images.ts";
+import {
+  companion,
+  roomCleanliness,
+  motionButton,
+} from "./ui/cleanliness.ts";
+import { taskActionCard } from "./ui/task-action.ts";
+import { pointsChart, bindPointsChart } from "./ui/points-chart.ts";
+import { iconPicker, type IconKind } from "./ui/icon-picker.ts";
+import { iconValueChanged } from "./ui/icon-field.ts";
+import { cleanlinessCopy } from "./ui/cleanliness-copy.ts";
+import { foldToggle } from "./ui/fold.ts";
 import { messages, type Lang } from "./i18n.ts";
 import {
   recoveryAuth,
@@ -43,14 +70,12 @@ import {
   environment,
   loadHousehold,
   mutate,
+  switchHousehold,
   supabase,
   invitationAction,
   invitationRecipient,
   sendInvitation,
   type Invitation,
-  houseImageRequest,
-  houseImageAction,
-  type HouseImageStatus,
 } from "./api.ts";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 let lang: Lang = localStorage.getItem("tidykinly.lang") === "en" ? "en" : "fr";
@@ -61,12 +86,20 @@ let recoveryPending = false;
 if (recoveryActive) {
   lang = recoveryReturn.language;
   localStorage.setItem("tidykinly.lang", lang);
-  window.history.replaceState(null, "", cleanRecoveryReturn(new URL(location.href)));
+  window.history.replaceState(
+    null,
+    "",
+    cleanRecoveryReturn(new URL(location.href)),
+  );
 }
 let authenticated = false;
 let householdFailed = false;
 let invitations: Invitation[] = [];
 let catalog: Catalog | null = null;
+let accountIdentity: User | null = null;
+let accountDraft: ProfileDraft | null = null;
+let adminMode=false;
+let accountPending=false;
 let focusOrigin: { attribute: string; value: string } | null = null;
 document.addEventListener(
   "click",
@@ -84,6 +117,8 @@ document.addEventListener(
       "data-edit-room-type",
       "data-toggle-room-type",
       "data-correct-completion",
+      "data-delete-completion",
+      "data-manager-member",
     ]) {
       if (button.hasAttribute(attribute)) {
         focusOrigin = { attribute, value: button.getAttribute(attribute)! };
@@ -95,9 +130,11 @@ document.addEventListener(
 );
 let declarationDetails: { date?: string; performerId?: string } = {};
 let editingRoomType = "";
+let iconPickerOpen = false;
 let editingTemplateId = "",
   editingRoomId = "",
   selectedRoom = "",
+  expandedRoomId = "",
   editingCompletionId = "";
 async function refreshCatalog() {
   try {
@@ -106,19 +143,9 @@ async function refreshCatalog() {
     catalog = null;
   }
 }
-let houseImage: HouseImageStatus | null = null;
-let houseImageError = "";
-let generatingHouse = false;
 let wantsInvitation = false;
-async function refreshHouseImage() {
-  if (!live) return;
-  try {
-    houseImage = await houseImageRequest();
-  } catch {
-    houseImage = null;
-    catalog = null;
-  }
-}
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let motionPaused = reducedMotion.matches;
 let invitedEmail = "";
 let invitationName = "";
 let invitationCanConfirm = false;
@@ -149,7 +176,6 @@ function emptyState(): State {
     householdId: "",
     name: "",
     timezone: "Europe/Paris",
-    theme: "warm",
     currentMemberId: "",
     members: [],
     rooms: [],
@@ -161,13 +187,27 @@ function emptyState(): State {
 let state: State = emptyState(),
   live = false,
   page = "home",
-  period: "week" | "month" | "year" = "week",
+  period: RankingPeriod = "week",
   modal = "",
   selectedTask = "",
   editingTaskId = "",
   notice = "",
   busy = false,
-  duplicate = false;
+  duplicate = false,
+  rejectingId = "";
+// Delete confirmation: the item waiting for the design-system dialog.
+let pendingArchive: {
+  kind: "room-archive" | "task-archive" | "template-archive" | "completion-delete";
+  id: string;
+  name: string;
+} | null = null;
+// History and trophies share the same member filter: "me" first, then any id.
+let historyMember = "me";
+let trophiesMember = "me";
+// Collapsed settings sections survive re-renders within the session.
+const expandedSections = new Set<string>();
+// The email address waiting for confirmation after a signup.
+let signupEmail = "";
 // Retire the browser-only household without importing it into any connected account.
 localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
@@ -179,10 +219,14 @@ const esc = (s: unknown) =>
         c
       ]!,
   );
-const label = (o: { fr?: string; en?: string }) =>
-  esc(o[lang] ?? t("awaitingTranslation"));
+const rawLabel = (o: { fr?: string; en?: string }) =>
+  o[lang] ?? t("awaitingTranslation");
+const label = (o: { fr?: string; en?: string }) => esc(rawLabel(o));
+// Tasks never inherit a room's icon: each task and each room keeps its own.
+const taskIcon = (task: Task) => task.icon || "🧹";
 const user = () => state.members.find((m) => m.id === state.currentMemberId)!;
 const owner = () => user()?.role === "owner";
+const householdManager = () => canManageHousehold(state);
 const dateText = (d: string) =>
   new Intl.DateTimeFormat(lang, {
     dateStyle: "medium",
@@ -196,7 +240,11 @@ const icon: Record<string, string> = {
   tasks: "✓",
   ranking: "♜",
   history: "◷",
+  trophies: "🏆",
   settings: "⚙",
+  account: "♙",
+  "admin-templates": "☷",
+  "admin-rooms": "▦",
 };
 function persist(next: State) {
   state = next;
@@ -206,7 +254,7 @@ async function action(name: string, payload: unknown) {
   busy = true;
   try {
     persist(await mutate(name, payload));
-    notice = t("saved");
+    notice = name === "completion-delete" ? t("deleted") : t("saved");
     modal = "";
     render();
   } catch (e) {
@@ -221,61 +269,212 @@ async function action(name: string, payload: unknown) {
 }
 function board() {
   const rows = ranking(state, period);
-  return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["week", "month", "year"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
+  return `<section class="card leaderboard"><div class="eyebrow">${t("family")}</div><h2>${t("thisWeek")} <span class="sun">✺</span></h2><div class="segments">${(["day", "week", "month", "12months"] as const).map((p) => `<button data-period="${p}" aria-pressed="${period === p}" class="${period === p ? "active" : ""}">${t(p)}</button>`).join("")}</div>${rows.map((m, i) => `<div class="rank-row"><span class="rank-number">${i + 1}</span><span class="avatar avatar-${i}">${esc(m.avatar)}</span><div><strong>${esc(m.name)}</strong>${m.provisional ? `<small>${m.provisional} ${t("points")} · ${t("provisional").split(" · ")[0]}</small>` : ""}</div><span class="points">${m.points} <small>pts</small></span></div>`).join("")}${rows.every((m) => m.points === 0) ? `<div class="team-note">🌿 ${t("empty")}</div>` : ""}</section>`;
+}
+function taskIsDue(task: Task, roomId: string, now: number) {
+  const at = latest(state, task.id, roomId);
+  const config = configFor(task, roomId);
+  return (
+    !at ||
+    (!!config?.frequencyDays && nextDue(at, config) <= now)
+  );
 }
 function tasks() {
-  return availableTasks(state, lang)
+  const now = Date.now();
+  return listedTasks(state, lang)
     .filter((task) => configuredRooms(state, task).length)
     .map((task) => {
       const roomIds = configuredRooms(state, task).map((r) => r.id);
       const total = taskTotals(state, task);
-      const due = roomIds.filter(
-        (id) =>
-          !latest(state, task.id, id) ||
-          (configFor(task, id)?.frequencyDays &&
-            Date.parse(latest(state, task.id, id)!) +
-              configFor(task, id)!.frequencyDays! * DAY <=
-              Date.now()),
-      );
-      return `<button class="task-card" data-task="${task.id}"><span class="task-icon">${esc(state.rooms.find((r) => r.id === task.roomIds[0])?.icon || "")}</span><span class="task-copy"><strong>${label(task.name)}</strong><small>${roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min</small><span class="task-due">${due.length ? t("due") : "✓"}</span></span><span class="points">${total.points} pts</span><span class="plus">+</span></button>`;
+      const due = roomIds.filter((id) => taskIsDue(task, id, now));
+      return {
+        task,
+        roomIds,
+        total,
+        due,
+        need: taskNeed(state, task, now),
+        // The task's own cleanliness, driven by its most urgent room.
+        cleanliness: taskCleanliness(state, task, now),
+        dueAt: Math.min(
+          ...roomIds.map((id) => taskDueDate(state, task, id) ?? 0),
+        ),
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.need - a.need ||
+        a.dueAt - b.dueAt ||
+        String(a.task.name[lang] ?? "").localeCompare(
+          String(b.task.name[lang] ?? ""),
+        ),
+    )
+    .map(({ task, roomIds, total, due, cleanliness }) => {
+      return taskActionCard({
+        id: task.id,
+        name: rawLabel(task.name),
+        subtitle: `${roomIds.map((id) => rawLabel(state.rooms.find((r) => r.id === id)!.name)).join(" · ")} · ${total.minutes} min`,
+        icon: taskIcon(task),
+        due: due.length > 0,
+        cleanliness,
+        lang,
+        points: `${total.points} pts`,
+      });
     })
     .join("");
 }
-const themeImage = (theme: Theme) =>
-  theme === "warm" ? "/house.png" : `/houses/${theme}.png`;
-function home() {
-  const score = houseScore(state),
-    known = activeRooms(state).filter(
-      (r) => roomScore(state, r.id) !== null,
-    ).length;
-  return `<header class="hero"><div><p class="greeting">${t("hello")} ${esc(user().name)} <span class="sun">☀</span></p><h1>${t("headline")}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="summary"><span class="score">♧ ${score === null ? "—" : Math.round(score)}<small>/ 100</small></span>${status(score)}<span class="muted">${known} ${t("initialized")} ${activeRooms(state).length}</span></div><div class="dashboard"><section class="house-panel theme-${state.theme} ${!houseImage?.activeUrl ? "builtin-house" : ""}" aria-label="${t("roomDetails")}"><div class="house-art"><img src="${esc(houseImage?.activeUrl || themeImage(state.theme))}" alt=""></div><div class="room-grid">${activeRooms(
-    state,
-  )
-    .map(
-      (r) =>
-        `<button class="room-chip ${r.id}" data-room="${r.id}"><span>${esc(r.icon)} ${label(r.name)}</span>${status(roomScore(state, r.id))}</button>`,
+function roomDetails(roomId: string) {
+  const now = Date.now();
+  const roomTasks = listedTasks(state, lang)
+    .filter((task) =>
+      configuredRooms(state, task).some((room) => room.id === roomId),
     )
-    .join(
-      "",
-    )}</div></section>${board()}</div><section class="suggestions"><div class="section-heading"><h2>${t("small")} <span class="sun">✺</span></h2><button class="text-button" data-page="tasks">${t("allTasks")}</button></div><div class="task-grid">${tasks()}</div></section>`;
+    .map((task) => ({
+      task,
+      need: roomTaskNeed(state, task, roomId, now),
+      dueDate: taskDueDate(state, task, roomId),
+      isDue: taskIsDue(task, roomId, now),
+      recurring: !!configFor(task, roomId)?.frequencyDays,
+    }))
+    .sort(
+      (a, b) =>
+        b.need - a.need ||
+        (a.dueDate ?? 0) - (b.dueDate ?? 0) ||
+        String(a.task.name[lang] ?? "").localeCompare(
+          String(b.task.name[lang] ?? ""),
+        ),
+    );
+  const list = roomTasks.length
+    ? `<ul class="room-tasks room-task-details">${roomTasks
+        .map(
+          ({ task, need, dueDate, isDue, recurring }) =>
+            `<li class="room-task-item">${taskActionCard({
+              id: task.id,
+              name: rawLabel(task.name),
+              // One-off tasks have no échéance: never show the completion date.
+              subtitle: recurring
+                ? dueDate === null
+                  ? t("unknown")
+                  : `${t("dueDate")} : ${dateText(new Date(dueDate).toISOString())}`
+                : "",
+              icon: taskIcon(task),
+              due: isDue,
+              // The card shows the task's own cleanliness in this room, not
+              // the room score shared by every task of the room.
+              cleanliness: 100 - need,
+              lang,
+              roomId,
+            })}</li>`,
+        )
+        .join("")}</ul>`
+    : `<p class="muted">${t("noRoomTasks")}</p>`;
+  return `${list}${householdManager() ? `<div class="room-initialize"><p class="muted">${t("initHelp")}</p><button class="primary" data-initialize="${esc(roomId)}">${t("initialize")}</button></div>` : ""}`;
+}
+function home() {
+  const rooms = roomsByNecessity(state),
+    score = houseScore(state);
+  return `<header class="hero"><div><h1>${t("hello")} ${esc(user().name)}</h1></div><button class="primary" data-open="declare">＋ ${t("declare")}</button></header><div class="dashboard"><div>${companion(score, lang)}<section aria-labelledby="rooms-heading"><h2 id="rooms-heading">${cleanlinessCopy[lang].rooms}</h2><div class="cleanliness-rooms">${rooms.map((r) => roomCleanliness(r, roomScore(state, r.id), lang, { expanded: expandedRoomId === r.id, details: expandedRoomId === r.id ? roomDetails(r.id) : "" })).join("")}</div></section></div>${board()}</div>`;
+}
+function historyEntries() {
+  // "all" shows the whole household history; otherwise filter by performer.
+  const entries = [...state.completions]
+    .filter((c) => historyMember === "all" || c.performerId === (historyMember === "me" ? state.currentMemberId : historyMember))
+    .sort(
+      (a, b) =>
+        b.performedAt.localeCompare(a.performedAt) ||
+        b.createdAt.localeCompare(a.createdAt),
+    );
+  const allowed = householdManager() || user().canValidate;
+  return entries
+    .map((c) => {
+      const task = state.tasks.find((t) => t.id === c.taskId)!;
+      return `<article class="card history-entry" data-performed-at="${esc(c.performedAt)}"><div><h3>${task ? `${esc(taskIcon(task))} ${label(task.name)}` : ""}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${c.status === "rejected" && c.rejectedReason ? `<p class="muted refusal-reason">${t("reasonLabel")} : ${esc(c.rejectedReason)}</p>` : ""}${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-reject-completion="${c.id}">${t("reject")}</button><button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}${(c.authorId === user().id || householdManager()) ? `<button class="danger" data-delete-completion="${c.id}">${t("deleteCompletion")}</button>` : ""}</div></article>`;
+    })
+    .join("");
 }
 function history() {
-  return `<h1>${t("history")}</h1><div class="history-list">${
+  const others = state.members.filter((m) => m.id !== state.currentMemberId);
+  return `<h1>${t("history")}</h1><label class="history-filter">${t("task")}<select id="history-member">${`<option value="all" ${historyMember === "all" ? "selected" : ""}>${t("allMembers")}</option><option value="me" ${historyMember === "me" ? "selected" : ""}>${t("myTasks")}</option>`}${others
+    .map(
+      (m) =>
+        `<option value="${esc(m.id)}" ${historyMember === m.id ? "selected" : ""}>${esc(m.name)}</option>`,
+    )
+    .join("")}</select></label><div class="history-list" id="history-list">${
     state.completions.length
-      ? [...state.completions]
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .map((c) => {
-            const task = state.tasks.find((t) => t.id === c.taskId)!,
-              allowed = owner() || user().canValidate;
-            return `<article class="card history-entry"><div><h3>${label(task.name)}</h3><p>${t("for")} <strong>${esc(state.members.find((m) => m.id === c.performerId)?.name)}</strong> · ${t("by")} ${esc(state.members.find((m) => m.id === c.authorId)?.name)}</p><small>${esc(dateText(c.performedAt))} · ${c.minutes} min · ${c.roomIds.map((id) => label(state.rooms.find((r) => r.id === id)!.name)).join(", ")}</small></div><div><span class="points">${c.points} pts</span><p class="status">${t(c.status)}</p>${allowed && c.status === "provisional" && c.authorId !== user().id ? `<button data-status="validated" data-id="${c.id}">${t("validate")}</button><button data-status="rejected" data-id="${c.id}">${t("reject")}</button>` : ""}${c.status === "provisional" && c.authorId === user().id ? `<button data-correct-completion="${c.id}">${roomCopy[lang].correct}</button>` : ""}${allowed && c.status === "validated" ? `<button data-status="cancelled" data-id="${c.id}">${t("undo")}</button>` : ""}</div></article>`;
-          })
-          .join("")
+      ? historyEntries() || `<p class="card">${t("empty")}</p>`
       : `<p class="card">${t("noHistory")}</p>`
   }</div>`;
 }
+function trophiesPage() {
+  const others = state.members.filter((m) => m.id !== state.currentMemberId);
+  const selectedId =
+    trophiesMember === "me" ? state.currentMemberId : trophiesMember;
+  const selected =
+    trophiesMember === "all"
+      ? state.members
+      : state.members.filter((member) => member.id === selectedId);
+  const cards = selected
+    .map((member) => {
+      const entries = trophyEntries(state, member.id);
+      const firstTasks = entries.filter(
+        (entry) => entry.kind === "first-task",
+      );
+      const milestones = entries.filter(
+        (entry) => entry.kind === "milestone",
+      );
+      return `<section class="card trophy-member"><div class="member"><span class="avatar">${esc(member.avatar)}</span><strong>${esc(member.name)}</strong><small>${entries.length} ${t("trophies")}</small></div>${entries.length ? `<ul class="trophy-list">${firstTasks
+        .map((entry) => {
+          if (entry.kind !== "first-task") return "";
+          const task = state.tasks.find((item) => item.id === entry.taskId);
+          return `<li><span aria-hidden="true">🏅</span><div><strong>${task ? label(task.name) : esc(t("unknownTask"))}</strong><small>${t("firstTaskTrophy")}</small></div></li>`;
+        })
+        .join("")}${milestones
+        .map((entry) => {
+          if (entry.kind !== "milestone") return "";
+          return `<li><span aria-hidden="true">🏆</span><div><strong>${esc(t("milestoneTrophy").replace("{count}", String(entry.milestone)))}</strong><small>${t("validatedTasks")}</small></div></li>`;
+        })
+        .join("")}</ul>` : `<p class="muted">${t("noTrophies")}</p>`}</section>`;
+    })
+    .join("");
+  return `<h1>${t("trophiesTitle")}</h1><label class="history-filter">${t("memberFilter")}<select id="trophies-member"><option value="all" ${trophiesMember === "all" ? "selected" : ""}>${t("allMembers")}</option><option value="me" ${trophiesMember === "me" ? "selected" : ""}>${t("myTrophies")}</option>${others
+    .map(
+      (m) =>
+        `<option value="${esc(m.id)}" ${trophiesMember === m.id ? "selected" : ""}>${esc(m.name)}</option>`,
+    )
+    .join("")}</select></label><div class="trophies-list">${cards || `<p class="card">${t("noTrophies")}</p>`}</div>`;
+}
+
+// In-app notification: refused declarations of the current member that are
+// newer than the member's acknowledgment timestamp stay visible until acked.
+function refusalNotices() {
+  if (!live) return "";
+  const seen = user()?.rejectedSeenAt;
+  const refused = state.completions.filter(
+    (c) =>
+      c.status === "rejected" &&
+      c.authorId === state.currentMemberId &&
+      (!seen || (c.rejectedAt ?? "") > seen),
+  );
+  if (!refused.length) return "";
+  return `<div id="refusals" aria-label="${t("refusedNotice")}">${refused
+    .map((c) => {
+      const task = state.tasks.find((t) => t.id === c.taskId);
+      const rejector = state.members.find((m) => m.id === c.rejectedById)?.name;
+      return `<div class="notice refusal"><div><p><strong>${t("refusedNotice")}</strong> ${task ? `${esc(taskIcon(task))} ${label(task.name)}` : ""}${rejector ? ` · ${t("refusedBy")} ${esc(rejector)}` : ""}</p>${c.rejectedReason ? `<p class="refusal-reason">« ${esc(c.rejectedReason)} »</p>` : ""}</div><button id="reject-ack">${t("markSeen")}</button></div>`;
+    })
+    .join("")}</div>`;
+}
 function invitationSettings() {
   if (!live || !owner()) return "";
-  return `<section class="card settings-card"><h2>${t("invitations")}</h2><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div>${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul></section>`;
+  return `<section class="card settings-card"><div class="catalog-heading"><h2>${t("invitations")}</h2>${foldToggle("fold-invitations", t("invitations"))}</div><div id="fold-invitations" class="fold-body"><p>${t("invitationHelp")}</p><form id="invite-form"><label>${t("email")}<input name="email" type="email" maxlength="254" autocomplete="email" required></label><button class="primary" type="submit">${t("sendInvitation")}</button></form><div class="dialog-actions"><button id="refresh-invitations">${t("refreshInvitations")}</button></div><div id="invitation-results">${invitationResults()}</div></div></section>`;
+}
+function invitationResults() {
+  return `${invitationError ? `<p role="alert">${esc(invitationError)}</p>` : ""}<ul class="invitation-list">${invitations.map((i) => `<li><strong>${esc(i.email)}</strong><small>${esc(dateText(i.expiresAt))} · ${i.accepted ? t("invitationAccepted") : i.revoked ? t("invitationRevoked") : Date.parse(i.expiresAt) <= Date.now() ? t("invitationExpired") : t("invitationPending")}</small>${!i.revoked && !i.accepted && Date.parse(i.expiresAt) > Date.now() ? `<button data-revoke-invitation="${i.id}">${t("revokeInvitation")}</button>` : ""}</li>`).join("")}</ul>`;
+}
+// Refresh results only: background responses must not detach open editors or settings fields.
+async function refreshInvitationResults() {
+  await refreshInvitations();
+  const results = document.querySelector("#invitation-results");
+  if (results && live && owner()) results.innerHTML = invitationResults();
 }
 async function refreshInvitations() {
   try {
@@ -288,10 +487,33 @@ async function refreshInvitations() {
 function setupBody() {
   if (pendingInvite)
     return `<h2>${t("joinHousehold")}</h2><form id="join-form"><label for="invitation-name">${t("yourName")}<input id="invitation-name" name="name" value="${esc(invitationName)}" maxlength="60" autocomplete="given-name" required></label><p id="join-error" role="alert">${esc(invitationError)}</p><div class="dialog-actions"><button type="button" id="discard-invitation">${t("discardInvitation")}</button><button class="primary" type="submit">${t("joinHousehold")}</button></div></form>`;
+  // Already onboarded: the household menu opens this dialog to join another
+  // household, and to create one while the account still owns none.
+  if (live && state.households) {
+    const owns = state.households.some((h) => h.role === "owner");
+    return `<h2>${t("households")}</h2><div class="onboarding-options">${owns ? "" : `<section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section>`}<section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
+  }
   return `<h2>${t("onboarding")}</h2><p>${t("onboardingHelp")}</p>${pendingInvite || wantsInvitation ? `<p>${t("invitationReceived")}</p>` : ""}<div class="onboarding-options"><section><h3>${t("newHousehold")}</h3><form id="setup-form"><label>${t("householdName")}<input name="householdName" maxlength="80" required></label><label>${t("yourName")}<input name="name" maxlength="60" required></label><button class="primary">${t("setup")}</button></form></section><section><h3>${t("joinHousehold")}</h3><p>${t("joinHelp")}</p><form id="join-form"><label>${t("yourName")}<input name="name" maxlength="60" required></label><label>${t("invitationLink")}<input name="token" type="url" value="${pendingInvite ? esc(`${location.origin}/#invite=${pendingInvite}`) : ""}" maxlength="500" autocomplete="off" required></label><p id="join-error" role="alert"></p><button class="primary" type="submit">${t("joinHousehold")}</button></form></section></div>`;
 }
+// The topbar household name becomes a switcher once the account holds several
+// households or may create/join one; plain label otherwise (demo, admin).
+function householdSwitcher() {
+  if (adminMode)
+    return `<span class="household">${accountCopy[lang].admin}</span>`;
+  if (!state.households?.length)
+    return `<span class="household">${esc(state.name)}</span>`;
+  const owns = state.households.some((h) => h.role === "owner");
+  return `<details class="household-switcher"><summary class="household" aria-haspopup="menu">${esc(state.name)}<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></summary><div class="household-menu" role="menu" aria-label="${t("households")}">${state.households.map((h) => `<button role="menuitem" data-switch-household="${h.householdId}"${h.householdId === state.householdId ? ' class="active" aria-current="true"' : ""}>${esc(h.name)}</button>`).join("")}${owns ? "" : `<button role="menuitem" data-open="setup">${t("newHousehold")}</button>`}<button role="menuitem" data-open="setup">${t("joinHousehold")}</button></div></details>`;
+}
+function householdManagerSettings() {
+  if (!householdManager()) return "";
+  const eligible = state.members.filter(
+    (member) => member.role === "adult" && member.accountLinked,
+  );
+  return `<section class="card settings-card" aria-labelledby="household-managers-heading"><div class="catalog-heading"><h2 id="household-managers-heading">${t("householdManagers")}</h2>${foldToggle("fold-household-managers", t("householdManagers"))}</div><div id="fold-household-managers" class="fold-body"><p>${t("householdManagerHelp")}</p>${eligible.length ? `<div class="manager-member-list">${eligible.map((member) => `<div class="member"><span class="avatar">${esc(member.avatar)}</span><strong>${esc(member.name)}</strong>${member.canManage ? `<small>${t("manager")}</small>` : ""}<button type="button" data-manager-member="${esc(member.id)}" data-manager-value="${member.canManage ? "false" : "true"}">${member.canManage ? t("revokeManager") : t("makeManager")}</button></div>`).join("")}</div>` : `<p class="muted">${t("noManagerEligible")}</p>`}</div></section>`;
+}
 function settings() {
-  return `<h1>${t("settings")}</h1>${invitationSettings()}<section class="card settings-card"><h2>${t("theme")}</h2><p>${t("themeHelp")}</p><div class="theme-grid">${(["warm", "modern", "modest"] as Theme[]).map((theme) => `<button class="theme-choice ${theme} ${state.theme === theme ? "selected" : ""}" aria-label="${t(theme)}" data-theme="${theme}" ${owner() ? "" : "disabled"} aria-pressed="${state.theme === theme}"><img src="${themeImage(theme)}" alt=""><span>${t(theme)}</span></button>`).join("")}</div></section>${owner() ? houseImageSettings(houseImage, lang, generatingHouse, houseImageError) : ""}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><h2>${t("family")}</h2>${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</section>`;
+  return `<h1>${t("settings")}</h1>${invitationSettings()}${householdManagerSettings()}${roomSettings(state, lang)}${taskCatalog(state, lang, catalog)}<section class="card settings-card"><div class="catalog-heading"><h2>${t("family")}</h2>${foldToggle("fold-family", t("family"))}</div><div id="fold-family" class="fold-body">${state.members.map((m) => `<div class="member"><span class="avatar">${esc(m.avatar)}</span><strong>${esc(m.name)}</strong><small>${t("trophies")}: ${trophies(state, m.id).firstTasks.length + trophies(state, m.id).milestones.length}</small></div>`).join("")}${owner() ? `<form id="member-form"><label>${t("memberName")}<input name="name" maxlength="60" required></label><label><select name="role"><option value="child">${t("child")}</option><option value="adult">${t("adult")}</option></select></label><button class="primary">${t("addMember")}</button></form>` : ""}</div></section>`;
 }
 function accountPrivacyLink() {
   const label =
@@ -316,11 +538,26 @@ function passwordField(
 function dialog() {
   if (
     !modal ||
-    (!live && !["auth", "signup", "invitation-auth", "setup", "recovery-request", "recovery-sent", "recovery-reset", "recovery-expired", "recovery-success"].includes(modal))
+    (!live &&
+      ![
+        "auth",
+        "signup",
+        "invitation-auth",
+        "setup",
+        "recovery-request",
+        "recovery-sent",
+        "recovery-reset",
+        "recovery-expired",
+        "recovery-success",
+        "declare-adhoc",
+        "signup-sent",
+      ].includes(modal))
   )
     return "";
   let body = "";
-  if (modal.startsWith("recovery-")) {
+  if (modal.startsWith("account-")) {
+    body=accountDialog(modal,accountIdentity,lang);
+  } else if (modal.startsWith("recovery-")) {
     const back = `<button type="button" class="text-button recovery-back" data-recovery-back>${t("recoveryBack")}</button>`;
     if (modal === "recovery-request")
       body = `<h2>${t("forgotPassword")}</h2>${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="recovery-form" data-intent="recovery-request" data-language="${lang}"><label for="recovery-email">${t("email")}<input id="recovery-email" name="email" type="email" required autocomplete="username" autocapitalize="none" spellcheck="false"></label><p id="recovery-error" role="alert" class="form-error"></p><div class="dialog-actions"><button type="submit" class="primary">${t("recoverySend")}</button></div></form>`}${back}`;
@@ -330,15 +567,28 @@ function dialog() {
       body = `<h2>${t("recoveryTitle")}</h2>${recoveryReady ? `<p class="recovery-account">${t("recoveryAccount")} <strong>${esc(recoveryAccountEmail)}</strong></p><form id="recovery-form" data-intent="recovery-reset" data-language="${lang}"><p id="recovery-help">${t("passwordHelp")}</p>${passwordField("recovery-password", "password", "newPassword", true)}${passwordField("recovery-confirmation", "confirmPassword", "confirmPassword", true)}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button class="primary" type="submit">${t("recoverySave")}</button></div></form>` : `<p role="status" aria-busy="true">${t("loading")}</p>`}`;
     else if (modal === "recovery-success")
       body = `<h2>${t("recoverySuccess")}</h2><p role="status">${t("recoverySuccessHelp")}</p><button class="primary" data-recovery-back>${t("connect")}</button>`;
-    else body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
+    else
+      body = `<h2>${t("recoveryExpired")}</h2><p role="alert">${t("recoveryExpiredHelp")}</p><button class="primary" data-recovery-request>${t("recoveryAgain")}</button>${back}`;
+  } else if (modal === "room-icon-editor" || modal === "task-icon-editor") {
+    const kind: IconKind = modal === "room-icon-editor" ? "room" : "task";
+    const item = kind === "room"
+      ? state.rooms.find((room) => room.id === editingRoomId)
+      : state.tasks.find((task) => task.id === editingTaskId);
+    if (!item) {
+      modal = "";
+      return "";
+    }
+    const current = item.icon || (kind === "task" ? "🧹" : "🏠");
+    body = `<h2>${t("editIcon")}</h2><p><strong>${label(item.name)}</strong></p><form id="icon-editor-form" data-kind="${kind}" data-id="${esc(item.id)}">${iconPicker(kind, current, lang)}<p class="form-error" role="alert" data-editor-error></p><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
   } else if (modal === "task-editor") {
-    body = taskEditor(state, lang, editingTaskId);
+    body = taskEditor(state, lang, editingTaskId, iconPickerOpen);
   } else if (modal === "room-editor") {
-    body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || []);
+    body = roomEditor(state, lang, editingRoomId, catalog?.roomTypes || [], iconPickerOpen);
   } else if (modal === "room-type-editor") {
     body = roomTypeEditor(
       lang,
       catalog?.roomTypes?.find((type) => type.type === editingRoomType),
+      iconPickerOpen,
     );
   } else if (modal === "room-suggestions") {
     if (!suggestedRoomTasks(state, editingRoomId, lang).length) {
@@ -351,18 +601,33 @@ function dialog() {
       lang,
       catalog?.templates.find((x) => x.id === editingTemplateId),
       catalog?.roomTypes || [],
+      iconPickerOpen,
     );
+  } else if (modal === "reject") {
+    const completion = state.completions.find((x) => x.id === rejectingId);
+    const task = state.tasks.find((t) => t.id === completion?.taskId);
+    body = `<h2>${t("reject")}</h2><p>${t("rejectHelp")}</p><form id="reject-form"><label for="reject-reason">${t("refusalReason")}<textarea id="reject-reason" name="reason" maxlength="280" rows="3"></textarea></label><p data-editor-error role="alert"></p><div class="dialog-actions"><button type="button" data-close>${t("back")}</button><button type="submit" class="primary">${t("reject")}</button></div></form><p class="muted">${task ? `${esc(taskIcon(task))} ${label(task.name)}` : ""}${completion ? ` · ${esc(dateText(completion.performedAt))}` : ""}</p>`;
+  } else if (modal === "confirm-archive") {
+    const deletingCompletion = pendingArchive?.kind === "completion-delete";
+    body = `<h2>${t("deleteTitle")}</h2><p>${deletingCompletion ? t("deleteCompletionConfirm") : roomCopy[lang].archiveConfirm}</p>${pendingArchive?.name ? `<p><strong>${esc(pendingArchive.name)}</strong></p>` : ""}<p class="form-error" role="alert" id="form-error"></p><div class="dialog-actions"><button type="button" class="primary danger" data-confirm-archive>${deletingCompletion ? t("deleteCompletion") : roomCopy[lang].archive}</button><button type="button" data-close>${t("cancel")}</button></div>`;
   } else if (modal === "declare") {
-    const choices = availableTasks(state, lang).filter(
+    const choices = listedTasks(state, lang).filter(
       (task) => configuredRooms(state, task).length,
     );
+    const completion = state.completions.find(
+      (x) => x.id === editingCompletionId,
+    );
+    // Correcting a declaration of an unlisted (ad hoc) task keeps that task
+    // selectable even though it stays out of the catalogs.
+    const completionTask = completion
+      ? state.tasks.find((x) => x.id === completion.taskId)
+      : undefined;
+    if (completionTask?.adhoc && !choices.some((x) => x.id === completionTask.id))
+      choices.unshift(completionTask);
     const task = choices.find((x) => x.id === selectedTask) || choices[0];
     if (!task)
       return `<dialog open aria-modal="true" aria-label="${t("declare")}"><button data-close>${t("back")}</button><p>${t("noTranslatedTasks")}</p></dialog><div class="backdrop"></div>`;
     selectedTask = task.id;
-    const completion = state.completions.find(
-      (x) => x.id === editingCompletionId,
-    );
     const date = completion?.performedAt || new Date().toISOString();
     const localDate =
       declarationDetails.date ||
@@ -372,14 +637,29 @@ function dialog() {
     const rooms = configuredRooms(state, task);
     const selected =
       completion?.roomIds || (selectedRoom ? [selectedRoom] : []);
-    body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
+    // Every declaring member may adjust the time spent per room; the recorded
+    // points follow the entered durations.
+    body = `<h2>${editingCompletionId ? roomCopy[lang].correct : t("declare")}</h2><form id="declare-form"><label>${t("task")}<select name="task">${choices.map((x) => `<option value="${esc(x.id)}" ${x.id === task.id ? "selected" : ""}>${esc(taskIcon(x))} ${label(x.name)}</option>`).join("")}</select></label><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || completion?.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><fieldset><legend>${t("rooms")}</legend><button type="button" data-select-all>${roomCopy[lang].selectAll}</button>${rooms
       .map((r) => {
         const cfg = configFor(task, r.id)!;
-        return `<label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)} <small>· ${cfg.minutes} min · ${cfg.minutes * cfg.difficulty} pts</small></label>`;
+        const saved = completion?.roomDetails?.find((d) => d.roomId === r.id);
+        const override = `<label class="time-spent"><span class="sr-only">${t("timeSpent")} — ${esc(label(r.name))}</span><input type="number" name="override-${esc(r.id)}" min="1" max="1440" step="1" inputmode="numeric" value="${saved?.minutes ?? cfg.minutes}" aria-label="${t("timeSpent")} — ${esc(label(r.name))}"><span class="time-unit" aria-hidden="true">min</span></label>`;
+        return `<div class="check room-time"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selected.includes(r.id) ? "checked" : ""}>${label(r.name)}</label>${override}</div>`;
       })
       .join(
         "",
       )}</fieldset><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><div class="completion-totals" aria-live="polite"><span>${roomCopy[lang].totalDuration}: <strong id="duration-preview"></strong></span><output class="preview-points" id="point-preview"></output></div><p class="form-error" role="alert" id="form-error"></p><div id="duplicate-details"></div><label class="check" id="duplicate-confirm" hidden><input type="checkbox" name="duplicateConfirmed">${t("confirmDuplicate")}</label><div class="dialog-actions"><button type="button" data-close>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
+  } else if (modal === "declare-adhoc") {
+    // Unlisted-task declaration: any member may record it; the owner can save
+    // it to the household catalog afterwards from the task catalog.
+    const localDate =
+      declarationDetails.date ||
+      new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+    body = `<h2>${t("declare")}</h2><form id="adhoc-declare-form"><label>${t("taskName")}<input name="adhocName" maxlength="120" required></label><p class="muted">${t("adhocHelp")}</p><label>${t("performer")}<select name="performer">${state.members.map((m) => `<option value="${m.id}" ${m.id === (declarationDetails.performerId || user().id) ? "selected" : ""}>${esc(m.name)}</option>`).join("")}</select></label><label>${t("duration")}<input name="duration" type="number" min="1" max="1440" step="1" inputmode="numeric" value="15" required></label><fieldset><legend>${t("rooms")}</legend>${activeRooms(state).map((r) => `<div class="check"><label class="check"><input type="checkbox" name="rooms" value="${esc(r.id)}" ${selectedRoom === r.id ? "checked" : ""}>${esc(r.icon)} ${label(r.name)}</label></div>`).join("")}</fieldset><label>${t("date")}<input type="datetime-local" name="date" value="${localDate}" required></label><p class="form-error" role="alert" id="form-error"></p><div class="dialog-actions"><button type="button" data-adhoc-back>${t("cancel")}</button><button class="primary" type="submit">${t("save")}</button></div></form>`;
+  } else if (modal === "signup-sent") {
+    body = `<h2>${t("signupSentTitle")}</h2><p role="status">${t("signupSentHelp").replace("{email}", `<strong>${esc(signupEmail)}</strong>`)}</p><div class="dialog-actions"><button type="button" data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "invitation-auth") {
     body = `<h2>${lang === "fr" ? "Vous avez reçu une invitation" : "You received an invitation"}</h2><div class="dialog-actions"><button class="primary" data-open="signup">${t("signup")}</button><button data-open="auth">${t("connect")}</button></div>`;
   } else if (modal === "auth" || modal === "signup") {
@@ -387,28 +667,21 @@ function dialog() {
     body = `<h2>${t(signup ? "signup" : "connect")}</h2>${signup ? `<p>${t(pendingInvite && invitedEmail && invitationCanConfirm ? "invitedSignupHelp" : "signupHelp")}</p>` : ""}<p>${accountPrivacyLink()}</p>${!signup && (pendingInvite || wantsInvitation) ? `<p>${t("invitationReceived")}</p>` : ""}${!supabase ? `<p>${t("authMissing")}</p>` : `<form id="auth-form" name="${signup ? "tidykinly-signup" : "tidykinly-signin"}" method="post" data-language="${lang}" data-intent="${signup ? "signup" : "login"}"><label for="auth-email">${t("email")}<input id="auth-email" type="email" name="email" required value="${esc(pendingInvite ? invitedEmail : "")}" autocomplete="username" autocapitalize="none" spellcheck="false"></label>${pendingInvite && invitedEmail ? `<label for="auth-name">${t("yourName")}<input id="auth-name" name="memberName" maxlength="60" autocomplete="given-name" required></label>` : ""}${passwordField("auth-password", "password", "password", signup)}${signup ? passwordField("auth-password-confirmation", "confirmPassword", "confirmPassword", true) : ""}<p id="password-error" class="form-error" role="alert"></p><div class="dialog-actions"><button type="submit" class="primary">${t(pendingInvite && invitedEmail ? (signup ? "signupJoin" : "signinJoin") : signup ? "signup" : "connect")}</button></div></form>${!signup ? `<button type="button" class="text-button recovery-back" data-recovery-request>${t("forgotPassword")}</button>` : ""}<p class="oauth-label">${t(signup ? "oauthSignup" : "oauthLogin")}</p><div class="oauth">${["Google", "X"].map((p) => `<button type="button" data-provider="${p.toLowerCase()}"><img src="/brands/${p.toLowerCase()}.${p === "Google" ? "png" : "svg"}" alt="" width="20" height="20">${p}</button>`).join("")}</div>`}`;
   } else if (modal === "setup") {
     body = setupBody();
-  } else if (modal.startsWith("room:")) {
-    const id = modal.split(":")[1],
-      r = state.rooms.find((r) => r.id === id)!;
-    body = `<h2>${esc(r.icon)} ${label(r.name)}</h2>${status(roomScore(state, id))}<ul class="room-tasks">${availableTasks(
-      state,
-      lang,
-    )
-      .filter((task) => task.roomIds.includes(id))
-      .map(
-        (task) =>
-          `<li><strong>${label(task.name)}</strong><small>${latest(state, task.id, id) ? esc(dateText(new Date(Date.parse(latest(state, task.id, id)!) + (configFor(task, id)?.frequencyDays || 0) * DAY).toISOString())) : t("unknown")}</small><button data-task="${task.id}" data-from-room="${id}">${t("declare")}</button></li>`,
-      )
-      .join(
-        "",
-      )}</ul>${owner() ? `<p>${t("initHelp")}</p><button class="primary" data-initialize="${id}">${t("initialize")}</button>` : ""}`;
   }
   return `<dialog open aria-modal="true" aria-labelledby="dialog-title"><button class="close" data-close aria-label="${t("back")}">×</button><div>${body.replace("<h2>", '<h2 id="dialog-title">')}</div></dialog><div class="backdrop"></div>`;
 }
 function render() {
-  const currentForm = document.querySelector<HTMLFormElement>("#auth-form, #recovery-form");
+  const currentForm = document.querySelector<HTMLFormElement>(
+    "#auth-form, #recovery-form",
+  );
   const intent =
-    modal === "signup" ? "signup" : modal === "auth" ? "login" : ["recovery-request", "recovery-reset"].includes(modal) ? modal : null;
+    modal === "signup"
+      ? "signup"
+      : modal === "auth"
+        ? "login"
+        : ["recovery-request", "recovery-reset"].includes(modal)
+          ? modal
+          : null;
   // Generated-password tracking depends on continuous DOM attachment, not only
   // node identity or retained values. Do not rebuild an open account dialog.
   if (
@@ -432,18 +705,32 @@ function render() {
     return;
   }
   document.documentElement.lang = lang;
+  document.body.classList.toggle(
+    "paused",
+    motionPaused || reducedMotion.matches,
+  );
   const route = location.hash.slice(1);
   const legal = isLegalPage(route);
   const footer = legalFooter(lang, environment);
+  if(!catalog?.isAdmin){adminMode=false;if(page.startsWith("admin-"))page="home";}
+  document.body.classList.toggle("admin-mode",adminMode);
+  const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","trophies","history","settings","account"];
+  const modeButton = authenticated && catalog?.isAdmin ? `<button data-admin-toggle aria-pressed="${adminMode}">${accountCopy[lang][adminMode?"userMode":"adminMode"]}</button>` : "";
+  const accountShortcut = authenticated ? `<button class="text-button account-shortcut" data-page="account">${accountCopy[lang].account}</button>` : "";
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
+  const motionControl = motionButton(
+    lang,
+    motionPaused || reducedMotion.matches,
+    reducedMotion.matches,
+  );
   const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
   const feedback = notice
     ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>`
     : "";
-  if (!live || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+  if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${["home", "tasks", "ranking", "history", "settings"].map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v0.12.0</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar"><span class="household">♧ ${esc(state.name)}</span><div>${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${page === "home" ? home() : page === "tasks" ? `<h1>${t("allTasks")}</h1><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}` : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div>${modeButton}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div><div id="feedback">${feedback}</div>${refusalNotices()}${page === "account" ? accountPage(state,accountIdentity,lang,accountDraft) : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -462,102 +749,225 @@ function render() {
       e.preventDefault();
       close();
     });
-    setTimeout(
-      () =>
-        d
-          .querySelector<HTMLElement>("input,select,button:not(.close)")
-          ?.focus(),
-      0,
-    );
+    setTimeout(() => {
+      const editorFocus: Record<string, string> = {
+        "task-editor": "[name=taskName]",
+        "room-editor": "[name=customName]",
+        "template-editor": "[name=fr]",
+        "room-type-editor": "[name=fr]",
+      };
+      const target = iconPickerOpen && editorFocus[modal]
+        ? d.querySelector<HTMLElement>("[data-icon-choice]")
+        : d.querySelector<HTMLElement>(editorFocus[modal] || "input,select,button:not(.close)");
+      target?.focus();
+    }, 0);
   }
 }
 function close() {
+  if(accountPending)return;
   if (recoveryPending) return;
-  if (recoveryActive) { void leaveRecovery(false); return; }
+  if (recoveryActive) {
+    void leaveRecovery(false);
+    return;
+  }
   modal = "";
+  iconPickerOpen = false;
   duplicate = false;
   render();
 }
-async function applyHouseImage(action: string, payload: unknown) {
-  if (busy) return;
-  busy = true;
-  try {
-    persist(await houseImageAction(action, payload));
-    await refreshHouseImage();
-    notice = t("saved");
-  } catch {
-    notice = t("error");
-  } finally {
-    busy = false;
-    render();
-  }
-}
 function bind() {
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-request]").forEach(button => {
-    button.onclick = () => {
+  document.querySelectorAll<HTMLButtonElement>("[data-admin-toggle]").forEach(button=>button.onclick=()=>{
+    if(!catalog?.isAdmin)return;adminMode=!adminMode;page=adminMode?"admin-templates":"home";modal="";accountDraft=null;render();
+  });
+  const profile=document.querySelector<HTMLFormElement>("#account-profile-form");
+  profile?.addEventListener("input",()=>{const fields=new FormData(profile);accountDraft={firstName:String(fields.get("firstName")||""),householdName:String(fields.get("householdName")||"")};});
+  profile?.addEventListener("submit",async event=>{
+    event.preventDefault();if(busy)return;const fields=new FormData(profile),name=String(fields.get("firstName")||"").trim(),householdName=String(fields.get("householdName")||"").trim();
+    const error=profile.querySelector<HTMLElement>("#account-profile-error")!,button=profile.querySelector<HTMLButtonElement>("[type=submit]")!;
+    if(!name||(owner()&&!householdName)){error.textContent=accountCopy[lang].invalid;return;}
+    busy=true;button.disabled=true;
+    try{const result=await supabase!.rpc("account_profile",{payload:{firstName:name,...(owner()?{householdName}:{})}});if(result.error)throw result.error;persist(result.data);accountDraft=null;notice=accountCopy[lang].saved;render();document.querySelector<HTMLButtonElement>("#account-profile-form [type=submit]")?.focus();}
+    catch{error.textContent=accountCopy[lang].error;}finally{busy=false;button.disabled=false;}
+  });
+  const security=document.querySelector<HTMLFormElement>("#account-security-form");
+  security?.addEventListener("submit",async event=>{
+    event.preventDefault();if(accountPending)return;accountPending=true;
+    const controls=[...document.querySelectorAll<HTMLButtonElement>("dialog button")];controls.forEach(b=>b.disabled=true);
+    try{
+      const verified=await supabase!.auth.getUser();if(verified.error||verified.data.user?.id!==accountIdentity?.id)throw new Error("account_changed");
+      const emailChange=modal === "account-email";
+      if(emailChange){const email=String(new FormData(security).get("email")||"").trim();const result=await supabase!.auth.updateUser({email},{emailRedirectTo:location.origin});if(result.error)throw result.error;accountIdentity=result.data.user;}
+      else{const result=await supabase!.auth.resetPasswordForEmail(verified.data.user!.email!,{redirectTo:recoveryRedirect(location.origin,lang)});if(result.error)throw result.error;}
+      modal="";focusOrigin=null;notice=accountCopy[lang][emailChange?"emailSent":"passwordSent"];render();
+      const feedback=document.querySelector<HTMLElement>("#feedback");if(feedback){feedback.tabIndex=-1;feedback.focus({preventScroll:true});}window.scrollTo(0,0);
+    }catch{security.querySelector<HTMLElement>("#account-security-error")!.textContent=accountCopy[lang].retry;}
+    finally{accountPending=false;controls.forEach(b=>b.disabled=false);}
+  });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-motion]")
+    .forEach((button) => {
+      button.onclick = () => {
+        motionPaused = !motionPaused;
+        document.body.classList.toggle(
+          "paused",
+          motionPaused || reducedMotion.matches,
+        );
+        document
+          .querySelectorAll<HTMLButtonElement>("[data-motion]")
+          .forEach((control) => {
+            const template = document.createElement("template");
+            template.innerHTML = motionButton(
+              lang,
+              motionPaused || reducedMotion.matches,
+              reducedMotion.matches,
+            );
+            const next = template.content.firstElementChild!;
+            control.innerHTML = next.innerHTML;
+            control.setAttribute(
+              "aria-label",
+              next.getAttribute("aria-label")!,
+            );
+            control.setAttribute(
+              "aria-pressed",
+              next.getAttribute("aria-pressed")!,
+            );
+          });
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-request]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (busy || recoveryPending) return;
+        const email =
+          document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
+        modal = "recovery-request";
+        notice = "";
+        render();
+        const recoveryEmail =
+          document.querySelector<HTMLInputElement>("#recovery-email");
+        if (recoveryEmail) recoveryEmail.value = email;
+      };
+    });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-recovery-back]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (!recoveryPending) void leaveRecovery(true);
+      };
+    });
+  const recoveryForm =
+    document.querySelector<HTMLFormElement>("#recovery-form");
+  if (recoveryForm)
+    recoveryForm.onsubmit = async (event) => {
+      event.preventDefault();
       if (busy || recoveryPending) return;
-      const email = document.querySelector<HTMLInputElement>("#auth-email")?.value || "";
-      modal = "recovery-request";
-      notice = "";
-      render();
-      const recoveryEmail = document.querySelector<HTMLInputElement>("#recovery-email");
-      if (recoveryEmail) recoveryEmail.value = email;
+      const resetting = recoveryForm.dataset.intent === "recovery-reset";
+      const fields = new FormData(recoveryForm);
+      const errorNode =
+        recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
+      errorNode.textContent = "";
+      if (
+        resetting &&
+        fields.get("password") !== fields.get("confirmPassword")
+      ) {
+        errorNode.textContent = t("passwordMismatch");
+        recoveryForm
+          .querySelector<HTMLInputElement>("[name=confirmPassword]")!
+          .focus();
+        return;
+      }
+      recoveryPending = true;
+      const controls = document.querySelectorAll<HTMLButtonElement>(
+        "dialog button, #language, .public-header button",
+      );
+      controls.forEach((button) => (button.disabled = true));
+      recoveryForm.setAttribute("aria-busy", "true");
+      try {
+        if (resetting) {
+          if (!recoveryReady || !recoveryAuth)
+            throw new Error("recovery_expired");
+          const { error } = await recoveryAuth.updateUser({
+            password: String(fields.get("password")),
+          });
+          if (error) {
+            if (
+              [401, 403].includes(error.status || 0) ||
+              ["session_not_found", "refresh_token_not_found"].includes(
+                error.code || "",
+              )
+            ) {
+              recoveryReady = false;
+              modal = "recovery-expired";
+            }
+            throw error;
+          }
+          // Drop the temporary recovery session. The ordinary account session is untouched.
+          await recoveryAuth.signOut({ scope: "local" });
+          recoveryReady = false;
+          recoveryAccountEmail = "";
+          modal = "recovery-success";
+        } else {
+          const { error } = await supabase!.auth.resetPasswordForEmail(
+            String(fields.get("email")).trim(),
+            {
+              redirectTo: recoveryRedirect(location.origin, lang),
+            },
+          );
+          if (error) throw error;
+          modal = "recovery-sent";
+        }
+        render();
+      } catch {
+        if (modal === "recovery-expired") render();
+        else
+          errorNode.textContent = t(
+            resetting ? "recoveryUpdateError" : "recoveryRequestError",
+          );
+      } finally {
+        recoveryPending = false;
+        recoveryForm.removeAttribute("aria-busy");
+        controls.forEach((button) => (button.disabled = false));
+      }
+    };
+  bindTaskPicker();
+  const iconInput = document.querySelector<HTMLInputElement>("dialog [data-icon-input]");
+  const updateIcon = (value: string, syncInput = false) => {
+    document.querySelectorAll<HTMLElement>("dialog [data-icon-current], dialog .form-icon-editor .icon-glyph").forEach((current) => {
+      current.textContent = value;
+    });
+    if (syncInput && iconInput) iconInput.value = value;
+    document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.iconChoice === value));
+    });
+  };
+  document.querySelectorAll<HTMLButtonElement>("dialog [data-icon-choice]").forEach((button) => {
+    button.onclick = () => updateIcon(button.dataset.iconChoice || "", true);
+  });
+  iconInput?.addEventListener("input", (event) => {
+    // Icons hold a single user-perceived character: keep the first grapheme
+    // cluster and never fight an active IME composition.
+    if (!(event as InputEvent).isComposing) {
+      const graphemes = [
+        ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
+          iconInput.value,
+        ),
+      ];
+      if (graphemes.length > 1) iconInput.value = graphemes[0].segment;
+    }
+    updateIcon(iconInput.value);
+  });
+  document.querySelectorAll<HTMLButtonElement>("[data-icon-toggle]").forEach((button) => {
+    button.onclick = () => {
+      const panel = document.getElementById(button.getAttribute("aria-controls") || "");
+      if (!panel) return;
+      panel.hidden = !panel.hidden;
+      iconPickerOpen = !panel.hidden;
+      button.setAttribute("aria-expanded", String(!panel.hidden));
+      if (!panel.hidden) panel.querySelector<HTMLElement>("[data-icon-choice]")?.focus();
+      else button.focus();
     };
   });
-  document.querySelectorAll<HTMLButtonElement>("[data-recovery-back]").forEach(button => {
-    button.onclick = () => { if (!recoveryPending) void leaveRecovery(true); };
-  });
-  const recoveryForm = document.querySelector<HTMLFormElement>("#recovery-form");
-  if (recoveryForm) recoveryForm.onsubmit = async event => {
-    event.preventDefault();
-    if (busy || recoveryPending) return;
-    const resetting = recoveryForm.dataset.intent === "recovery-reset";
-    const fields = new FormData(recoveryForm);
-    const errorNode = recoveryForm.querySelector<HTMLElement>("[role=alert]")!;
-    errorNode.textContent = "";
-    if (resetting && fields.get("password") !== fields.get("confirmPassword")) {
-      errorNode.textContent = t("passwordMismatch");
-      recoveryForm.querySelector<HTMLInputElement>("[name=confirmPassword]")!.focus();
-      return;
-    }
-    recoveryPending = true;
-    const controls = document.querySelectorAll<HTMLButtonElement>("dialog button, #language, .public-header button");
-    controls.forEach(button => button.disabled = true);
-    recoveryForm.setAttribute("aria-busy", "true");
-    try {
-      if (resetting) {
-        if (!recoveryReady || !recoveryAuth) throw new Error("recovery_expired");
-        const { error } = await recoveryAuth.updateUser({ password: String(fields.get("password")) });
-        if (error) {
-          if ([401, 403].includes(error.status || 0) || ["session_not_found", "refresh_token_not_found"].includes(error.code || "")) {
-            recoveryReady = false;
-            modal = "recovery-expired";
-          }
-          throw error;
-        }
-        // Drop the temporary recovery session. The ordinary account session is untouched.
-        await recoveryAuth.signOut({ scope: "local" });
-        recoveryReady = false;
-        recoveryAccountEmail = "";
-        modal = "recovery-success";
-      } else {
-        const { error } = await supabase!.auth.resetPasswordForEmail(String(fields.get("email")).trim(), {
-          redirectTo: recoveryRedirect(location.origin, lang),
-        });
-        if (error) throw error;
-        modal = "recovery-sent";
-      }
-      render();
-    } catch {
-      if (modal === "recovery-expired") render();
-      else errorNode.textContent = t(resetting ? "recoveryUpdateError" : "recoveryRequestError");
-    } finally {
-      recoveryPending = false;
-      recoveryForm.removeAttribute("aria-busy");
-      controls.forEach(button => button.disabled = false);
-    }
-  };
-  bindTaskPicker();
   document
     .querySelector("#discard-invitation")
     ?.addEventListener("click", () => {
@@ -571,46 +981,6 @@ function bind() {
       render();
     });
   document
-    .querySelector<HTMLFormElement>("#house-image-form")
-    ?.addEventListener("submit", async (event) => {
-      event.preventDefault();
-      if (generatingHouse || busy) return;
-      const form = event.target as HTMLFormElement;
-      const fields = new FormData(form);
-      generatingHouse = true;
-      houseImageError = "";
-      const description = String(fields.get("description"));
-      render();
-      try {
-        await houseImageRequest({
-          description,
-          confirmed: fields.get("consent") === "on",
-          requestId: crypto.randomUUID(),
-        });
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } catch (error) {
-        const code =
-          error instanceof Error ? error.message : "generation_failed";
-        houseImageError =
-          houseImageCopy[lang][code as keyof typeof houseImageCopy.fr] ||
-          houseImageCopy[lang].generation_failed;
-        await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      } finally {
-        generatingHouse = false;
-        render();
-      }
-    });
-  document
-    .querySelector("#refresh-house-image")
-    ?.addEventListener("click", () => void refreshHouseImage().then(render));
-  document
-    .querySelector<HTMLButtonElement>("#apply-house-image")
-    ?.addEventListener("click", (event) => {
-      void applyHouseImage("apply", {
-        id: (event.currentTarget as HTMLButtonElement).dataset.imageId,
-      });
-    });
-  document
     .querySelector("#retry-household")
     ?.addEventListener("click", () => void restore());
   document
@@ -621,6 +991,7 @@ function bind() {
         editingTaskId = button.dataset.editTask!;
         if (button.closest('[role="menu"]'))
           focusOrigin = { attribute: "id", value: "add-task-button" };
+        iconPickerOpen = false;
         modal = "task-editor";
         render();
       };
@@ -630,10 +1001,22 @@ function bind() {
       (button.onclick = () => {
         if (!canConfigureTasks(state)) return;
         editingRoomId = button.dataset.editRoom!;
+        iconPickerOpen = false;
         modal = "room-editor";
         render();
       }),
   );
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-manager-member]")
+    .forEach((button) => {
+      button.onclick = () => {
+        if (!householdManager() || busy) return;
+        void action("manager-save", {
+          memberId: button.dataset.managerMember,
+          canManage: button.dataset.managerValue === "true",
+        });
+      };
+    });
   document
     .querySelectorAll<HTMLButtonElement>("[data-import-template]")
     .forEach((button) => {
@@ -668,12 +1051,11 @@ function bind() {
         } finally {
           busy = false;
         }
-        const copy = added?.tasks.find(
-          (task) => !task.archived && task.originTemplateId === model.id,
-        );
+        const copy = added ? taskImportCopy(added, model.id) : undefined;
         if (added && copy) {
           persist(added);
           editingTaskId = copy.id;
+          iconPickerOpen = false;
           modal = "task-editor";
           notice = "";
           focusOrigin = { attribute: "data-edit-task", value: copy.id };
@@ -690,6 +1072,7 @@ function bind() {
       (button.onclick = () => {
         if (!catalog?.isAdmin) return;
         editingTemplateId = button.dataset.editTemplate!;
+        iconPickerOpen = false;
         modal = "template-editor";
         render();
       }),
@@ -705,27 +1088,59 @@ function bind() {
     ["data-archive-room", "room-archive"],
     ["data-archive-task", "task-archive"],
     ["data-archive-template", "template-archive"],
+    ["data-delete-completion", "completion-delete"],
   ]) {
     document.querySelectorAll<HTMLButtonElement>(`[${attribute}]`).forEach(
       (button) =>
         (button.onclick = () => {
-          if (!confirm(roomCopy[lang].archiveConfirm)) return;
-          if (name === "template-archive")
-            void taskCatalogAction("archive", {
-              id: button.getAttribute(attribute),
-            })
-              .then((value) => {
-                catalog = value;
-                render();
-              })
-              .catch(() => {
-                notice = t("error");
-                render();
-              });
-          else void action(name, { id: button.getAttribute(attribute) });
+          // The destructive action waits for the design-system confirmation
+          // dialog instead of the native browser prompt.
+          const id = button.getAttribute(attribute)!;
+          pendingArchive = {
+            kind: name as "room-archive" | "task-archive" | "template-archive" | "completion-delete",
+            id,
+            name:
+              name === "room-archive"
+                ? label(state.rooms.find((r) => r.id === id)?.name ?? {})
+                : name === "task-archive" || name === "completion-delete"
+                  ? label(
+                      state.tasks.find((task) =>
+                        name === "completion-delete"
+                          ? task.id === state.completions.find((entry) => entry.id === id)?.taskId
+                          : task.id === id,
+                      )?.name ?? {},
+                    )
+                  : label(
+                      catalog?.templates.find((x) => x.id === id)?.name ?? {},
+                    ),
+          };
+          modal = "confirm-archive";
+          render();
         }),
     );
   }
+  const confirmArchive = () => {
+    if (!pendingArchive) return;
+    const target = pendingArchive;
+    pendingArchive = null;
+    if (modal === "confirm-archive") modal = "";
+    if (target.kind === "completion-delete")
+      void action("completion-delete", { id: target.id });
+    else if (target.kind === "template-archive")
+      void taskCatalogAction("archive", { id: target.id })
+        .then((value) => {
+          catalog = value;
+          render();
+        })
+        .catch(() => {
+          notice = t("error");
+          render();
+        });
+    else void action(target.kind, { id: target.id });
+  };
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-confirm-archive]")
+    .forEach((button) => (button.onclick = confirmArchive));
   const wireForm = (
     selector: string,
     callback: (form: HTMLFormElement) => Promise<void>,
@@ -741,6 +1156,7 @@ function bind() {
       submit.disabled = true;
       try {
         await callback(form);
+        iconPickerOpen = false;
         notice = t("saved");
         render();
       } catch {
@@ -767,6 +1183,7 @@ function bind() {
       (button.onclick = () => {
         if (!catalog?.isAdmin) return;
         editingRoomType = button.dataset.editRoomType!;
+        iconPickerOpen = false;
         modal = "room-type-editor";
         render();
       }),
@@ -822,6 +1239,7 @@ function bind() {
       catalog = await taskCatalogAction("save", {
         ...(editingTemplateId ? { id: editingTemplateId } : {}),
         name: { fr: String(f.get("fr")), en: String(f.get("en")) },
+        ...(f.has("icon") && (!editingTemplateId || iconValueChanged(form, f)) ? { icon: String(f.get("icon")) } : {}),
         presets: Object.fromEntries(
           f
             .getAll("templateTypes")
@@ -836,6 +1254,22 @@ function bind() {
     roomCopy[lang].templateError,
   );
   wireForm(
+    "#icon-editor-form",
+    async (form) => {
+      const kind = form.dataset.kind,
+        id = form.dataset.id;
+      if (!kind || !id) throw new Error("invalid_icon");
+      persist(
+        await mutate(kind === "room" ? "room-icon-save" : "task-icon-save", {
+          id,
+          icon: String(new FormData(form).get("icon") || ""),
+        }),
+      );
+      modal = "";
+    },
+    t("iconError"),
+  );
+  wireForm(
     "#room-editor-form",
     async (form) => {
       const f = new FormData(form);
@@ -845,6 +1279,7 @@ function bind() {
           ...(editingRoomId ? { id: editingRoomId } : {}),
           type: f.get("type"),
           customName: f.get("customName"),
+          ...(f.has("icon") && (!editingRoomId || iconValueChanged(form, f)) ? { icon: String(f.get("icon")) } : {}),
         }),
       );
       if (!editingRoomId) {
@@ -887,11 +1322,10 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-page]").forEach(
     (b) =>
       (b.onclick = () => {
-        page = b.dataset.page!;
-        if (page === "settings" && live)
-          void Promise.all([refreshInvitations(), refreshHouseImage()]).then(
-            render,
-          );
+        const nextPage=b.dataset.page!;
+        if(page !== nextPage)accountDraft=null;
+        page = nextPage;
+        if (page === "settings" && live) void refreshInvitationResults();
         modal = "";
         notice = "";
         render();
@@ -911,7 +1345,7 @@ function bind() {
   document.querySelectorAll<HTMLButtonElement>("[data-open]").forEach(
     (b) =>
       (b.onclick = async () => {
-        if (busy || recoveryActive || recoveryPending) return;
+        if (busy || recoveryActive || recoveryPending || accountPending) return;
         wantsInvitation = b.hasAttribute("data-auth-invitation");
         if (pendingInvite && ["signup", "auth"].includes(b.dataset.open!))
           await resolveInvitation();
@@ -919,6 +1353,10 @@ function bind() {
         if (modal === "declare") {
           selectedRoom = "";
           editingCompletionId = "";
+          declarationDetails = {};
+        }
+        if (modal === "declare-adhoc") {
+          selectedRoom = "";
           declarationDetails = {};
         }
         duplicate = false;
@@ -942,8 +1380,9 @@ function bind() {
     .forEach((b) => (b.onclick = close));
   document.querySelectorAll<HTMLButtonElement>("[data-room]").forEach(
     (b) =>
-      (b.onclick = async () => {
-        modal = `room:${b.dataset.room}`;
+      (b.onclick = () => {
+        expandedRoomId = expandedRoomId === b.dataset.room ? "" : b.dataset.room!;
+        modal = "";
         render();
       }),
   );
@@ -954,17 +1393,46 @@ function bind() {
         render();
       }),
   );
-  document.querySelectorAll<HTMLButtonElement>("[data-theme]").forEach(
-    (b) =>
-      (b.onclick = async () => {
-        void applyHouseImage("builtin", { theme: b.dataset.theme });
-      }),
-  );
   document.querySelectorAll<HTMLButtonElement>("[data-initialize]").forEach(
     (b) =>
       (b.onclick = () => {
         void action("initialize", { roomId: b.dataset.initialize });
       }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-reject-completion]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        rejectingId = b.dataset.rejectCompletion!;
+        modal = "reject";
+        render();
+      }),
+  );
+  document.querySelector("#reject-ack")?.addEventListener("click", async () => {
+    if (busy || !live) return;
+    busy = true;
+    try {
+      persist(await mutate("reject-seen", {}));
+      render();
+    } catch {
+      notice = t("error");
+      render();
+    } finally {
+      busy = false;
+    }
+  });
+  wireForm(
+    "#reject-form",
+    async (form) => {
+      persist(
+        await mutate("status", {
+          id: rejectingId,
+          status: "rejected",
+          reason: new FormData(form).get("reason"),
+        }),
+      );
+      modal = "";
+    },
+    t("rejectError"),
   );
   document.querySelectorAll<HTMLButtonElement>("[data-status]").forEach(
     (b) =>
@@ -984,10 +1452,32 @@ function bind() {
     };
     const updateTotals = () => {
       const task = state.tasks.find((task) => task.id === selectedTask)!;
-      const ids = new FormData(form).getAll("rooms").map(String),
-        total = taskTotals(state, task, ids);
+      const f = new FormData(form),
+        ids = f.getAll("rooms").map(String);
+      // Time-spent overrides (validator corrections) recompute the totals;
+      // their point sum arrives in tenths and is rounded once at the end.
+      const overridden = !!form.querySelector("[name^=override-]");
+      const total = overridden
+        ? ids.reduce(
+            (acc, id) => {
+              const cfg = configFor(task, id)!,
+                v = Number(f.get(`override-${id}`)),
+                minutes =
+                  Number.isInteger(v) && v >= 1 && v <= 1440
+                    ? v
+                    : cfg.minutes;
+              return {
+                minutes: acc.minutes + minutes,
+                points:
+                  acc.points +
+                  Math.round(roomPointTenths(cfg.difficulty, minutes)),
+              };
+            },
+            { minutes: 0, points: 0 },
+          )
+        : taskTotals(state, task, ids);
       form.querySelector("#point-preview")!.textContent =
-        `${total.points} ${t("points")}`;
+        `${overridden ? Math.round(total.points / 10) : total.points} ${t("points")}`;
       form.querySelector("#duration-preview")!.textContent =
         `${total.minutes} min`;
       form.querySelector<HTMLButtonElement>("[type=submit]")!.disabled =
@@ -1006,6 +1496,10 @@ function bind() {
           updateTotals();
         }),
     );
+    form.addEventListener("input", (event) => {
+      if ((event.target as HTMLInputElement).name?.startsWith("override-"))
+        updateTotals();
+    });
     form.querySelector("[data-select-all]")!.addEventListener("click", () => {
       const inputs = [
           ...form.querySelectorAll<HTMLInputElement>("[name=rooms]"),
@@ -1042,6 +1536,14 @@ function bind() {
         roomIds,
         performedAt: new Date(String(f.get("date"))).toISOString(),
         ...(editingCompletionId ? { id: editingCompletionId } : {}),
+        // Time spent per room, when the form offers validator overrides.
+        ...(form.querySelector("[name^=override-]")
+          ? {
+              roomMinutes: Object.fromEntries(
+                roomIds.map((rid) => [rid, Number(f.get(`override-${rid}`))]),
+              ),
+            }
+          : {}),
         confirmDuplicate: !!f.get("duplicateConfirmed"),
       };
       if (Date.parse(input.performedAt) > Date.now()) {
@@ -1093,6 +1595,128 @@ function bind() {
       }
     };
   }
+  // Unlisted-task declaration: switch between the catalog picker and the
+  // free-form form inside the declare dialog.
+  document.querySelectorAll<HTMLButtonElement>("[data-adhoc]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        modal = "declare-adhoc";
+        duplicate = false;
+        render();
+      }),
+  );
+  document.querySelectorAll<HTMLButtonElement>("[data-adhoc-back]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        // Opened from the household-tasks sections, not from the declare
+        // form: cancelling closes the dialog.
+        modal = "";
+        render();
+      }),
+  );
+  const adhocForm = document.querySelector<HTMLFormElement>(
+    "#adhoc-declare-form",
+  );
+  if (adhocForm) {
+    adhocForm.onsubmit = async (e) => {
+      e.preventDefault();
+      if (busy) return;
+      const f = new FormData(adhocForm),
+        err = adhocForm.querySelector<HTMLElement>("#form-error")!;
+      const roomIds = f.getAll("rooms").map(String);
+      if (!roomIds.length) {
+        err.textContent = t("selectRoom");
+        return;
+      }
+      const performedAt = new Date(String(f.get("date"))).toISOString();
+      if (Date.parse(performedAt) > Date.now()) {
+        err.textContent = t("future");
+        return;
+      }
+      const minutes = Number(f.get("duration"));
+      busy = true;
+      try {
+        persist(
+          await mutate("declare", {
+            requestId: crypto.randomUUID(),
+            adhocTask: { name: String(f.get("adhocName")), minutes },
+            language: lang,
+            performerId: String(f.get("performer")),
+            roomIds,
+            performedAt,
+            roomMinutes: Object.fromEntries(
+              roomIds.map((rid) => [rid, minutes]),
+            ),
+          }),
+        );
+        notice = t("saved");
+        modal = "";
+        render();
+      } catch (error) {
+        err.textContent = String((error as { message?: string })?.message).includes(
+          "duplicate",
+        )
+          ? t("duplicate")
+          : t("error");
+      } finally {
+        busy = false;
+      }
+    };
+  }
+  // History filter: switching member re-renders the list.
+  const historySelect = document.querySelector<HTMLSelectElement>(
+    "#history-member",
+  );
+  historySelect?.addEventListener("change", () => {
+    historyMember = historySelect.value;
+    render();
+    document.querySelector<HTMLSelectElement>("#history-member")?.focus();
+  });
+  const trophiesSelect = document.querySelector<HTMLSelectElement>(
+    "#trophies-member",
+  );
+  trophiesSelect?.addEventListener("change", () => {
+    trophiesMember = trophiesSelect.value;
+    render();
+    document.querySelector<HTMLSelectElement>("#trophies-member")?.focus();
+  });
+  bindPointsChart();
+  // Settings sections start collapsed; the expanded set survives re-renders.
+  document.querySelectorAll<HTMLButtonElement>("[data-fold]").forEach((b) => {
+    const id = b.dataset.fold!,
+      body = document.getElementById(id);
+    const apply = () => {
+      if (body) body.hidden = !expandedSections.has(id);
+      b.setAttribute("aria-expanded", String(expandedSections.has(id)));
+    };
+    apply();
+    b.onclick = () => {
+      if (expandedSections.has(id)) expandedSections.delete(id);
+      else expandedSections.add(id);
+      apply();
+    };
+  });
+  // Room editor: the single name field follows the chosen type's default
+  // until the member types a custom name.
+  const roomForm = document.querySelector<HTMLFormElement>("#room-editor-form");
+  if (roomForm) {
+    const typeSelect = roomForm.querySelector<HTMLSelectElement>("[name=type]"),
+      nameInput = roomForm.querySelector<HTMLInputElement>("[name=customName]");
+    if (typeSelect && nameInput) {
+      nameInput.dataset.previousDefault =
+        typeSelect.selectedOptions[0]?.dataset.name || "";
+      typeSelect.onchange = () => {
+        const option = typeSelect.selectedOptions[0];
+        if (
+          nameInput.value === nameInput.dataset.previousDefault ||
+          !nameInput.value
+        )
+          nameInput.value = option?.dataset.name || "";
+        nameInput.dataset.previousDefault = option?.dataset.name || "";
+        nameInput.required = option?.value === "custom";
+      };
+    }
+  }
   document
     .querySelectorAll<HTMLButtonElement>("[data-password-toggle]")
     .forEach((button) => {
@@ -1104,7 +1728,12 @@ function bind() {
         // Change the existing input in place: browser-managed fields stay attached.
         input.type = visible ? "text" : "password";
         button.setAttribute("aria-pressed", String(visible));
-        const labelKey = input.name === "confirmPassword" ? "confirmPassword" : input.id === "recovery-password" ? "newPassword" : "password";
+        const labelKey =
+          input.name === "confirmPassword"
+            ? "confirmPassword"
+            : input.id === "recovery-password"
+              ? "newPassword"
+              : "password";
         button.setAttribute(
           "aria-label",
           `${t(visible ? "hide" : "show")}: ${t(labelKey)}`,
@@ -1179,6 +1808,7 @@ function bind() {
         const { data, error } = result;
         if (error) throw error;
         if (data.session) {
+          accountIdentity=data.user;
           const name = String(f.get("memberName") || "").trim();
           if (
             pendingInvite &&
@@ -1190,14 +1820,20 @@ function bind() {
             try {
               await acceptPendingInvitation(name);
               render();
-            } catch {
-              invitationError = t("joinError");
+            } catch (error) {
+              invitationError =
+                error instanceof Error &&
+                error.message.includes("email_unconfirmed")
+                  ? t("joinEmailUnconfirmed")
+                  : t("joinError");
               await restore();
             }
           } else await restore();
         } else {
-          notice = t("authSent");
-          modal = "";
+          // Email confirmation required: tell the member where to activate
+          // the account instead of a transient notice.
+          signupEmail = credentials.email.trim();
+          modal = "signup-sent";
           render();
         }
       } catch {
@@ -1255,7 +1891,6 @@ function bind() {
     live = false;
     authenticated = false;
     invitations = [];
-    houseImage = null;
     catalog = null;
     state = emptyState();
     page = "home";
@@ -1263,6 +1898,44 @@ function bind() {
     modal = "";
     render();
   });
+  document
+    .querySelectorAll<HTMLButtonElement>("[data-switch-household]")
+    .forEach(
+      (b) =>
+        (b.onclick = async () => {
+          // The active household stays put; only another entry switches.
+          if (busy || b.hasAttribute("aria-current")) {
+            b.closest("details")?.removeAttribute("open");
+            return;
+          }
+          busy = true;
+          try {
+            persist(await switchHousehold(b.dataset.switchHousehold!));
+            await refreshCatalog();
+            page = "home";
+            notice = "";
+            modal = "";
+            render();
+          } catch {
+            notice = t("error");
+            render();
+          } finally {
+            busy = false;
+          }
+        }),
+    );
+  document
+    .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+    .forEach((d) =>
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        document
+          .querySelectorAll<HTMLDetailsElement>(".household-switcher")
+          .forEach((other) => {
+            if (other !== d) other.open = false;
+          });
+      }),
+    );
   document
     .querySelector<HTMLFormElement>("#setup-form")
     ?.addEventListener("submit", async (e) => {
@@ -1279,11 +1952,14 @@ function bind() {
         localStorage.removeItem("tidykinly.invitation");
         pendingInvite = "";
         persist(created);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         modal = "";
         render();
-      } catch {
-        notice = t("error");
+      } catch (error) {
+        notice =
+          error instanceof Error && error.message.includes("already_owner")
+            ? t("alreadyOwner")
+            : t("error");
         render();
       } finally {
         busy = false;
@@ -1313,7 +1989,7 @@ function bind() {
         });
         live = true;
         persist(joined);
-        await Promise.all([refreshCatalog(), refreshHouseImage()]);
+        await refreshCatalog();
         pendingInvite = "";
         invitedEmail = "";
         invitationName = "";
@@ -1325,9 +2001,13 @@ function bind() {
         notice = t("saved");
         render();
       } catch (error) {
-        form.querySelector("#join-error")!.textContent =
-          error instanceof Error && error.message.includes("rate_limited")
-            ? t("joinLimit")
+        const message = error instanceof Error ? error.message : "";
+        form.querySelector("#join-error")!.textContent = message.includes(
+          "rate_limited",
+        )
+          ? t("joinLimit")
+          : message.includes("email_unconfirmed")
+            ? t("joinEmailUnconfirmed")
             : t("joinError");
       } finally {
         busy = false;
@@ -1369,19 +2049,21 @@ function bind() {
     });
   document
     .querySelector("#refresh-invitations")
-    ?.addEventListener("click", () => void refreshInvitations().then(render));
+    ?.addEventListener("click", () => void refreshInvitationResults());
   document
-    .querySelectorAll<HTMLButtonElement>("[data-revoke-invitation]")
-    .forEach(
-      (b) =>
-        (b.onclick = () =>
-          void invitationOperation(async () => {
-            await invitationAction("revoke", {
-              id: b.dataset.revokeInvitation,
-            });
-            notice = t("saved");
-          })),
-    );
+    .querySelector("#invitation-results")
+    ?.addEventListener("click", (event) => {
+      const button = (event.target as HTMLElement).closest<HTMLButtonElement>(
+        "[data-revoke-invitation]",
+      );
+      if (!button) return;
+      void invitationOperation(async () => {
+        await invitationAction("revoke", {
+          id: button.dataset.revokeInvitation,
+        });
+        notice = t("saved");
+      });
+    });
   document
     .querySelector<HTMLFormElement>("#member-form")
     ?.addEventListener("submit", (e) => {
@@ -1410,16 +2092,26 @@ async function acceptPendingInvitation(name: string) {
   invitationError = "";
   modal = "";
   page = "home";
-  await Promise.all([refreshCatalog(), refreshHouseImage()]);
+  await refreshCatalog();
 }
 async function initializeRecovery() {
   recoveryPending = true;
   try {
-    if (!recoveryAuth || recoveryReturn.failed || !recoveryReturn.accessToken || !recoveryReturn.refreshToken) throw new Error("recovery_expired");
-    const { data, error } = await recoveryAuth.setSession({ access_token: recoveryReturn.accessToken, refresh_token: recoveryReturn.refreshToken });
+    if (
+      !recoveryAuth ||
+      recoveryReturn.failed ||
+      !recoveryReturn.accessToken ||
+      !recoveryReturn.refreshToken
+    )
+      throw new Error("recovery_expired");
+    const { data, error } = await recoveryAuth.setSession({
+      access_token: recoveryReturn.accessToken,
+      refresh_token: recoveryReturn.refreshToken,
+    });
     if (error || !data.session) throw error || new Error("recovery_expired");
     const verified = await recoveryAuth.getUser();
-    if (verified.error || !verified.data.user?.email) throw new Error("recovery_expired");
+    if (verified.error || !verified.data.user?.email)
+      throw new Error("recovery_expired");
     recoveryAccountEmail = verified.data.user.email;
     recoveryReady = true;
     modal = "recovery-reset";
@@ -1462,18 +2154,23 @@ async function restore() {
     return;
   }
   authenticated = true;
+  accountIdentity=(await supabase.auth.getUser()).data.user;
+  await refreshCatalog();
   householdFailed = false;
   try {
     const loaded = await loadHousehold();
     if (loaded) {
       state = loaded;
       live = true;
-      await Promise.all([refreshHouseImage(), refreshCatalog()]);
-      modal = "";
+      await refreshCatalog();
+      // An invitation link kept for an already-onboarded account still asks
+      // for its explicit acceptance through the join dialog.
+      modal =
+        pendingInvite && !isLegalPage(location.hash.slice(1)) ? "setup" : "";
     } else {
       live = false;
       state = emptyState();
-      if (!isLegalPage(location.hash.slice(1))) modal = "setup";
+      if (!isLegalPage(location.hash.slice(1)) && page !== "account" && !adminMode) modal = "setup";
     }
     render();
   } catch {
@@ -1491,8 +2188,8 @@ supabase?.auth.onAuthStateChange((event) => {
     householdFailed = false;
     state = emptyState();
     invitations = [];
-    houseImage = null;
     catalog = null;
+    accountIdentity=null;accountDraft=null;adminMode=false;page="home";
     modal = "";
     notice = "";
     render();
@@ -1522,7 +2219,9 @@ window.addEventListener("hashchange", () => {
   }
 });
 const callbackUrl = new URL(location.href);
-const failedOAuthFlow = recoveryActive ? null : consumeOAuthReturn(callbackUrl, sessionStorage);
+const failedOAuthFlow = recoveryActive
+  ? null
+  : consumeOAuthReturn(callbackUrl, sessionStorage);
 if (failedOAuthFlow) {
   window.history.replaceState(
     null,
@@ -1544,7 +2243,13 @@ setInterval(() => {
   if (
     authenticated &&
     !modal &&
+    page !== "account" &&
     !document.querySelector("#task-add-menu:not([hidden])")
   )
     void restore();
 }, 60000);
+
+reducedMotion.addEventListener("change", () => {
+  motionPaused = reducedMotion.matches;
+  render();
+});

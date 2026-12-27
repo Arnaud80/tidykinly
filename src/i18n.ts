@@ -4,6 +4,9 @@ export const messages = {
     onboarding: "Bienvenue chez vous",
     onboardingHelp: "Créez un foyer ou rejoignez votre famille.",
     joinHousehold: "Rejoindre un foyer",
+    households: "Mes foyers",
+    newHousehold: "Créer un foyer",
+    alreadyOwner: "Vous gérez déjà un foyer. Rejoignez plutôt un autre foyer par invitation.",
     invalidMemberName: "Indiquez votre prénom.",
     signupJoin: "Créer mon compte et rejoindre le foyer",
     signinJoin: "Se connecter et rejoindre le foyer",
@@ -12,6 +15,8 @@ export const messages = {
     joinHelp: "Ouvrez ou collez le lien reçu par e-mail.",
     joinError: "Invitation invalide, expirée ou révoquée. Utilisez l’adresse destinataire confirmée.",
     joinLimit: "Trop de tentatives. Réessayez dans 15 minutes.",
+    joinEmailUnconfirmed:
+      "Votre adresse e-mail n’est pas confirmée. Ouvrez le lien de confirmation envoyé par e-mail, puis réessayez : l’invitation et votre saisie sont conservées.",
     invitations: "Inviter dans mon foyer",
     invitationHelp: "Invitez un adulte par e-mail. Valable 7 jours.",
     sendInvitation: "Envoyer l’invitation",
@@ -43,9 +48,9 @@ export const messages = {
       "Modification réservée aux adultes habilités.",
     addTask: "Ajouter une tâche",
     editTask: "Modifier la tâche",
-    difficulty: "Difficulté (1 à 5)",
+    difficulty: "Pénibilité (1 à 3)",
     referenceDuration: "Durée de référence (minutes)",
-    cleanlinessFactor: "Impact sur la propreté (1 — Faible, 5 — Fort)",
+    cleanlinessFactor: "Impact sur la propreté (0 — Aucun, 5 — Fort)",
     cleanlinessImpactHelp: "Plus l’impact est fort, plus le retard de cette tâche fait baisser l’indicateur de propreté de la pièce.",
     recurrence: "Récurrence",
     recurring: "Récurrente",
@@ -53,9 +58,42 @@ export const messages = {
     frequencyDays: "Fréquence (jours)",
     everyDay: "Tous les jours",
     everyDays: "Tous les {days} jours",
+    freqDaily: "Quotidienne",
+    freqWeekly: "Hebdomadaire",
+    freqMonthly: "Mensuelle",
+    freqYearly: "Annuelle",
+    freqOther: "Tous les X jours",
+    freqPerDay: "fois par jour",
+    freqPerWeek: "par semaine",
+    freqPerMonth: "par mois",
+    freqPerYear: "par an",
+    freqDaysUnit: "jours",
+    timesPerDay: "{count} fois par jour",
+    timesPerWeek: "{count} fois par semaine",
+    timesPerMonth: "{count} fois par mois",
+    timesPerYear: "{count} fois par an",
+    myTasks: "Mes tâches",
+    myTrophies: "Mes trophés",
+    allMembers: "Tous",
+    signupSentTitle: "Confirmez votre adresse e-mail",
+    signupSentHelp: "Un e-mail vient d’être envoyé à {email}. Ouvrez-le et cliquez sur le lien de confirmation pour activer votre compte.",
+    adhocCta: "Tâche non répertoriée ? L’ajouter",
+    deleteTitle: "Supprimer cet élément ?",
+    editIcon: "Modifier l’icône",
+    icon: "Icône",
+    customIcon: "Icône personnalisée",
+    iconHelp: "Choisissez un emoji dans la grille ou saisissez le vôtre",
+    iconReadonly: "Seul un responsable du foyer peut modifier cette icône.",
+    iconError: "Impossible d’enregistrer l’icône. Vérifiez la valeur et vos droits.",
+    deleteCompletion: "Supprimer la réalisation",
+    deleteCompletionConfirm: "Supprimer définitivement cette réalisation ? Les points, le classement, les trophées et la propreté seront recalculés.",
+    deleted: "La réalisation a été supprimée.",
+    adhocHelp: "Cette réalisation n’apparaîtra pas dans la liste du foyer.",
+    unlistedTag: "Non répertoriée",
+    promote: "Enregistrer dans la liste",
     referencePoints: "Points de référence",
     catalogImpact:
-      "Les points enregistrés sont conservés. Un nouvel espace reste à renseigner.",
+      "Les points enregistrés sont conservés. Un nouvel espace est considéré comme entretenu le jour de son association.",
     taskSaveError:
       "Impossible d’enregistrer cette tâche. Vérifiez les champs, vos droits et votre connexion.",
     taskSaved: "La tâche a été enregistrée.",
@@ -63,7 +101,7 @@ export const messages = {
 
     familyNote: "Fait pour toute la famille ♡",
     addGarden: "Ajouter un jardin",
-    home: "Maison",
+    home: "Accueil",
     tasks: "Tâches",
     ranking: "Classement",
     history: "Historique",
@@ -72,19 +110,32 @@ export const messages = {
     headline: "Une maison qui vit bien.",
     subtitle: "Chaque petit geste fait du bien à la maison.",
     declare: "Déclarer une tâche",
+    day: "Jour",
     week: "Semaine",
     month: "Mois",
     year: "Année",
+    "12months": "12 mois",
     thisWeek: "Les contributions",
+    period: "Période",
+    pointsEvolution: "Évolution des points",
+    pointsEvolutionHelp: "Points cumulés par participant pendant la période sélectionnée. Les points provisoires sont inclus, comme dans le classement.",
+    legend: "Légende",
+    chartData: "Voir les données du graphique",
     small: "Un petit geste aujourd’hui",
     allTasks: "Les tâches du foyer",
+    noRoomTasks: "Aucune tâche configurée pour cette pièce.",
     unknown: "À renseigner",
     clean: "Propre",
     care: "À entretenir",
     dirty: "À nettoyer",
     late: "Très en retard",
-    initialized: "espaces renseignés sur",
     family: "Notre équipe",
+    householdManagers: "Responsables du foyer",
+    householdManagerHelp: "Désignez des adultes connectés comme responsables supplémentaires. Ils gèrent les tâches, les pièces et les déclarations du foyer.",
+    manager: "Responsable",
+    makeManager: "Désigner responsable",
+    revokeManager: "Retirer les droits",
+    noManagerEligible: "Aucun adulte connecté n’est éligible.",
     connect: "Se connecter",
     logout: "Se déconnecter",
     empty: "Aucune contribution pour le moment.",
@@ -92,6 +143,7 @@ export const messages = {
     performer: "Qui l’a réalisée ?",
     rooms: "Espaces concernés",
     date: "Date et heure de réalisation",
+    dueDate: "Échéance",
     duration: "Durée (minutes)",
     save: "Enregistrer",
     cancel: "Annuler",
@@ -111,18 +163,21 @@ export const messages = {
     initialize: "Vient d’être entretenu",
     initHelp:
       "Initialise les échéances à aujourd’hui, sans points ni trophées.",
-    theme: "Choisissez le thème d’illustration de votre foyer",
-    themeHelp:
-      "Un même thème pour tout le foyer.",
-    warm: "Maison chaleureuse",
-    modern: "Maison moderne",
-    modest: "Maison contemporaine",
     validate: "Valider",
     reject: "Refuser",
+    rejectHelp:
+      "Le membre sera informé du refus depuis son écran. Vous pouvez joindre un motif facultatif.",
+    refusalReason: "Motif du refus (facultatif)",
+    reasonLabel: "Motif",
+    rejectError: "Le motif ne peut pas dépasser 280 caractères.",
+    refusedNotice: "Votre déclaration a été refusée.",
+    refusedBy: "Refusée par",
+    markSeen: "J’ai compris",
     undo: "Annuler la réalisation",
     by: "Saisie par",
     for: "Réalisée par",
     noHistory: "Aucune réalisation pour le moment.",
+    timeSpent: "Temps passé (min)",
     email: "Adresse e-mail",
     show: "Afficher",
     hide: "Masquer",
@@ -164,15 +219,23 @@ export const messages = {
     adult: "Adulte sans accès",
     membersHelp:
       "Profils sans connexion personnelle.",
-    due: "À faire",
+    needNow: "À faire maintenant",
+    needLater: "A prévoir",
     noDue: "Tout est à jour !",
     trophies: "trophées",
+    trophiesNav: "Trophées",
+    trophiesTitle: "Trophées",
+    memberFilter: "Membre",
+    unknownTask: "Tâche inconnue",
+    firstTaskTrophy: "Première réalisation validée",
+    milestoneTrophy: "{count} tâches validées",
+    validatedTasks: "Palier de contribution",
+    noTrophies: "Aucun trophée pour le moment.",
     back: "Fermer",
     roomDetails: "État des espaces",
     longConfirm: "Veuillez confirmer la durée.",
     selectRoom: "Choisissez au moins un espace.",
     future: "La date doit être passée ou actuelle.",
-    newHousehold: "Bienvenue chez vous",
     authError:
       "Connexion impossible. Vérifiez vos identifiants ou réessayez.",
   },
@@ -180,6 +243,9 @@ export const messages = {
     onboarding: "Welcome home",
     onboardingHelp: "Create a household or join your family.",
     joinHousehold: "Join a household",
+    households: "My households",
+    newHousehold: "Create a household",
+    alreadyOwner: "You already manage a household. Join another one by invitation instead.",
     invalidMemberName: "Enter your first name.",
     signupJoin: "Create my account and join the household",
     signinJoin: "Sign in and join the household",
@@ -188,6 +254,8 @@ export const messages = {
     joinHelp: "Open or paste the link received by email.",
     joinError: "Invalid, expired or revoked invitation. Use the confirmed recipient address.",
     joinLimit: "Too many attempts. Try again in 15 minutes.",
+    joinEmailUnconfirmed:
+      "Your email address is not confirmed. Open the confirmation link sent by email, then try again: the invitation and your entry are kept.",
     invitations: "Invite to my household",
     invitationHelp: "Invite an adult by email. Valid for 7 days.",
     sendInvitation: "Send invitation",
@@ -218,9 +286,9 @@ export const messages = {
       "Only authorized adults can edit tasks.",
     addTask: "Add a task",
     editTask: "Edit task",
-    difficulty: "Difficulty (1 to 5)",
+    difficulty: "Effort (1 to 3)",
     referenceDuration: "Reference duration (minutes)",
-    cleanlinessFactor: "Impact on cleanliness (1 — Low, 5 — High)",
+    cleanlinessFactor: "Impact on cleanliness (0 — None, 5 — High)",
     cleanlinessImpactHelp: "The higher the impact, the more an overdue task lowers the room’s cleanliness indicator.",
     recurrence: "Recurrence",
     recurring: "Recurring",
@@ -228,9 +296,42 @@ export const messages = {
     frequencyDays: "Frequency (days)",
     everyDay: "Every day",
     everyDays: "Every {days} days",
+    freqDaily: "Daily",
+    freqWeekly: "Weekly",
+    freqMonthly: "Monthly",
+    freqYearly: "Yearly",
+    freqOther: "Every X days",
+    freqPerDay: "times a day",
+    freqPerWeek: "per week",
+    freqPerMonth: "per month",
+    freqPerYear: "per year",
+    freqDaysUnit: "days",
+    timesPerDay: "{count} times a day",
+    timesPerWeek: "{count} times a week",
+    timesPerMonth: "{count} times a month",
+    timesPerYear: "{count} times a year",
+    myTasks: "My tasks",
+    myTrophies: "My trophies",
+    allMembers: "Everyone",
+    signupSentTitle: "Confirm your email address",
+    signupSentHelp: "An email was just sent to {email}. Open it and click the confirmation link to activate your account.",
+    adhocCta: "Task not listed? Add it",
+    deleteTitle: "Delete this item?",
+    editIcon: "Edit icon",
+    icon: "Icon",
+    customIcon: "Custom icon",
+    iconHelp: "Choose an emoji from the grid or enter your own",
+    iconReadonly: "Only a household manager can change this icon.",
+    iconError: "Could not save the icon. Check the value and your permissions.",
+    deleteCompletion: "Delete completion",
+    deleteCompletionConfirm: "Permanently delete this completion? Points, ranking, trophies and cleanliness will be recalculated.",
+    deleted: "The completion has been deleted.",
+    adhocHelp: "This completion stays out of the household list.",
+    unlistedTag: "Unlisted",
+    promote: "Save to the list",
     referencePoints: "Reference points",
     catalogImpact:
-      "Recorded points stay unchanged. New spaces need an initial state.",
+      "Recorded points stay unchanged. A newly assigned space counts as maintained from that day.",
     taskSaveError:
       "Could not save this task. Check the fields, your permissions, and your connection.",
     taskSaved: "Task saved.",
@@ -247,19 +348,32 @@ export const messages = {
     headline: "A home that feels good.",
     subtitle: "Every little contribution makes a difference.",
     declare: "Log a task",
+    day: "Day",
     week: "Week",
     month: "Month",
     year: "Year",
+    "12months": "12 months",
     thisWeek: "Family contributions",
+    period: "Period",
+    pointsEvolution: "Points evolution",
+    pointsEvolutionHelp: "Cumulative points per participant during the selected period. Provisional points are included, as in the ranking.",
+    legend: "Legend",
+    chartData: "View chart data",
     small: "A little care today",
     allTasks: "Household tasks",
-    unknown: "Not set up",
+    noRoomTasks: "No tasks configured for this room.",
+    unknown: "Not assessed",
     clean: "Clean",
     care: "Needs care",
     dirty: "Needs cleaning",
     late: "Very overdue",
-    initialized: "spaces set up out of",
     family: "Our team",
+    householdManagers: "Household managers",
+    householdManagerHelp: "Designate connected adults as additional household managers. They manage household tasks, rooms and declarations.",
+    manager: "Household manager",
+    makeManager: "Designate manager",
+    revokeManager: "Revoke access",
+    noManagerEligible: "No connected adult is eligible.",
     connect: "Sign in",
     logout: "Sign out",
     empty: "No contributions yet.",
@@ -267,6 +381,7 @@ export const messages = {
     performer: "Who did it?",
     rooms: "Spaces included",
     date: "Completion date and time",
+    dueDate: "Due date",
     duration: "Duration (minutes)",
     save: "Save",
     cancel: "Cancel",
@@ -285,18 +400,21 @@ export const messages = {
     error: "Could not save. Check your input and connection.",
     initialize: "Just maintained",
     initHelp: "Starts due dates from today without points or trophies.",
-    theme: "Choose your household illustration theme",
-    themeHelp:
-      "One theme for the whole household.",
-    warm: "Warm home",
-    modern: "Modern home",
-    modest: "Contemporary home",
     validate: "Validate",
     reject: "Reject",
+    rejectHelp:
+      "The member will be notified of the rejection in their app. You can add an optional reason.",
+    refusalReason: "Rejection reason (optional)",
+    reasonLabel: "Reason",
+    rejectError: "The reason cannot exceed 280 characters.",
+    refusedNotice: "Your declaration was rejected.",
+    refusedBy: "Rejected by",
+    markSeen: "Got it",
     undo: "Cancel completion",
     by: "Logged by",
     for: "Completed by",
     noHistory: "No completions yet.",
+    timeSpent: "Time spent (min)",
     email: "Email address",
     show: "Show",
     hide: "Hide",
@@ -338,16 +456,73 @@ export const messages = {
     adult: "Adult without access",
     membersHelp:
       "Profiles without personal sign-in.",
-    due: "To do",
+    needNow: "Do it now",
+    needLater: "To plan",
     noDue: "Everything is up to date!",
     trophies: "trophies",
+    trophiesNav: "Trophies",
+    trophiesTitle: "Trophies",
+    memberFilter: "Member",
+    unknownTask: "Unknown task",
+    firstTaskTrophy: "First validated completion",
+    milestoneTrophy: "{count} validated tasks",
+    validatedTasks: "Contribution milestone",
+    noTrophies: "No trophies yet.",
     back: "Close",
     roomDetails: "Your spaces",
     longConfirm: "Please confirm the duration.",
     selectRoom: "Choose at least one space.",
     future: "Choose a date in the past or present.",
-    newHousehold: "Welcome home",
     authError:
       "Could not sign in. Check your details or try again.",
   },
 } as const;
+
+export type { FrequencyMode } from "./domain.ts";
+import { frequencyModeOf, type FrequencyMode } from "./domain.ts";
+
+// Human label for a task frequency. The stored mode and count take precedence
+// so "twice a week" style cadences display exactly; legacy data falls back to
+// the canonical day value.
+export function frequencyText(
+  days: number | null,
+  lang: Lang,
+  config?: { frequencyMode?: FrequencyMode; frequencyCount?: number },
+): string {
+  const m = messages[lang];
+  if (days === null) return m.oneOff;
+  const { mode, count } =
+    config?.frequencyMode && config.frequencyMode !== "one-off"
+      ? { mode: config.frequencyMode, count: config.frequencyCount || 1 }
+      : frequencyModeOf(days);
+  if (mode === "daily")
+    return count > 1
+      ? m.timesPerDay.replace("{count}", String(count))
+      : m.everyDay;
+  if (mode === "weekly")
+    return count > 1
+      ? m.timesPerWeek.replace("{count}", String(count))
+      : m.freqWeekly;
+  if (mode === "monthly")
+    return count > 1
+      ? m.timesPerMonth.replace("{count}", String(count))
+      : m.freqMonthly;
+  if (mode === "yearly")
+    return count > 1
+      ? m.timesPerYear.replace("{count}", String(count))
+      : m.freqYearly;
+  return m.everyDays.replace("{days}", String(days));
+}
+
+// Inverse of frequencyText: the select mode and count for an editor.
+export const frequencyMode = frequencyModeOf;
+
+export function frequencyDaysOf(mode: FrequencyMode, count: number): number | null {
+  const c = Math.max(1, Math.round(count) || 1);
+  if (mode === "one-off") return null;
+  if (mode === "daily") return 1 / c;
+  if (mode === "weekly") return 7 / c;
+  if (mode === "monthly") return 30 / c;
+  if (mode === "yearly") return 365 / c;
+  return c;
+}

@@ -1,0 +1,42 @@
+/* Shared approved UI tokens: application, reference page and design archives. */
+:root {
+  --color-ink: #183c29;
+  --color-canvas: #f7f3eb;
+  --color-surface: #fffaf3;
+  --color-accent: #df8c49;
+  --color-action: #1d572f;
+  --color-action-hover: #215f35;
+  --color-focus: #1d572f;
+  --color-muted: #526454;
+  --color-line: #d8dfce;
+  --color-sage: #e9efdf;
+  --color-clean: #236c43;
+  --color-care: #5c712b;
+  --color-dirty: #9c571b;
+  --color-late: #984531;
+  --color-danger: #984531;
+  --color-danger-hover: #7d301f;
+  --color-unknown: #69746b;
+  --button-shadow: none;
+  --radius-control: 12px;
+  --radius-card: 24px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --motion-breathe: 3.6s;
+  --motion-detail: 6s;
+  --motion-feedback: 180ms;
+  font:
+    16px/1.5 system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+  color: var(--color-ink);
+  background: var(--color-canvas);
+  color-scheme: light;
+}

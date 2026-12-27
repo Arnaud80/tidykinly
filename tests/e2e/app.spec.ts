@@ -1,4 +1,4 @@
-import { test, expect, signIn } from "./fixtures.ts";
+import { test, expect, signIn, expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 const sql = (input: string) => {
@@ -22,21 +22,32 @@ const sql = (input: string) => {
 };
 for (const lang of ["fr", "en"] as const) {
   const en = lang === "en";
-  test(`${lang}: room-first selection, automatic totals, correction and cancellation`, async ({
+  test(`${lang}: room-first selection, automatic totals, correction and cancellation`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
-    await page.locator("[data-room=living]").click();
-    await page.getByRole("dialog").locator("[data-task=vacuum]").click();
+    await expect(page.locator(".room-action")).toHaveCount(0);
+    await page.locator('[data-room="living"] .cleanliness-room-name strong').click();
+    await expect(page.locator("#room-details-living")).toBeVisible();
+    const taskAction = page.locator("#room-details-living .task-action-card").first();
+    await expect(taskAction).toBeVisible();
+    expect(await taskAction.evaluate((element) => element.tagName)).toBe("BUTTON");
+    await expect(taskAction).toContainText("%");
+    await expect(page.locator("#room-details-living")).toContainText(
+      en ? "Due date" : "Échéance",
+    );
+    await expect(page.locator("#room-details-living .execution-need")).toHaveCount(0);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.locator("#room-details-living [data-task=vacuum] .task-copy").click();
     const d = page.getByRole("dialog");
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(1);
     await expect(d.locator("#point-preview")).toHaveText(
-      en ? "30 points" : "30 points",
+      en ? "15 points" : "15 points",
     );
     await d.locator("[data-select-all]").click();
     await expect(d.locator("[name=rooms]:checked")).toHaveCount(2);
     await expect(d.locator("#duration-preview")).toHaveText("20 min");
-    await expect(d.locator("#point-preview")).toHaveText("60 points");
+    await expect(d.locator("#point-preview")).toHaveText("30 points");
     await d
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
@@ -48,9 +59,9 @@ for (const lang of ["fr", "en"] as const) {
     await d
       .getByRole("button", { name: en ? "Save" : "Enregistrer", exact: true })
       .click();
-    await expect(page.locator(".history-entry .points")).toHaveText("30 pts");
+    await expect(page.locator(".history-entry .points")).toHaveText("15 pts");
   });
-  test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`, async ({
+  test(`${lang}: compact settings, bounded sliders, grouped changes and individual override`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
@@ -60,14 +71,17 @@ for (const lang of ["fr", "en"] as const) {
         exact: true,
       })
       .click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     const d = page.getByRole("dialog");
     await expect(d.locator("details[open]")).toHaveCount(0);
     const slider = d.locator("[name=bulk-difficulty]");
+    await expect(slider).toHaveAccessibleDescription(en ? /Easy .*Moderate .*Hard/ : /Facile .*Moyen .*Difficile/);
+    await expect(d.locator(".rating-control + #bulk-effort-help")).toBeVisible();
     await slider.focus();
     await page.keyboard.press("End");
     await page.keyboard.press("ArrowRight");
-    await expect(slider).toHaveValue("5");
+    await expect(slider).toHaveValue("3");
     await d.locator("[name=bulk-minutes]").fill("12");
     await d.locator("[data-apply-group]").click();
     await d.locator("[data-room-config=living] summary").click();
@@ -82,17 +96,18 @@ for (const lang of ["fr", "en"] as const) {
         exact: true,
       })
       .click();
+    await expandAllFolds(page);
     await page.locator("[data-edit-task=vacuum]").click();
     await d.locator("[data-room-config=living] summary").click();
     await expect(d.locator("[name=room-living-minutes]")).toHaveValue("7");
-    await expect(d.locator("[name=room-living-difficulty]")).toHaveValue("5");
+    await expect(d.locator("[name=room-living-difficulty]")).toHaveValue("3");
     await page.keyboard.press("Escape");
     await page
       .getByRole("button", { name: en ? "Tasks" : "Tâches", exact: true })
       .click();
     await page.locator("[data-task=vacuum]").click();
     await d.locator("[data-select-all]").click();
-    await expect(d.locator("#point-preview")).toHaveText("95 points");
+    await expect(d.locator("#point-preview")).toHaveText("29 points");
     await expect(page.locator("body")).not.toHaveJSProperty("scrollWidth", 0);
     expect(
       await page.evaluate(
@@ -103,7 +118,7 @@ for (const lang of ["fr", "en"] as const) {
       path: `/tmp/tidykinly-completion-${lang}-${page.viewportSize()!.width}.png`,
     });
   });
-  test(`${lang}: catalog copy, private task, repeated/custom rooms and archival`, async ({
+  test(`${lang}: catalog copy, private task, repeated/custom rooms and archival`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }) => {
     if (en) await page.locator("#language").click();
@@ -136,6 +151,7 @@ for (const lang of ["fr", "en"] as const) {
     await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
     await page.reload();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
     await expect(page.locator(".catalog-list")).not.toContainText(
       "Unsaved edit",
@@ -184,20 +200,30 @@ for (const lang of ["fr", "en"] as const) {
       path: `/tmp/tidykinly-room-saved-no-dialog-${lang}-${page.viewportSize()!.width}.png`,
     });
     const last = page.locator("[data-archive-room]").last();
-    page.once("dialog", (d) => d.accept());
     await last.click();
+    // The design-system confirmation dialog replaces the native prompt.
+    await page
+      .getByRole("dialog")
+      .getByRole("button", {
+        name: en ? "Delete" : "Supprimer",
+        exact: true,
+      })
+      .click();
     await expect(page.locator(".room-setting-row")).toHaveCount(6);
   });
 }
 test("declaration for a child is immediately validated and cancellation removes points", async ({
   page,
 }) => {
+  await page.locator("[data-page=tasks]").click();
   await page.locator("[data-task=vacuum]").first().click();
   const d = page.getByRole("dialog");
   await d.locator("[data-select-all]").click();
   await d.locator("[name=performer]").selectOption({ label: "Léa" });
   await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
   await page.getByRole("button", { name: "Historique", exact: true }).click();
+  // The declaration is performed by Léa: show the whole household history.
+  await page.locator("#history-member").selectOption("all");
   await expect(page.locator(".history-entry")).toContainText("Validée");
   await page.locator("[data-status=cancelled]").click();
   await expect(page.locator(".history-entry")).toContainText("Annulée");
@@ -219,7 +245,7 @@ test("administrator publishes a template and defaults, household copies remain i
   const userId = login.data.user!.id;
   sql(`insert into private.site_administrators values('${userId}');`);
   await page.reload();
-  await page.getByRole("button", { name: "Paramètres", exact: true }).click();
+  await page.locator("[data-admin-toggle]").click();
   await page.locator('[data-edit-template=""]').click();
   const d = page.getByRole("dialog");
   await d.locator("[name=fr]").fill("Modèle de recette");
@@ -233,12 +259,16 @@ test("administrator publishes a template and defaults, household copies remain i
     await client.rpc("task_catalog", { action: "list", payload: {} })
   ).data.templates.find((x: any) => x.name.en === "Acceptance template");
   try {
+    await page.locator("[data-admin-toggle]").click();
+    await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     await page.locator("#add-task-button").click();
     await page.locator(`[data-import-template="${model.id}"]`).click();
     await expect(
       d.getByRole("heading", { name: "Modifier la tâche", exact: true }),
     ).toBeVisible();
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await page.locator("[data-admin-toggle]").click();
     await page.locator(`[data-edit-template="${model.id}"]`).click();
     await d.locator("[name=fr]").fill("Modèle renommé");
     await d.getByRole("button", { name: "Enregistrer", exact: true }).click();
@@ -252,6 +282,57 @@ test("administrator publishes a template and defaults, household copies remain i
     await client.auth.signOut();
   }
 });
+test("security-review copy allows import and is cleared by an explicit save", async ({
+  page,
+  connectedHousehold,
+}) => {
+  const client = createClient(
+    process.env.VITE_SUPABASE_URL!,
+    process.env.VITE_SUPABASE_PUBLISHABLE_KEY!,
+    { auth: { persistSession: false, autoRefreshToken: false } },
+  );
+  const login = await client.auth.signInWithPassword({
+    email: connectedHousehold.ownerEmail,
+    password: connectedHousehold.password,
+  });
+  expect(login.error).toBeNull();
+  try {
+    const initial = (await client.rpc("household_snapshot")).data;
+    sql(`update private.households h set state=jsonb_set(h.state,'{tasks}',(
+      select jsonb_agg(case when t->>'id'='vacuum' then t||'{"originTemplateId":"windows","suggestedPresets":"bad","icon":"❌","securityReview":true,"needsReview":true}'::jsonb else t end)
+      from jsonb_array_elements(h.state->'tasks') t)) where h.id='${initial.householdId}'`);
+    await page.reload();
+    await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
+    await page.locator("#add-task-button").click();
+    const importButton = page.locator("[data-import-template=windows]");
+    await expect(importButton).toBeEnabled();
+    await importButton.click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.locator("[name=taskName]")).toHaveValue("Nettoyer les vitres");
+    await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+
+    await expandAllFolds(page);
+    await expect(page.locator(".catalog-list")).toContainText("Réglages migrés : à vérifier");
+    await page.locator("[data-edit-task=vacuum]").click();
+    await dialog.getByRole("button", { name: "Enregistrer", exact: true }).click();
+    await expect(dialog).not.toBeVisible();
+    const after = (await client.rpc("household_snapshot")).data;
+    const reviewed = after.tasks.find((task: any) => task.id === "vacuum");
+    expect(reviewed.originTemplateId).toBeUndefined();
+    expect(reviewed.suggestedPresets).toBeUndefined();
+    expect(reviewed.icon).toBeUndefined();
+    expect(reviewed.securityReview).toBeUndefined();
+    expect(reviewed.needsReview).toBe(false);
+    expect(after.tasks.some((task: any) =>
+      task.id !== "vacuum" && !task.securityReview && task.originTemplateId === "windows",
+    )).toBe(true);
+  } finally {
+    await client.auth.signOut();
+  }
+});
+
 test("unauthorized adults can read catalogs but cannot configure rooms or tasks", async ({
   page,
   connectedHousehold,
@@ -277,7 +358,7 @@ test("unauthorized adults can read catalogs but cannot configure rooms or tasks"
     page.getByRole("heading", { name: "Tâches du foyer", exact: true }),
   ).toBeVisible();
 });
-test("concurrent room additions enforce a household-wide ten-room limit", async ({
+test("concurrent room additions enforce a household-wide twenty-room limit", async ({
   connectedHousehold,
 }) => {
   const options = { auth: { persistSession: false, autoRefreshToken: false } };
@@ -305,7 +386,7 @@ test("concurrent room additions enforce a household-wide ten-room limit", async 
       );
   }
   try {
-    for (let i = 0; i < 4; i++)
+    for (let i = 0; i < 14; i++)
       expect(
         (
           await clients[0].rpc("household_action", {
@@ -327,7 +408,7 @@ test("concurrent room additions enforce a household-wide ten-room limit", async 
       "room_limit",
     );
     const snapshot = (await clients[0].rpc("household_snapshot")).data;
-    expect(snapshot.rooms.filter((r: any) => !r.archived)).toHaveLength(10);
+    expect(snapshot.rooms.filter((r: any) => !r.archived)).toHaveLength(20);
   } finally {
     for (const c of clients) await c.auth.signOut();
   }
@@ -337,6 +418,7 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   page,
 }) => {
   await page.locator("[data-page=settings]").click();
+  await expandAllFolds(page);
   const endpoint = "**/rest/v1/rpc/household_action";
   await page.route(endpoint, async (route) => {
     if (route.request().postDataJSON().action !== "task-import")
@@ -379,17 +461,18 @@ test("catalog import retries errors and opens the saved copy after a lost respon
   await expect(
     page
       .locator(".catalog-list")
-      .getByRole("heading", { name: "Vitres adaptées", exact: true }),
+      .getByRole("heading", { name: /Vitres adaptées/ }),
   ).toHaveCount(1);
   await expect(page.locator("[data-import-template=windows]")).toBeDisabled();
 });
 
 for (const lang of ["fr", "en"] as const)
-  test(`${lang}: unified task dropdown supports keyboard, dismissal and custom creation`, async ({
+  test(`${lang}: unified task dropdown supports keyboard, dismissal and custom creation`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
   }, info) => {
     if (lang === "en") await page.locator("#language").click();
     await page.locator("[data-page=settings]").click();
+    await expandAllFolds(page);
     const trigger = page.getByRole("button", {
       name: lang === "fr" ? "Ajouter une tâche" : "Add a task",
       exact: true,
@@ -445,4 +528,61 @@ for (const lang of ["fr", "en"] as const)
     ).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.locator("#add-task-button")).toBeFocused();
+  });
+
+for (const language of ["fr", "en"])
+  test(`${language}: late invitation refresh preserves the attached task editor`, { tag: language === 'en' ? '@en-flow' : [] }, async ({
+    page,
+  }) => {
+    if (language === "en") await page.locator("#language").click();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/rest/v1/rpc/household_invitation", async (route) => {
+      if (route.request().postDataJSON().action !== "list")
+        return route.continue();
+      const response = await route.fetch();
+      await gate;
+      await route.fulfill({ response });
+    });
+    try {
+      const requested = page.waitForRequest((request) =>
+        request.url().endsWith("/rpc/household_invitation"),
+      );
+      await page.locator('[data-page="settings"]').click();
+      await expandAllFolds(page);
+      await requested;
+      await page.locator("[data-edit-task=vacuum]").click();
+      const editor = page.locator("#task-editor-form");
+      const original = await editor.elementHandle();
+      const slider = editor.locator("[name=bulk-difficulty]");
+      await slider.focus();
+      await page.keyboard.press("End");
+      await expect(slider).toHaveValue("3");
+      await editor.locator("[name=bulk-minutes]").fill("12");
+      const response = page.waitForResponse((response) =>
+        response.url().endsWith("/rpc/household_invitation"),
+      );
+      release();
+      await (await response).finished();
+      // Let the response handler and its rendering microtasks run before checking attachment.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
+      expect(await original!.evaluate((node) => node.isConnected)).toBe(true);
+      await expect(slider).toHaveValue("3");
+      await expect(editor.locator("[name=bulk-minutes]")).toHaveValue("12");
+      await editor.locator("[data-apply-group]").click();
+      await editor.locator("[type=submit]").click();
+      await expect(page.getByRole("dialog")).not.toBeVisible();
+      await page.locator("[data-edit-task=vacuum]").click();
+      await page.locator("[data-room-config=living] summary").click();
+      await expect(page.locator("[name=room-living-difficulty]")).toHaveValue(
+        "3",
+      );
+    } finally {
+      release();
+    }
   });

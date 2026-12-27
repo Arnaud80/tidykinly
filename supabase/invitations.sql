@@ -28,9 +28,10 @@ declare m private.memberships; inv private.household_invites; s jsonb; token tex
 begin
  if auth.uid() is null then raise exception 'unauthenticated'; end if;
  perform pg_advisory_xact_lock(hashtextextended(auth.uid()::text,0));
- select * into m from private.memberships where user_id=auth.uid();
+ select * into m from private.active_membership();
  if action='join' then
-  if m.id is not null then raise exception 'already_member'; end if;
+  -- Multi-household memberships are allowed: an account may keep its own
+  -- household and join others. The joined household becomes the active one.
   if coalesce(length(trim(payload->>'memberName')),0) not between 1 and 60 then raise exception 'invalid_name'; end if;
   select lower(email) into address from auth.users where id=auth.uid() and email_confirmed_at is not null;
   if address is null then raise exception 'email_unconfirmed'; end if;
@@ -51,10 +52,12 @@ begin
      (inv.kind='email' and inv.email<>address) then return jsonb_build_object('error','invalid_invitation'); end if;
   mid=gen_random_uuid();
   insert into private.memberships(id,household_id,user_id,role) values(mid,inv.household_id,auth.uid(),'adult');
-  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','adult','canValidate',false,'avatar',upper(left(trim(payload->>'memberName'),1)))));
+  insert into private.user_settings(user_id,active_household_id) values(auth.uid(),inv.household_id)
+   on conflict(user_id) do update set active_household_id=excluded.active_household_id;
+  s=jsonb_set(s,'{members}',(s->'members')||jsonb_build_array(jsonb_build_object('id',mid,'name',trim(payload->>'memberName'),'role','adult','canValidate',false,'canAdmin',false,'accountLinked',true,'avatar',upper(left(trim(payload->>'memberName'),1)))));
   update private.households set state=s where id=inv.household_id;
   if inv.kind='email' then update private.household_invites set accepted_by=auth.uid(),accepted_at=now() where id=inv.id; end if;
-  return s||jsonb_build_object('currentMemberId',mid,'canConfigureTasks',false);
+  return s||jsonb_build_object('households',private.my_households(),'currentMemberId',mid,'canConfigureTasks',false);
  end if;
  if m.id is null or m.role<>'owner' then raise exception 'forbidden'; end if;
  select state into s from private.households where id=m.household_id for update;
@@ -119,8 +122,9 @@ create or replace function private.invitation_issue(owner_id uuid,address text) 
 language plpgsql security definer set search_path='' as $$
 declare m private.memberships; s jsonb; inv private.household_invites; token text;
 begin
- select * into m from private.memberships where user_id=owner_id;
- if m.id is null or m.role<>'owner' then raise exception 'forbidden'; end if;
+ -- Owner operations always target the account's owned household (at most one).
+ select * into m from private.memberships where user_id=owner_id and role='owner';
+ if m.id is null then raise exception 'forbidden'; end if;
  select state into s from private.households where id=m.household_id for update;
  address=lower(trim(address));
  if address is null or length(address)>254 or address !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then raise exception 'invalid_email'; end if;

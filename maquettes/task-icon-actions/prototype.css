@@ -1,0 +1,133 @@
+@import url("../../src/ui/tokens.css");
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input, select { font: inherit; }
+button { min-height: 44px; cursor: pointer; box-shadow: none; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.prototype-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px 5%;
+  border-bottom: 1px solid var(--color-line);
+}
+.brand { color: var(--color-ink); font-size: 26px; font-weight: 750; text-decoration: none; }
+.badge, .eyebrow { color: var(--color-muted); font-size: 13px; }
+.badge { padding: 4px 10px; border-radius: 999px; background: var(--color-sage); }
+#language { margin-left: auto; }
+main { width: min(1060px, 92%); margin: 0 auto; padding: 32px 0 64px; }
+h1 { margin: 8px 0 12px; font-size: clamp(28px, 4vw, 40px); line-height: 1.15; }
+h2 { margin: 4px 0 12px; font-size: 23px; }
+h3 { margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+p { margin: 8px 0 16px; }
+.intro { max-width: 760px; color: var(--color-muted); }
+.prototype-help { padding: 12px 16px; border-radius: var(--radius-control); background: var(--color-sage); font-size: 14px; }
+.settings-section { margin-top: 28px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--color-line); border-radius: var(--radius-card); background: var(--color-surface); }
+.settings-list { display: grid; }
+.settings-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--color-line);
+}
+.settings-item:first-child { border-top: 0; }
+.item-copy { min-width: 0; }
+.item-copy p { margin: 4px 0 0; color: var(--color-muted); font-size: 14px; }
+.item-actions { display: flex; align-self: start; flex: 0 0 auto; gap: 8px; }
+.action-icon, .customize-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.action-icon:hover, .customize-icon:hover { border-color: var(--color-action); background: var(--color-sage); }
+.action-icon svg { width: 20px; height: 20px; }
+.action-icon.delete:hover { color: var(--color-danger); border-color: var(--color-danger); }
+.customize-icon { position: relative; width: 48px; }
+.icon-glyph { font-size: 26px; line-height: 1; transition: filter var(--motion-feedback), opacity var(--motion-feedback); }
+.icon-pencil {
+  position: absolute;
+  inset: auto 2px 2px auto;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border-radius: 50%;
+  color: var(--color-action);
+  background: var(--color-surface);
+  opacity: 1;
+  pointer-events: none;
+  transition: opacity var(--motion-feedback);
+}
+.icon-pencil svg { width: 12px; height: 12px; }
+.customize-icon:hover .icon-glyph, .customize-icon:focus-visible .icon-glyph, .customize-icon:active .icon-glyph { filter: grayscale(1); opacity: .3; }
+#notice:not(:empty) { margin-top: 20px; padding: 12px 16px; border-radius: var(--radius-control); background: var(--color-sage); }
+dialog {
+  width: min(640px, calc(100% - 32px));
+  max-height: 90dvh;
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+dialog::backdrop { background: #183c2966; }
+dialog form { display: grid; gap: 16px; }
+dialog label { display: grid; gap: 6px; font-weight: 650; }
+dialog input, dialog select, #language, .dialog-actions button {
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-control);
+  color: var(--color-ink);
+  background: var(--color-surface);
+}
+.form-icon-editor { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: var(--radius-control); background: var(--color-sage); }
+.form-icon-editor .customize-icon { width: 54px; height: 50px; background: var(--color-surface); }
+.form-icon-copy { display: grid; gap: 3px; }
+.form-icon-copy strong { font-size: 15px; }
+.form-icon-copy small { color: var(--color-muted); }
+.icon-picker { padding-top: 4px; }
+.icon-picker-current { display: none; }
+.icon-picker-grid { display: grid; grid-template-columns: repeat(6, minmax(44px, 1fr)); gap: 7px; margin: 10px 0 16px; }
+.icon-picker-grid button { min-width: 44px; padding: 5px; border: 1px solid var(--color-line); border-radius: var(--radius-control); background: var(--color-surface); font-size: 24px; }
+.icon-picker-grid button[aria-pressed="true"] { border-color: var(--color-action); background: var(--color-sage); }
+.icon-picker input { width: 100%; margin-top: 6px; font-size: 22px; text-align: center; }
+.icon-picker .muted, .muted { color: var(--color-muted); font-size: 13px; font-weight: 400; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.dialog-actions .primary { color: #fff; border-color: var(--color-action); background: var(--color-action); }
+.dialog-actions .danger { color: #fff; border-color: var(--color-danger); background: var(--color-danger); }
+@media (hover: none), (pointer: coarse) {
+  .customize-icon .icon-glyph { filter: none; opacity: 1; }
+  .customize-icon:active .icon-glyph { filter: grayscale(1); opacity: .3; }
+}
+@media (max-width: 600px) {
+  .prototype-header { padding: 14px 16px; gap: 10px; }
+  #language { margin-left: 0; }
+  main { width: calc(100% - 32px); padding-top: 24px; }
+  .settings-item { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; }
+  .item-actions { gap: 4px; }
+  .icon-picker-grid { grid-template-columns: repeat(6, minmax(40px, 1fr)); gap: 5px; }
+  .icon-picker-grid button { min-width: 40px; }
+  dialog { padding: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; }
+}

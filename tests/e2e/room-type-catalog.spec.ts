@@ -1,4 +1,4 @@
-import { test, expect } from "./fixtures.ts";
+import { test, expect, expandAllFolds } from "./fixtures.ts";
 import { createClient } from "@supabase/supabase-js";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
@@ -22,7 +22,7 @@ const sql = (input: string) => {
   expect(result.status, result.stderr).toBe(0);
 };
 for (const lang of ["fr", "en"] as const)
-  test(`${lang}: administrator manages room suggestions without changing household copies`, async ({
+  test(`${lang}: administrator manages room suggestions without changing household copies`, { tag: lang === 'en' ? '@en-flow' : [] }, async ({
     page,
     connectedHousehold,
   }, info) => {
@@ -45,15 +45,19 @@ for (const lang of ["fr", "en"] as const)
         en: "Acceptance room " + suffix,
       },
       renamed = { fr: "Bureau " + suffix, en: "Office " + suffix };
+    const userSettings=async()=>{if(await page.locator("[data-admin-toggle]").getAttribute("aria-pressed")==="true")await page.locator("[data-admin-toggle]").click();await page.locator("[data-page=settings]").click();await expandAllFolds(page);};
+    const adminSection=async(section:string)=>{if(await page.locator("[data-admin-toggle]").getAttribute("aria-pressed")==="false")await page.locator("[data-admin-toggle]").click();await page.locator(`[data-page=${section}]`).click();};
     let typeId = "";
     try {
       await page.reload();
+    await page.locator("[data-admin-toggle]").click();
+    await page.locator("[data-page=admin-rooms]").click();
       if (lang === "en") await page.locator("#language").click();
-      await page.locator("[data-page=settings]").click();
       const d = page.getByRole("dialog");
       await page.locator('[data-edit-room-type=""]').click();
       await d.locator("[name=fr]").fill(initial.fr);
       await d.locator("[name=en]").fill(initial.en);
+      await d.locator("[data-icon-toggle]").click();
       await d.locator("[name=icon]").fill("💼");
       await d.locator("[type=submit]").click();
       await expect(d).toHaveCount(0);
@@ -63,6 +67,7 @@ for (const lang of ["fr", "en"] as const)
       typeId = catalog.roomTypes.find(
         (t: any) => t.name.fr === initial.fr,
       ).type;
+      await userSettings();
       await page.locator('[data-edit-room=""]').click();
       await d.locator("[name=type]").selectOption(typeId);
       await d.locator("[type=submit]").click();
@@ -70,21 +75,26 @@ for (const lang of ["fr", "en"] as const)
       await expect(page.locator("#room-suggestions-form")).toHaveCount(0);
       const state = (await client.rpc("household_snapshot")).data,
         room = state.rooms.find((r: any) => r.type === typeId);
+      await adminSection("admin-rooms");
       await page.locator(`[data-edit-room-type="${typeId}"]`).click();
       await d.locator("[name=fr]").fill(renamed.fr);
       await d.locator("[name=en]").fill(renamed.en);
+      await d.locator("[data-icon-toggle]").click();
       await d.locator("[name=icon]").fill("🖥️");
       await d.locator("[type=submit]").click();
+      await userSettings();
       await expect(
         page
           .locator(`[data-edit-room="${room.id}"]`)
           .locator("..")
           .locator(".."),
       ).toContainText(initial[lang]);
+      await adminSection("admin-rooms");
       await page.locator(`[data-toggle-room-type="${typeId}"]`).click();
       await expect(
         page.locator(`[data-toggle-room-type="${typeId}"]`),
-      ).toHaveText(lang === "fr" ? "Réactiver" : "Restore");
+      ).toHaveAttribute("aria-label", lang === "fr" ? `Réactiver : ${renamed.fr}` : `Restore : ${renamed.en}`);
+      await userSettings();
       await page.locator('[data-edit-room=""]').click();
       await expect(
         d.locator(`[name=type] option[value="${typeId}"]`),
@@ -95,23 +105,28 @@ for (const lang of ["fr", "en"] as const)
       await d.locator("[name=customName]").fill("My room");
       await d.locator("[type=submit]").click();
       await expect(d).toHaveCount(0);
+      await adminSection("admin-templates");
       await page.locator('[data-edit-template=""]').click();
       await expect(
         d.locator(`[name=templateTypes][value="${typeId}"]`),
       ).toHaveCount(0);
       await page.keyboard.press("Escape");
+      await adminSection("admin-rooms");
       await page.locator(`[data-toggle-room-type="${typeId}"]`).click();
       await expect(
         page.locator(`[data-toggle-room-type="${typeId}"]`),
-      ).toHaveText(lang === "fr" ? "Masquer" : "Hide");
+      ).toHaveAttribute("aria-label", lang === "fr" ? `Masquer : ${renamed.fr}` : `Hide : ${renamed.en}`);
+      await adminSection("admin-templates");
       await page.locator('[data-edit-template=""]').click();
       await expect(
         d.locator(`[name=templateTypes][value="${typeId}"]`),
       ).toBeVisible();
       await page.keyboard.press("Escape");
+      await adminSection("admin-rooms");
       await expect(
         page.locator("[data-toggle-room-type=custom]"),
       ).toBeDisabled();
+      await adminSection("admin-rooms");
       await page.locator(`[data-edit-room-type="${typeId}"]`).click();
       await page.screenshot({
         path: `/tmp/tidykinly-room-type-${lang}-${info.project.name}.png`,

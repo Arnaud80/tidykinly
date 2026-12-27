@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { normalizeInvitationError } from "./invitation-error.ts";
 import { readRecoveryReturn } from "./password-recovery.ts";
 import type { State } from "./domain.ts";
 const env = (import.meta as unknown as { env: Record<string, string> }).env;
@@ -35,6 +36,15 @@ export async function mutate(action: string, payload: unknown): Promise<State> {
   if (error) throw error;
   return data as State;
 }
+// The server keeps the account's active household; switching re-selects it.
+export async function switchHousehold(householdId: string): Promise<State> {
+  if (!supabase) throw new Error("not_configured");
+  const { data, error } = await supabase.rpc("household_switch", {
+    hid: householdId,
+  });
+  if (error) throw error;
+  return data as State;
+}
 
 export type Invitation = {
   id: string;
@@ -53,7 +63,7 @@ export async function invitationAction<T>(
     action,
     payload,
   });
-  if (error) throw error;
+  if (error) throw normalizeInvitationError(error);
   if (data?.error) throw new Error(data.error);
   return data as T;
 }
@@ -72,44 +82,6 @@ export async function sendInvitation(email: string, language: string) {
     throw new Error(
       response.status === 503 ? "mail_unavailable" : "mail_failed",
     );
-}
-
-export type HouseImageStatus = {
-  owner: boolean;
-  enabled: boolean;
-  activeId: string | null;
-  activeUrl: string | null;
-  candidate: { id: string; status: "pending" | "ready" | "failed" } | null;
-  previewUrl: string | null;
-  nextAt: string | null;
-};
-export async function houseImageRequest(
-  payload?: unknown,
-): Promise<HouseImageStatus & { status?: string }> {
-  const { data } = await supabase!.auth.getSession();
-  if (!data.session) throw new Error("unauthenticated");
-  const response = await fetch("/api/house-images", {
-    method: payload ? "POST" : "GET",
-    headers: {
-      Authorization: `Bearer ${data.session.access_token}`,
-      ...(payload ? { "Content-Type": "application/json" } : {}),
-    },
-    ...(payload ? { body: JSON.stringify(payload) } : {}),
-  });
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "generation_failed");
-  return result;
-}
-export async function houseImageAction(
-  action: string,
-  payload: unknown,
-): Promise<State> {
-  const { data, error } = await supabase!.rpc("house_image_action", {
-    action,
-    payload,
-  });
-  if (error) throw error;
-  return data as State;
 }
 
 export async function taskCatalogAction(

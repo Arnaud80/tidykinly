@@ -1,6 +1,12 @@
-# Tidykinly — 0.12.0
+# Tidykinly — 0.22.6
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
+
+## License
+
+Copyright (C) 2026 Arnaud DUHAMEL. All rights reserved.
+
+Tidykinly is free software released under the **GNU Affero General Public License v3.0** (AGPL-3.0): you can use, study, modify and share it, and any modified version distributed or offered as a network service must release its source code under the same license. See [LICENSE](LICENSE) for the full text and [CONTRIBUTING.md](CONTRIBUTING.md) for development setup.
 
 ## Environments
 
@@ -11,30 +17,101 @@ A responsive French-English family home-care application built with TypeScript, 
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
 
+## Independent room and task icons — 0.22.6
+
+The 0.22.6 release fixes a display bug reported in owner testing: changing a room's icon appeared to apply it to every task. The server always stored icons independently (`room-icon-save` and `task-icon-save` in `supabase/schema.sql` update only the targeted record, and `task-import` copies the template's icon), but four client-side render paths fell back to the first assigned room's icon whenever a task had no icon of its own: `taskIcon` (`src/main.ts`, used by the Tasks page cards, the room details on Home and the History entries), the legacy icon-editor dialog prefill (`src/main.ts`), the settings task list (`src/catalog.ts` `taskCatalog`) and the task editor prefill (`src/catalog.ts` `taskEditor`). Seed and demo tasks carry no icon, so every one of them mirrored its room's icon. The fallback is removed in all four places: a task without its own icon now shows the neutral task default `🧹` (the same default the template list and template editor already use), and a room keeps its own icon everywhere. Verification (targeted only; the full TNR stays with `Quality` after an explicit preproduction request): new e2e regression test `room and task icons stay independent` in `tests/e2e/icon-actions.spec.ts` (a task without icon shows `🧹` and keeps it across two room icon changes; a task with its own `🚀` icon keeps it while the room icon changes again; the room card shows each new room icon), the full `icon-actions` spec green on desktop and mobile (10/10), the `app`, `household-iteration` and `room-type-catalog` specs green (48/48), 100 unit tests and `npm run build` green. No SQL migration, no localized copy change. Version 0.22.6 is aligned in `package.json` and `package-lock.json` (`src/version.ts` exposes it). Local fix only at this stage: no push, PR or deployment without the owner's acceptance and an explicit preproduction request.
+
+## Invitation email_unconfirmed experience — 0.22.5
+
+The 0.22.5 release fixes the invitation user experience when Supabase returns `email_unconfirmed` — the exception raised by `private.invitation_action` (`supabase/invitations.sql`) when the authenticated account's email address is not confirmed. Hosted logs had shown 11 such errors from one authenticated user with no explicit handling in `src/` or `server/`. Local reproduction with disposable fixtures (cleaned up afterwards): the RPC answers HTTP 400 `{"code":"P0001","message":"email_unconfirmed"}` and the UI showed the generic `joinError` copy ("Invalid, expired or revoked invitation…"), which wrongly blames the invitation and offers no correction path. Root cause on the client: PostgREST failures arrive as plain parsed objects, not `Error` instances, so message-based mapping only worked for errors returned as `data.error`; `invitationAction` (`src/api.ts`) now normalizes every failure into an `Error` through `src/invitation-error.ts`, preserving PostgREST `code`, `details`, and `hint`. Both join entry points (`#join-form` submit and the invited sign-in path through `acceptPendingInvitation`, `src/main.ts`) map `email_unconfirmed` to the new localized `joinEmailUnconfirmed` copy (FR/EN, `src/i18n.ts`) that explains the confirmation step, keeps the invitation token (localStorage) and the entered first name, and leaves the retry button usable. No auto-confirmation, no new provider, no external mail, no weakened isolation, no new resend subsystem. Targeted verification only, independently rerun in the main session: new `tests/e2e/invitation-unconfirmed.spec.ts` (signed-in journey with a real SQL-raised error and invited sign-in journey with a simulated failure, FR/EN × desktop/mobile — dedicated copy, value and token preservation, reload survival, successful retry after confirmation), existing `invited-signup` and `invitations` specs green (18 browser journeys total), 6 invitation unit tests (including 2 new normalization tests in `tests/invitation-error.test.ts`) and `npm run build` green; FR/EN desktop/mobile screenshots inspected. Version 0.22.5 is aligned in `package.json` and `package-lock.json` (`src/version.ts` exposes it). **Delivered on December 26, 2026:** PR #71 merged into `develop` as `60c8b54b0239104eef8cadd0bcaf35243707433a`, then promotion PR #72 merged into `main` as `cdf7b58c0f038d9879261d072aa8d48f5886ad7c`. Quality runs 52022504712, 52023519811, 52024545893, 52025729552 and synchronization run 52026764151 all passed; the full `develop` and `main` push suites each passed 182/182 Playwright tests including `@en-flow`. Vercel deployment `dpl_5NeBo6BdBVtAjuHkLzr5yhCVtm2t` is READY on exact `cdf7b58`; both production aliases point to it and return HTTP 200 with 0.22.5 visible and zero browser errors. The production app chunk, normalized only for the environment API chunk hash, is byte-identical to the local build (SHA-256 `255e0d04c55154402724205b95729cbedef3e4c3200d0da73b0963dabfdbce41`). No SQL migration was needed; hosted Supabase remains at 21 migrations, latest `20261226212744/task_config_security`. `develop`/`main` were aligned at `cdf7b58` after the green synchronization run and the delivered branch was deleted locally/remotely. Open owner decisions: an optional "resend confirmation email" button (no resend path exists in the app today; `supabase.auth.resend` was verified to work locally with the existing confirmation template) and the visual style of the join-dialog error text (default paragraph, unlike the `.form-error` auth forms).
+
+## Stored HTML injection through frequencyCount — 0.22.4
+
+The `vibe/frequencycount-html-0-22-4` branch fixes the stored HTML injection from security report `20261226-174125-1870d0` section 4 (CWE-116). `src/api.ts` casts legacy snapshot JSON without runtime validation, so a stored `task.configs[roomId].frequencyCount` or template preset `frequencyCount` can be an arbitrary string; `configFields` in `src/catalog.ts` interpolated it raw into the frequencyCount input's `value` attribute, and the editors render through `app.innerHTML`. The fix is one line: `value="${esc(mode.count)}"` with the already-imported `escapeHtml` from `src/html.ts`. Legitimate numeric values render exactly as before and nothing is coerced during rendering. The shared renderer covers the direct household task editor (bulk and per-room), the template preset editor (bulk and per-type), post-import editing, and the dynamic re-renders of `bindConfigForm`. No SQL migration, localized copy, CSS, layout, or component API change: the hardened 0.22.3 SQL chain already refuses markup payloads with `invalid_task_settings` on task-save, template preset save, and task-import.
+
+Verification at this iteration (targeted only; the full TNR stays with `Quality` after an explicit preproduction request): new `tests/task-config-html-security.test.ts` (6 renderer tests — an attribute-breaking payload renders as inert escaped text in `configFields`, `taskEditor` nested and legacy paths, and `templateEditor` presets; legitimate numeric cadences and the post-import editor are unchanged), extended `tests/task-config-security-database.test.ts` (markup payload rejected with `invalid_task_settings` on direct task-save create/update, template catalog preset save, and task-import, state unchanged; legitimate template-save → import keeps the numeric cadence), and new `tests/e2e/task-config-html-security.spec.ts` (4 browser tests on desktop and mobile — seeded malformed legacy JSON renders inert with no injected link, input, or event attribute in the household task editor and the template editor, the dynamic per-room re-render stays inert, and legitimate cadence survives save/reload and template-save → import → reload). The injection tests fail on the unfixed renderer and pass with the fix. `npm test` and `npm run build` pass. **Delivered on December 26, 2026:** PR #69 passed Quality run 52015327569 on final head `2fc60cd482e41e36c238f66c41dce064945376a4` and merged into `develop` as `3ec9cc862ea185e3d71399bfe51347ef660ba5a5`; the full `develop` push passed Quality 52016294588 and promotion PR #70 passed Quality 52016325796, merging into `main` as `5ed697afc0a8c2aaae9da59946b122f455a12a90`. The `main` push run 52017611139 initially failed on attempt 1 with one existing invited-signup FR timing failure (`.household` not visible within 5s; 173/174 passed) — a local FR+EN targeted rerun passed 2/2, the `develop` synchronization run 52017764437 passed the full suite, and attempt 2 then passed the e2e job 160837876695 and verify job 160841253400 (attempt 1 is recorded as an initial flake, not a green run). Vercel deployment `dpl_DGF42dwjGFmXrL4PyJ3m5gpLRvdq` is READY on exact `main` `5ed697a`; both production domains return HTTP 200, show 0.22.4 and have zero browser page errors, and the production app bundle (normalized for the imported chunk name) is byte-identical to the local build (SHA-256 `a709a0fc521c9d095853460e398a1741f4edbcfdc4fd5eabe350c44056187bed`). No SQL migration was needed; hosted Supabase remains at 21 migrations, latest `20261226212744/task_config_security`. `develop`/`main` were synchronized at `5ed697a` and the delivered branch was deleted locally/remotely after verification; the main `develop` preprod server remains active on port 5173 (5174 stopped).
+
+## Task-configuration security core — 0.22.3
+
+The `vibe/sql-core-security` branch adds `supabase/migrations/20261226190000_task_config_security.sql`. It hardens the installed current and legacy functions without rewriting historical migrations. The owner explicitly requested preproduction and then production on December 26, 2026. PR #67 targets `develop`; `Quality` run 52002703552 passed on `dc1554bbd5f10e9165a2cc855900af32de8a1d74` with `validate`, `unit-build`, `audit`, `e2e`, and `verify` all green. **Delivered:** PR #67 merged into `develop` (`48ef49e`) and promotion PR #68 merged into `main` at `f1bddefa9df12a5c11fa5d1840713010ddb64fc2`. The hosted migration `task_config_security` was registered as `20261226212744` with unchanged data digests, and Vercel deployment `dpl_8FAiECtanjGthT1msVKZ7KJtj763` reached READY on that exact commit; both production domains answered HTTP 200 and browser-rendered with visible 0.22.3 and no page errors. The final full `Quality` runs are green on `f1bddef`: main push run 52011248504 and develop synchronization push run 52011388796, each with `validate`, `unit-build`, `audit`, `e2e`, and `verify` green including `@en-flow`. `origin/develop` and `origin/main` were fast-forwarded to the same `f1bddef` commit, and the delivered `vibe/sql-core-security` branch was deleted locally and remotely after verification and synchronization.
+
+- Nested task configs and template presets accept only `minutes`, `difficulty`, `factor`, `frequencyDays`, `frequencyMode`, and `frequencyCount`. The write validator enforces integer ranges, fractional `frequencyDays`, zero impact, and cadence consistency. `task_config_fields` projects that allowlist before legacy merges; nested icons, archive flags, origin metadata, and arbitrary keys are rejected. The existing top-level manager-only icon path remains the only icon-write path.
+- `archived_flag` reads actual JSON booleans instead of casting arbitrary JSON text. `valid_icon_value` checks a trimmed, nonempty icon-oriented cluster with a 128-byte cap. The SQL regexp is deliberately an approximation, not full `Intl.Segmenter` parity; the domain grapheme check remains the UI reference. Write paths trim icons, repair trims valid legacy padded values, and the catalog constraint also requires `icon=trim(icon)` so the stored value is checked exactly.
+- Repair removes unknown keys and invalid archive/icon values, preserves valid independent metadata, and marks changed tasks `needsReview`. Ambiguous promoted metadata receives the server-set `securityReview` marker. Marked copies do not block a legitimate import, and an explicit valid task save clears their ambiguous origin/icon metadata; ordinary metadata is preserved. Completions and historical points are never recalculated.
+- Declaration reads use `read_task_config`, separately from strict writes. It interprets only known fields, bounds numeric-string conversions, and applies the existing `(difficulty+1)/2` legacy conversion to a read copy for retired levels 4/5. Uninterpretable values fail with `invalid_task_settings`; stored JSON and completion history are not rewritten or defaulted.
+- Apply the migration in one transaction, as Supabase migration runners and the local preprod script do. It takes transaction-scoped `ACCESS EXCLUSIVE` maintenance locks on household/template/catalog tables, locks rows before repair, sanitizes catalog icons before household rooms, and avoids updating identical JSON. Local bootstrap applies it before the historical declaration backfill and again after later function-body replacements in both `supabase/config.toml` and `scripts/preprod-local.mjs`.
+- The client uses the same `securityReview` rule for import buttons, post-import copy selection, and editor preservation. This changes interaction logic only; no visual identity, copy, or responsive layout changed.
+
+Verification at this iteration: 21 targeted SQL tests, 32 domain tests, and `npm run build` pass. The dedicated suite is `tests/task-config-security-database.test.ts`; it includes the exact 20-file local bootstrap, malicious-write reproduction, repair/idempotence, legacy reads, helper privileges, and import-review journeys. The local Docker stack accepted the migration without a reset; a third transactional replay returned `UPDATE 0` and preserved every compared row version and content digest. All eight new helpers deny `EXECUTE` to `authenticated`, and the installed-function scan found no targeted residual pattern. Six targeted Playwright tests pass across desktop and mobile, including the new security-review import/save journey. At handoff, the app answers HTTP 200 at http://127.0.0.1:5173 and remains running for owner testing. The PR #67 `Quality` suite passed after the owner's explicit preproduction request; it was not duplicated locally, and the `develop`/`main` pushes run the full suite including `@en-flow` duplicates. The owner subsequently authorized production; the hosted migration, deployment, post-deployment verification, and final CI runs completed as recorded above.
+
+## Compact item actions and inline icons — 0.22.0
+
+Household tasks/rooms and site-administration task templates/room types now use shared 44 px SVG actions to the right of the item name, including on narrow screens. The leading icon has a persistent pencil badge on desktop and touch devices; hover/focus and touch press provide grayscale feedback. The icon picker is embedded in each editor without rebuilding entered fields. Delete confirmations, disabled states, points, history and cleanliness behavior are unchanged.
+
+Icon writes are atomic and authorized on the server. Household managers can edit household icons; configuration-only adults see them read-only. Site administrators can edit shared template/type icons. Existing icons are preserved when older clients omit the field, and imports copy the template icon. Apply `supabase/migrations/20261226123000_task_icon_actions.sql` with this release; it is idempotent and has only been applied to the local Docker database during this iteration.
+
+Compatible dependency updates included after reviewing their release notes: `@supabase/supabase-js` 2.121.0, `@electric-sql/pglite` 0.6.4, Supabase CLI 3.8.0 and Vite 8.4.6. The Node 26 types and Vercel Functions 4 majors remain excluded under the existing open decision. npm audit reports no vulnerability.
+
+Local review: http://127.0.0.1:5173 and the archived proposal at http://127.0.0.1:5173/maquettes/task-icon-actions/. Targeted FR/EN desktop/mobile checks are used during the iteration; the full TNR runs in `Quality` after the explicit preproduction request and is not duplicated locally.
+
+**Release authorization — December 26, 2026:** the owner explicitly requested preproduction followed by production. The branch push, `develop`/`main` pull requests, coordinated hosted migrations, Vercel deployment and post-deployment verification are authorized for 0.22.0, subject to `Quality` and commit/domain checks.
+
+## Single-character icons, picker help copy and collapsed settings sections — 0.22.2
+
+Owner requests from the local acceptance session:
+
+- **Icons are limited to one user-perceived character** (was 16). The picker input keeps only the first grapheme cluster while typing (IME composition preserved), the domain validates the grapheme count, and the idempotent migration `supabase/migrations/20261226143000_single_character_icons.sql` aligns the server-side validations and the `room_type_catalog_icon_check` constraint. Variation selectors, joiners, keycap marks and skin-tone modifiers never count as extra characters, so existing emoji (🛏️, 🛋️…) remain valid — verified against local and hosted data before writing. Apply this migration with the release.
+- **Picker help copy** becomes "Choisissez un emoji dans la grille ou saisissez le vôtre" / "Choose an emoji from the grid or enter your own"; the room-type error message mentions the single-character icon.
+- **Settings sections start collapsed** (invitations, managers, rooms, tasks, family); the expanded set replaces the folded set and `foldToggle` renders `aria-expanded="false"`.
+
+Verified locally with the build, 79 unit tests and 44 targeted FR/EN desktop/mobile browser journeys across every spec touching settings, plus a double application of the migration on the local Docker database (idempotent; rejects "ab", accepts 🛋️). Full TNR stays with `Quality` after an explicit preproduction request; no push or hosted change without owner authorization.
+
+## Task card cleanliness, one-off due dates and sheet-only icon pencil — 0.22.1
+
+Owner acceptance tests in production (household "La Croix des 6") exposed three behaviors, fixed in this patch release:
+
+- **Task cards show the task's own cleanliness** (100 − execution need) instead of the room score shared by every task of the room. In an expanded room card, each task shows its need in that room; on the Tasks page, a multi-room task shows its most urgent configured room (explicit owner choice over the previous room-score average). A task completed moments ago therefore reads close to 100 % · "To plan". The room score stays on the room card header.
+- **One-off tasks never show their completion date as a due date.** `taskDueDate` returns `null` without a frequency, and the "Due date" line is only rendered for recurring tasks, which keep their calendar-accurate next due date.
+- **List icons in settings are static, without an edit pencil.** The pencil now appears only inside the task/room/template/room-type sheet opened from the row's Edit action, where the inline picker keeps entered values. The direct list-icon pickers and their handlers were removed; the Design System reference documents the three icon states (static list, sheet pencil, read-only).
+
+No SQL migration: application-only patch. Verified locally with the build, 79 unit tests and 27 targeted FR/EN desktop/mobile browser journeys plus inspected screenshots. Full TNR stays with `Quality` after an explicit preproduction request; no push or hosted change without owner authorization.
+
 ## Release workflow
 
 1. Fetch `origin`. For each new session or feature, create a fresh working
    branch from `origin/develop`. Use the `codex/` prefix for Codex branches.
-2. Push the working branch and open a PR into `develop`. Validate that
-   revision with local Docker/Supabase and wait for the GitHub `Quality`
-   check to pass before merging. Keep the working branch until production
-   verification.
-3. Stop after local validation and the PR into `develop`; provide the running
-   preproduction URL and wait for explicit owner approval of this release. Earlier
-   approvals do not authorize later releases or hosted production changes.
+2. Implement locally, check only new or changed behavior and inspect the
+   affected FR/EN desktop/mobile UI. Start/reuse the local server and give the
+   owner its URL immediately. Do not wait for a full suite or CI before testing.
+3. Defer the full regression suite (TNR) until the owner explicitly requests
+   preproduction. Once locally accepted and requested for preproduction, push the
+   branch, open a PR into `develop` and wait for `Quality`. The CI runs the full
+   release checks in a clean environment; do not duplicate the full TNR locally
+   before the push. Keep the working branch until production verification. A separate
+   explicit production approval is required for promotion or hosted changes.
    After approval, open a promotion PR from the repository's `develop` branch to `main`.
    Wait for `Quality` and merge with a **merge commit** so `develop` remains
    an ancestor of `main`. Coordinate promotions so `develop` has no
    unreleased changes when it is time to synchronize it.
 4. Verify that Vercel marks the deployment for the exact `main` commit Ready,
    the production domain points to that deployment, and a smoke check passes.
-5. Fetch both branches. Verify `origin/develop` is an ancestor of
+5. Apply every pending SQL migration from `supabase/migrations/` to the hosted
+   Supabase production project **at the same time as the production
+   deployment** — for example through the Supabase MCP connector
+   (`apply_migration`) or the Management API. A deployment whose hosted
+   database has not received its migrations is incomplete. Verify the
+   migration afterwards (registered in the migration list, functions and
+   backfills behave as expected). Keep local Docker preproduction in sync the
+   same way before requesting preproduction acceptance.
+6. Fetch both branches. Verify `origin/develop` is an ancestor of
    `origin/main`, then fast-forward `develop` to `origin/main` using a
    normal push. If the branches have diverged, preserve the additional
    changes and reconcile them before cleanup. Confirm that both remote
    branches have the same commit, then delete the delivered working branches.
 
-Only the synchronization in step 5 uses a direct update to a shared branch.
+**Version rule:** For every feature or release iteration, bump SemVer before committing or pushing. Update `package.json` and `package-lock.json` together, align current README/PRD version references, and verify `src/version.ts` exposes the new version. Use patch for fixes, minor for features, and major only with explicit owner approval; never push an unchanged version.
+
+Only the synchronization in step 6 uses a direct update to a shared branch.
 GitHub automatic head-branch deletion is disabled to preserve `develop` and
 defer working-branch cleanup until production is verified.
 
@@ -81,11 +158,14 @@ Signed-out visitors see only public account access and legal information. No hou
 
 | Local test account | Role | Household |
 | --- | --- | --- |
-| `camille@tidykinly.invalid` | Owner and local site administrator | Foyer des Tilleuls |
+| `camille@tidykinly.invalid` | Owner | Foyer des Tilleuls |
 | `alex@tidykinly.invalid` | Adult without delegated permissions | Foyer des Tilleuls |
 | `sam@tidykinly.invalid` | Owner | Appartement des Érables |
+| `admin@tidykinly.invalid` (ou `PREPROD_SITE_ADMIN_EMAIL`) | Singleton site administrator | Created locally only when absent |
 
-All three accounts use the local-only password `redacted-local-fixture-password`. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
+The three household accounts use the local-only password. An existing site
+administrator account is never modified; the local administrator fixture is created only when
+that email is absent from the dedicated local stack. The fixture password comes from `PREPROD_FIXTURE_PASSWORD` in the ignored `.env.local` (see `.env.example`); no credential default is committed. These credentials must never be provisioned in production. The first household includes two child profiles without login credentials, a garden, a one-off task and nine completion records across weeks/months with validated, provisional, rejected and cancelled statuses. Space states cover clean, overdue and uninitialized. The second household has no garden. Provisional records mature according to normal rules; seeding does not reset their dates or restore edited data.
 
 ```sh
 npm run preprod:seed   # Add missing local fixtures without resetting existing records
@@ -118,7 +198,7 @@ Supabase password-change policy and rate limits remain in effect.
 
 Production Supabase project: `xcyaojjayzyomqnpreel`, region `eu-west-3`, organization DUHAMEL. The initial household schema and task-translation worker have been applied as hosted migrations. Vercel Production receives only the API URL and publishable key; no service-role key is exposed through Vite.
 
-The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, the house-image snapshots and `supabase/task-rooms.sql` as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
+The local configuration loads `supabase/schema.sql`, `supabase/translations.sql` and `supabase/invitations.sql`, `supabase/task-rooms.sql`, `supabase/room-type-catalog.sql` and the illustration-retirement snapshot as initial snapshots. Historical migration replay is disabled locally so a reset does not apply the snapshot twice. Future schema changes must update the snapshot and provide a corresponding incremental hosted migration. Never push `supabase/config.toml` to production: it contains local URLs and ports.
 
 Production Auth URL settings are declared separately in `infrastructure/production/supabase/config.toml`. With an authenticated Supabase CLI session:
 
@@ -145,7 +225,7 @@ npm audit --audit-level=low
 
 The tests cover domain rules, embedded PostgreSQL permissions, translation jobs, real local Auth/RPC flows, and desktop/mobile Chromium. Safari and Firefox remain to be verified.
 
-GitHub Actions builds its own disposable Docker stack, runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit, then stops the stack. No hosted database credentials are needed in CI. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
+GitHub Actions builds its own disposable Docker stack and runs the local smoke checks, domain/SQL tests, TypeScript/build checks, browser tests and vulnerability audit. No hosted database credentials are needed in CI. After validating the production PR source, the Quality workflow runs `unit-build`, `audit` and `e2e` in parallel; the aggregate `verify` job preserves the branch-protection status. It cancels superseded runs per ref, starts the Docker stack in the background while the browser install runs, and caches the Playwright browsers and Supabase Docker images between runs; the e2e suite runs with two workers on the 2-vCPU CI runners. Pull-request runs skip the `@en-flow`-tagged English scenario duplicates (FR scenarios and the dedicated localization specs still run); pushes to `develop` and `main` always run the full suite. Local iterations use targeted checks and owner review; the full TNR is delegated to Quality after an explicit preproduction request instead of being duplicated locally. The daily security workflow runs at 06:17 UTC; enable administrator failure notifications. Dependabot checks npm daily and actions weekly. Automatic head-branch deletion stays disabled; delete delivered working branches only after production verification and develop/main synchronization.
 
 ## Task catalog, rooms and per-room settings
 
@@ -155,11 +235,31 @@ retain their rooms. Archive rooms and tasks to preserve historical references.
 After adding a room, task selection opens only when compatible household tasks
 are available in the current language; otherwise the room is simply saved.
 
-**Settings → Household tasks** lets owners and authorized adults create private
+**Settings → Household tasks** lets household managers and authorized adults create private
 tasks, import independent copies from the shared catalog and adapt each room’s
-duration, difficulty, recurrence and cleanliness impact. Compact group settings
-apply explicitly to checked rooms; expand **Customize** for individual overrides.
-Difficulty and impact use native 1–5 sliders. Durations range from 1 to 1,440
+duration, effort, frequency and cleanliness impact. Rooms whose settings match
+the group fields follow them live: editing a group field and pressing **Save**
+alone records the change. Rooms with individual overrides keep them until
+**Apply to checked rooms** forces the group settings onto every checked room.
+Effort uses a native 1–3 slider. Multiply minutes by 0.8, 1 or 1.5 and round
+the combined score once, with halves rounded up. Impact stays on a 0–5 scale,
+where 0 means no cleanliness impact.
+The local bootstrap also applies `supabase/migrations/20261212120000_task_effort.sql`,
+`supabase/migrations/20261212160000_validator_completion_corrections.sql` and
+`supabase/migrations/20261212220000_declaration_comfort.sql` and
+`supabase/migrations/20261219160000_household_admin_completion.sql`, `supabase/household-managers.sql` and
+`supabase/migrations/20261226105500_household_manager_task_save.sql` after the snapshots.
+The last migration also patches legacy `action_v1`/`action` task-save guards so
+designated managers can edit household tasks on every supported schema chain.
+The effort migration maps levels 1–2 to 1, 3 to 2 and 4–5
+to 3 once, retaining the `difficulty` JSON key and historical completions.
+The declaration-comfort migration sets a recurring task’s baseline date at
+creation or first room assignment (with a backfill for existing households),
+accepts fractional daily frequencies (several times per day) and yearly
+cadences, validates impact on 0–5 and supports ad-hoc unlisted task
+declarations. Every room shows a score: a room without recurring tasks is
+clean at 100 %.
+Durations range from 1 to 1,440
 minutes per room; recurrence is 1–3,650 days, or zero in the editor for one-off.
 Tasks without an active room remain configurable but cannot be declared.
 
@@ -175,6 +275,104 @@ trusted totals. Each new completion stores its per-room settings and points.
 Authors can correct their provisional completions. Existing validation, rejection,
 cancellation, duplicate confirmation and 72-hour auto-validation rules remain.
 
+The connected home does not duplicate the household task list; it remains in the
+**Tasks** menu. Click a room card to expand it and see its tasks. Task action
+buttons are labeled “Do it now” when the task is due or overdue in at least one
+configured room and “To plan” otherwise, with percentages and localized
+accessible labels, plus declaration/initialization actions. The entire task card
+is a single button, and room task cards and Tasks page cards share the same
+structure and alignment. Need grows from 0%
+after a completion to 100% at the next due date and stays there while overdue.
+One-off tasks are needed until completed. Multi-room tasks use their most urgent
+room; the Tasks page and expanded room lists sort by descending need, then
+earliest due date. Home rooms are sorted by cleanliness and then by task need.
+Room-card action buttons show the room cleanliness percentage with a labelled
+due date; the Tasks page shows the average cleanliness of configured rooms for a
+multi-room task. Execution need determines the necessity label and is also used
+for sorting and priority. The home coverage counter is removed.
+
+### Household managers and iteration prototype
+
+Household creators and connected adults designated as additional household
+managers can manage household tasks, rooms, icons and declarations. Managers
+can designate or revoke other connected adult managers; the legacy household
+administrator role is removed. The singleton site administrator is designated
+per environment (see CONTRIBUTING.md) and alone can manage the shared
+catalog and access the Design System. Existing task-configuration and
+validation delegations remain separate. Authors can delete their own
+completions, while household managers can delete any household completion
+after confirmation. Deletion recalculates points, ranking, trophies, cleanliness
+and duplicate checks.
+
+The ranking includes Day, Week, Month and rolling **12 months** filters in the
+household timezone. The chart legend pairs each curve color with its member;
+hover, tap/click and keyboard focus show a tooltip with the member, period and
+value. The chart fits smartphone width without horizontal scrolling. The Trophies
+menu uses the same member filters as History, and History sorts by execution
+date/time descending. The single FR/EN prototype for the cumulative
+chart and room/task icon selectors is at
+`/maquettes/household-iteration/`; the approved prototype is integrated locally and retained as an archive. The
+incremental migrations are `20261219160000_household_admin_completion.sql`, `20261220190000_household_managers.sql` and `20261226105500_household_manager_task_save.sql`. The latter closes the legacy task-save authorization path without granting any new rights to ordinary adults.
+
+### Multiple households per account — 0.16.0
+
+An account can manage its own household and take part in other households at the
+same time. Memberships no longer enforce one row per user; creating a household
+is refused only to an account that already owns one (`already_owner`), while
+joining by invitation never blocks on an existing membership. Joining or
+creating selects the new household as the account's active household, stored
+server-side in `private.user_settings` and resolved by
+`private.active_membership()` in every household-scoped function — signatures
+stay unchanged so existing clients and tests keep working.
+
+Each snapshot carries a `households` list (id, name, role, current member). The
+topbar household name becomes a switcher (FR/EN): it lists the account's
+households, opens the join dialog, and offers **Create a household** while the
+account owns none. An invitation link opened by an onboarded account asks for
+explicit acceptance in the join dialog. Data, rights and history remain fully
+isolated per household; `public.household_switch(uuid)` re-selects the active
+household after a membership check. The idempotent migration
+`supabase/migrations/20261213120000_multi_household_membership.sql` upgrades
+hosted databases by rewriting the installed function bodies in place.
+
+### Pending declaration validation — 0.15.0
+
+Owners and members allowed to validate find provisional declarations made by
+other members in **History** (FR/EN) with **Validate**, **Reject** and
+**Correct** actions; without action, declarations are validated automatically
+after 72 hours. A rejected completion keeps its **Rejected** status in history:
+its points stop counting toward the ranking and the household state, it never
+auto-validates, and it does not block declaring the same task again. Correcting
+opens the
+completion editor with a per-room **Time spent** input for the validator; the
+server accepts the overrides under the `roomMinutes` payload key, keeps the
+original author, records the corrector in `correctedById` and keeps the
+declaration provisional until explicit validation. The same actions are
+available on provisional history entries.
+
+The dedicated Settings section introduced in 0.15.0 was removed in 0.17.0:
+History is the single validation surface, as requested by the owner.
+
+### Refusal notification and optional reason — 0.18.0
+
+When a declaration is rejected, its author sees an in-app warning banner (FR/EN)
+listing each unseen refusal: the task, who rejected it and the optional reason.
+**I understand** acknowledges the notice server-side (`reject-seen` action sets
+`rejectedSeenAt`) and hides the banner. Rejecting opens a dialog where the
+validator may add a **free, optional** reason (280 characters max); the server
+only validates it when present and stores it in `rejectedReason` alongside
+`rejectedAt` and `rejectedById`. Refused history entries display the reason when
+one was provided.
+
+`supabase/migrations/20261213140000_refusal_reason_notification.sql` upgrades
+hosted databases by rewriting the installed `action_v1` body in place.
+
+`supabase/migrations/20261212220000_declaration_comfort.sql` upgrades hosted
+databases for the declaration-comfort iteration: automatic baseline at task
+creation or first room assignment (with backfill), fractional and yearly
+frequencies, 0–5 cleanliness impact and ad-hoc task declarations. Apply it to
+hosted production only after release approval.
+
 The idempotent `supabase/task-rooms.sql` snapshot upgrades existing household JSON,
 splitting old durations into whole minutes with stable remainders and a one-minute
 minimum per room. It preserves all completions and marks migrated settings for
@@ -186,19 +384,21 @@ updating the branch does not require deleting local data.
 
 ### Site administration
 
-`public.task_catalog` lists published templates for signed-in users. Only users
-present in the private `site_administrators` table can create, edit, publish,
-archive templates or select defaults for new households. Admins edit French and
-English names and presets per room type; both names are required for publication.
-Template changes never update imported tasks or their copied room suggestions.
+`public.task_catalog` lists published templates for signed-in users. Only the
+singleton site administrator can create, edit, publish, archive templates or
+select defaults for new households. Each environment designates its own
+administrator row (see CONTRIBUTING.md); household managers never receive this privilege. The
+administrator edits French and English names and presets per room type; both
+names are required for publication. Template changes never update imported
+tasks or their copied room suggestions.
 
-A database operator bootstraps an administrator by inserting the intended Auth
-user UUID into `private.site_administrators` through a trusted SQL connection.
 There is no client API to grant this role; user-editable Auth metadata is ignored.
-For local testing only, `npm run preprod:seed` grants the verified fixture account
-`camille@tidykinly.invalid` this role. Sign in with the fixture password listed in
-the local preproduction section to access **Settings → Administration**.
-The production administrator must be assigned separately after release approval.
+For local testing only, `npm run preprod:seed` grants the singleton role to an
+existing Arnaud account without modifying it, or creates the local fixture when
+that email is absent. Sign in with the fixture password listed in the local
+preproduction section to access **Settings → Administration** when the fixture
+was created. The production administrator is assigned by the release migration
+only after release approval.
 
 Administrators also manage **Suggested room types**: add/edit French and English
 names (unique per locale, up to 80 characters), an icon (up to 16 characters), and
@@ -229,7 +429,7 @@ The worker reserves at most 200,000 characters per UTC month before calls, count
 
 Delegated permission management and child access activation; email reminders and weekly summaries; dynamic dirt/sparkle states and detailed trophy presentation; production OAuth setup and hosted acceptance testing.
 
-The public theme is **Contemporary home** / **Maison contemporaine**. The internal `modest` identifier and compact, simple-house art direction remain implementation details.
+The approved house-shaped mascot replaces illustration themes. It reflects household cleanliness; contribution points remain independent.
 
 ## Repository language
 
@@ -249,7 +449,7 @@ The server requires the existing **server-only** `SUPABASE_SECRET_KEY` for invit
 
 Apply `supabase/migrations/20261124191437_email_only_invitations.sql` together with this release after production approval. The local snapshot in `supabase/invitations.sql` supports fresh CI stacks; existing local stacks apply the incremental migration without reset. Security advisors report no local issues. Vercel metrics `invitations.sent`, `invitations.duration_ms`, `invitation_signup.attempts` and `invitation_signup.duration_ms` record bounded outcomes/latency, with no email, token, password or user ID. No metrics service or paid plan is activated by this change.
 
-Built-in themes now use distinct approved interiors and architecture. `public/house.png` remains the warm home; `public/houses/modern.png` and `public/houses/modest.png` are the modern/contemporary illustrations. Dashboard and settings use the same assets; contemporary room controls match the swapped room positions. Applied custom images retain precedence. The renamed theme section immediately precedes custom-home settings. Only owners can change either. The approved design prototype is archived under `maquettes/settings-invitations/`.
+The house mascot and room meters now share their sources with `/design-system/`. Previous illustrated-theme designs are archives under `maquettes/settings-invitations/`.
 
 Validation: `npm run check`, `npm run preprod:check`, `npm run test:e2e`, local SQL advisors and `npm audit --audit-level=low`. Invitation tests cover actual captured mail, prefilled signup, direct confirmation, edited-address confirmation, explicit joining, duplicate-account protection and local permissions in FR/EN desktop/mobile.
 
@@ -273,34 +473,40 @@ Primary references: [Service Public website disclosures](https://entreprendre.se
 
 Open [the comparison gallery](http://127.0.0.1:5173/maquettes/public-home/index.html) with the local server running. The account buttons show a preview notice and do not create accounts or invitations. Each proposal supports the language switch and responsive desktop/mobile layouts. Source, screenshots and review notes live in `maquettes/public-home/`. Regenerate screenshots with `node scripts/render-public-mockups.mjs`; it checks both languages for horizontal overflow and JavaScript errors.
 
-Owner-described custom home generation was approved as a V1 extension. The owner-only settings panel generates a preview using Google, requires explicit confirmation before sending a description and applies the image only on approval. No live Google credentials have been supplied; paid calls remain disabled.
+## House mascot and retired illustration generation — 0.13.0
 
-## Custom home images through Google
+The owner approved the house-shaped mascot on December 6, 2026. Dashboard,
+public welcome and the living `/design-system/` reference share the renderer in
+`src/ui/mascot.ts`, semantic meters/room cards in `src/ui/cleanliness.ts`, and
+`src/ui/tokens.css`. Known scores use the existing unrounded thresholds; unknown
+data is neutral, never zero. Coverage counts assessed active rooms only. The
+public character has no household score. Animation supports pause and system
+reduced-motion preferences; pause is in-memory and survives app navigation.
 
-Owners open **Settings → A home that looks like yours**. Enter 20–1,200 characters describing architecture, colors and garden, omit personal data, and confirm sending the description to Google. A successful preview consumes the household's 30-day cooldown even if not applied. There is one in-flight request per household and at most three attempts per rolling day. Members can see only the applied image; other members cannot generate, preview or apply candidates. Built-in theme selection clears the custom image while preserving tasks, history and points.
+Themes, preview/application controls, provider code and generation configuration
+are retired. `/api/house-images` is a permanent HTTP 410 tombstone for older
+clients, with no credential lookup, provider or storage calls. New local stacks
+no longer create image jobs, budgets or buckets. The idempotent retirement SQL
+removes executable image RPCs and rejects legacy theme mutations. Public snapshots
+omit legacy theme/image keys. The owner subsequently authorized cleanup: `mascot-cleanup.sql` drops the
+retired job/budget tables and strips image/theme keys from household JSON. Local
+image storage was empty and its bucket was removed through the Storage API.
+Accounts, memberships, useful task data and contributions are preserved. Hosted
+cleanup remains pending the release workflow.
+Google task-name translation and Google/X authentication remain independent.
 
-The server calls Google's documented `generateContent` REST endpoint using the pinned `gemini-3.1-flash-lite-image` model, one candidate, 1K square output, image-only modality and at most 2,048 output tokens. Descriptions and Google responses are not logged, descriptions are not persisted by the application, and the prompt contains no account or household identifiers. No search, tools or image references are sent. Obvious contact details are rejected, but users must still avoid personal details. Output is restricted to bounded PNG files; this is a decorative illustration rather than an architectural plan.
+`supabase/retire-house-illustrations.sql` runs last during local startup. The
+matching migration is `20261206205318_retire_house_illustrations.sql`. Apply it
+and remove obsolete hosted image environment variables only after explicit
+approval of this release, through the normal production workflow. No hosted
+service is changed by local acceptance. Historical SQL/migrations and artwork
+remain archives for compatibility and audit, not active generation features.
 
-Imagen was retired: the previously quoted Imagen 4 price is historical and must not be used as an integration target. Current Google pricing lists $0.0336 per 1K output image for the selected model, plus text/input tokens. See [Google pricing](https://aistudio.google.com/docs/pricing#gemini-3.1-flash-lite-image) and [REST parameters](https://aistudio.google.com/api-reference/generate-content).
-
-The approved global budget is **USD 5 per UTC calendar month**, separately enforced in each environment's database. PostgreSQL reserves **7 US cents per attempt** before any provider call, conservatively covering the bounded request and output at the documented rates. Failed requests, storage failures and unknown timeout outcomes retain the reservation. This allows at most 71 attempts per month at a USD 5 budget. Existing request IDs do not reserve or call Google twice. Global budgeting uses row locking and household jobs use household locks. Actual billing may be lower than reservations; taxes, storage and unrelated provider usage are outside this application limit. Recheck prices before changing the pinned model or token limits.
-
-Required **server-only** environment variables:
-
-```dotenv
-HOUSE_IMAGE_ENABLED=true
-HOUSE_IMAGE_MONTHLY_BUDGET_USD=5
-GOOGLE_IMAGE_API_KEY=your-restricted-paid-project-key
-SUPABASE_SECRET_KEY=your-server-service-role-key
-```
-
-The server also uses the existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never expose Google or Supabase server keys with a `VITE_` prefix, and do not paste keys into chat. Restrict the Google key to the Generative Language API on a billed project and configure provider-side quotas. The application flag defaults off; missing credentials or budget disable generation. `preprod:start` explicitly sets generation off and the budget to USD 5. To authorize a local paid test later, configure the key and flag locally and restart Vite. No paid test was run for this implementation.
-
-Apply `supabase/migrations/20261122105602_custom_house_images.sql` to existing databases before enabling the feature. New local stacks seed `house-images.sql` and `house-image-storage.sql`. The `house-images` bucket is private with a 2 MiB PNG cap and no direct client object policies. Server-authorized signed URLs expire after 120 seconds; household snapshot refreshes renew them. Only server-role worker functions can reserve budgets, finish jobs or resolve paths; public invoker wrappers check stored memberships. Objects are retained for the current scope; a production erasure/retention process still needs definition. Deleting a household's database rows does not automatically delete its storage objects.
-
-`/api/house-images` runs through the same handler in Vite and Vercel. The Vercel Function duration is configured to 120 seconds; the Google request times out at 90 seconds. Production activation still requires the hosted migration, a server-only Supabase key, the Google key, explicit enable flag and the approved budget in Vercel. Do not use the translation API key for image generation.
-
-Tests cover authentication, owner-only mutations, household isolation, budget reservation and idempotency, cooldown and retry limits, provider response bounds, signed private images, preview/application/reload and return to built-in themes. Google HTTP responses are simulated; browser tests use real local Supabase jobs, private storage and signed URLs without calling Google.
+The Design System uses fictional examples, no account API calls and no database
+writes. Its buttons demonstrate component behavior locally. It covers shared
+brand tokens, fields, buttons/focus/disabled feedback, mascot moods, room meters,
+unknown/partial coverage and motion. The prior interactive proposals remain
+archived under `maquettes/mascot-system/` (`mascot=leaf` retains the first design).
 
 ## Production release 0.7.0
 
@@ -396,7 +602,7 @@ See [Chrome form guidance](https://developer.chrome.com/docs/modern-web-guidance
 
 Interface copy is intentionally concise: landing slogans/captions and repeated
 helper text have been removed, while field labels, actionable errors, consent,
-quotas and legal notices remain. Disabled custom-home generation options are
+quotas and legal notices remain. Historical custom-home generation options were
 collapsed behind an explicit disclosure. Account privacy links keep the original
 form open and use only a screen-reader description for the new browsing context.
 
@@ -545,3 +751,71 @@ imported models are disabled. Custom creation stays private. Non-configuring
 members can read household tasks; site administrators retain model management.
 The menu supports keyboard navigation, dismissal, localized empty/retry states
 and scrolling within narrow viewports. Periodic refresh waits while it is open.
+
+## Mascot design archives
+
+The December 6 approved house proposal is archived at
+`/maquettes/mascot-system/?mascot=house`; the unselected leaf character is available
+with `?mascot=leaf`. The current reference is `/design-system/`, using the actual
+application components rather than duplicated prototype markup. Project-local
+System Design and UI Designer skills are linked from the mandatory UX/UI skill.
+
+## Local acceptance for 0.13.0
+
+Validation: `npm run preprod:check`, `npm run check`, 124 browser tests across
+FR/EN desktop/mobile, SQL security advisors (no issues), and `npm audit
+--audit-level=low` (no vulnerabilities). Live browser coverage reads the real
+local snapshot, initializes a room without points, checks neutral/dirty/clean
+states and failure/retry, and verifies retired HTTP/RPC entry points. Stored
+private records are preserved in migration tests. Updates include the available
+npm dependencies and the pinned setup-node 7.2.0 action; the daily alert remains.
+
+The shared email heading/export adopts sans-serif typography. Hosted Auth
+templates, obsolete hosted environment variables and the production database
+remain pending the release's explicit production approval. Local Google/X
+provider preferences are preserved independently of this release.
+
+## Fast local iteration — December 6, 2026
+
+Local acceptance now precedes GitHub push/full CI. Run only the checks relevant
+to the iteration, keep the server available, and give the owner the URL promptly.
+After local acceptance and an explicit preproduction request, push the branch and update the develop PR; Quality runs the release-wide checks. The
+previous mascot baseline passed Quality (128 browser tests) on commit 047772f;
+subsequent local feedback changes have deliberately not been pushed yet.
+
+Dashboard tasks precede rooms, with explicit To do/Done badges. Rooms use two
+columns when space allows and one on narrow screens. The server permits up to
+20 active rooms and retains row locking for concurrent additions. New stacks
+use the updated snapshot; the matching incremental migration upgrades existing
+room functions and cleans retired illustration data without resetting accounts.
+Historical artwork now lives under `maquettes/archives/illustrations/`, outside
+the public build. Historical migrations remain chronological upgrade records.
+
+The approved account/admin prototype is archived at
+`/maquettes/account-administration/`; the real implementation is integrated. Each environment designates its own
+site administrator (see CONTRIBUTING.md); `camille@tidykinly.invalid` is also a
+local fixture administrator. The CI/CD notification address is configured
+separately and kept out of the public repository.
+
+The Design System is administrator-only. Public/user footers have no link; the
+administration area exposes it. `/api/design-system` verifies the authenticated
+user and the private site-administrator role before rendering any reference HTML,
+using the publishable key plus the user token, never a service-role bypass.
+Responses are private/no-store and failures deny access. Metrics
+`design_system.access` and `design_system.duration_ms` use bounded outcomes only.
+
+## Account and administrator mode — 0.13.0
+
+My account now uses the verified Auth identity and household membership. The
+`account_profile` RPC edits the caller's first name only and lets only the
+household owner rename the household, preserving contributions and other
+members. `supabase/account-profile.sql` is idempotent and has a matching hosted
+migration. Email changes use Supabase's confirmation flow; password changes
+send the existing secure recovery link. Provider identities are read-only.
+
+The explicit administrator switch reveals site template/room-type management
+and the private reference link; it never grants permissions. Household settings
+remain available in user mode. Regression coverage includes retries without
+losing input, persistence, ordinary-member restrictions and FR/EN mobile/desktop.
+The owner authorized preproduction followed immediately by production on
+December 6, 2026; new future iterations still follow local acceptance first.

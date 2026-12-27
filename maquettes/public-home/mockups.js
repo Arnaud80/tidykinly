@@ -56,7 +56,7 @@ function render() {
   document.documentElement.lang = language;
   document.title = `Tidykinly — ${variant ? t.titles[variant - 1] : t.back}`;
   const ctas = `<div class="actions"><button class="button primary" data-preview>${t.primary}</button><button class="button secondary" data-preview>${t.secondary}</button></div>`;
-  const art = `<figure class="house-illustration"><img src="/house.png" alt="${t.concept}"><figcaption>${t.concept}</figcaption></figure>`;
+  const art = `<figure class="house-illustration"><img src="/maquettes/archives/illustrations/warm.png" alt="${t.concept}"><figcaption>${t.concept}</figcaption></figure>`;
   const benefits = `<div class="benefits">${[['priorities','prioritiesBody'],['pace','paceBody'],['contributions','contributionsBody']].map(([title,body],i)=>`<section><span class="benefit-icon" aria-hidden="true">${icons[i]}</span><h3>${t[title]}</h3><p>${t[body]}</p></section>`).join('')}</div>`;
   const steps = `<div class="steps">${t.steps.map((title,i)=>`<section><span class="step-mark" aria-hidden="true">${['⌃','⌂','♧'][i]}</span><h3>${title}</h3><p>${t.stepBodies[i]}</p></section>`).join('')}</div>`;
   const footer = `<footer><div><a class="wordmark" href="./index.html">tidykinly<span>.</span></a><p>Arnaud DUHAMEL EI · Dudu Corp</p><a href="mailto:duducorp@duhamel.biz">duducorp@duhamel.biz</a></div><nav aria-label="${t.legal}"><a href="/#legal">${t.legal}</a><a href="/#privacy">${t.privacy}</a><a href="/#cookies">${t.cookies}</a><a href="/#terms">${t.terms}</a></nav><span class="preprod">v0.6.1 · Préprod</span></footer>`;
