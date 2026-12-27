@@ -786,18 +786,18 @@ function render() {
       e.preventDefault();
       close();
     });
-    setTimeout(() => {
-      const editorFocus: Record<string, string> = {
-        "task-editor": "[name=taskName]",
-        "room-editor": "[name=customName]",
-        "template-editor": "[name=fr]",
-        "room-type-editor": "[name=fr]",
-      };
-      const target = iconPickerOpen && editorFocus[modal]
-        ? d.querySelector<HTMLElement>("[data-icon-choice]")
-        : d.querySelector<HTMLElement>(editorFocus[modal] || "input,select,button:not(.close)");
-      target?.focus();
-    }, 0);
+    // Focus synchronously after showModal: a deferred callback can steal focus
+    // from a field the user has already started editing.
+    const editorFocus: Record<string, string> = {
+      "task-editor": "[name=taskName]",
+      "room-editor": "[name=customName]",
+      "template-editor": "[name=fr]",
+      "room-type-editor": "[name=fr]",
+    };
+    const target = iconPickerOpen && editorFocus[modal]
+      ? d.querySelector<HTMLElement>("[data-icon-choice]")
+      : d.querySelector<HTMLElement>(editorFocus[modal] || "input,select,button:not(.close)");
+    target?.focus();
   }
 }
 function close() {
