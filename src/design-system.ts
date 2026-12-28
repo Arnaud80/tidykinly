@@ -1,6 +1,7 @@
 import "./style.css";
 import "./ui/reference.css";
-import { supabase } from "./api.ts";
+import { environment, supabase } from "./api.ts";
+import { designSystemPage } from "../server/design-system-view.ts";
 import { motionButton } from "./ui/cleanliness.ts";
 import type { Lang } from "./i18n.ts";
 let lang: Lang =
@@ -89,7 +90,15 @@ async function render() {
     authorized = true;
     document.documentElement.lang = lang;
     document.body.classList.toggle("paused", paused || reduced.matches);
-    document.querySelector("#design-system")!.innerHTML = result.html;
+    // The response proves administrator authorization, but its HTML is not a
+    // trusted DOM source. Render the same static reference from the shared
+    // local view instead of injecting remote markup.
+    document.querySelector("#design-system")!.innerHTML = designSystemPage(
+      lang,
+      paused,
+      reduced.matches,
+      environment === "preprod",
+    );
 
     document.querySelector<HTMLButtonElement>("#reference-language")!.onclick =
       () => {

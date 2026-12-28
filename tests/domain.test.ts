@@ -99,6 +99,33 @@ test("other performer is validated, excluded rooms retain deadline, idempotency"
   assert.equal(declare(s, i).completions.length, 1);
   assert.equal(trophies(s, "lea").firstTasks.length, 1);
 });
+test("latest keeps canonical UTC ISO dates in chronological order", () => {
+  const state = demoState();
+  const base = state.completions[0];
+  state.completions = [
+    {
+      ...base,
+      id: "older",
+      taskId: "vacuum",
+      roomIds: ["living"],
+      performedAt: "2026-12-27T23:59:59.999Z",
+      status: "validated",
+    },
+    {
+      ...base,
+      id: "newer",
+      taskId: "vacuum",
+      roomIds: ["living"],
+      performedAt: "2026-12-28T00:00:00.000Z",
+      status: "validated",
+    },
+  ];
+  state.initial = { "vacuum:living": "2026-12-28T00:00:00.001Z" };
+  assert.equal(latest(state, "vacuum", "living"), "2026-12-28T00:00:00.001Z");
+  state.initial = {};
+  assert.equal(latest(state, "vacuum", "living"), "2026-12-28T00:00:00.000Z");
+});
+
 test("rejection restores previous date and removes provisional points", () => {
   let s = demoState();
   const old = latest(s, "vacuum", "living");
