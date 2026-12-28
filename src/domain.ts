@@ -152,7 +152,10 @@ export function latest(state: State, taskId: string, roomId: string) {
     .map((c) => c.performedAt);
   const baseline = state.initial[`${taskId}:${roomId}`];
   if (baseline) dates.push(baseline);
-  return dates.sort().at(-1);
+  // Server timestamps are canonical UTC ISO strings, whose lexicographic order
+  // is chronological. Use an explicit comparator and a non-mutating sort.
+  const sorted = dates.toSorted((a, b) => a.localeCompare(b));
+  return sorted.at(-1);
 }
 export function roomScore(
   state: State,

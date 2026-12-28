@@ -92,6 +92,7 @@ function applyLocalNotificationsSchema() {
   const files = [
     'migrations/20261227190000_notifications_recap.sql',
     'migrations/20261227223000_notification_language_default.sql',
+    'migrations/20261228000000_household_manager_legacy_flag_cleanup.sql',
   ];
   const sql = files.map(file => readFileSync(resolve(root, 'supabase', file), 'utf8')).join('\n');
   const result = spawnSync('docker', ['exec', '-i', 'supabase_db_tidykinly-local',

@@ -15,11 +15,13 @@ const schemaFiles = [
   "migrations/20261226190000_task_config_security.sql",
   "migrations/20261212220000_declaration_comfort.sql",
   "migrations/20261219160000_household_admin_completion.sql",
-  "household-managers.sql", "migrations/20261226105500_household_manager_task_save.sql",
+  "household-managers.sql",
+  "migrations/20261226105500_household_manager_task_save.sql",
   "migrations/20261226123000_task_icon_actions.sql",
   "migrations/20261226143000_single_character_icons.sql",
   "migrations/20261226190000_task_config_security.sql", "migrations/20261227190000_notifications_recap.sql",
   "migrations/20261227223000_notification_language_default.sql",
+  "migrations/20261228000000_household_manager_legacy_flag_cleanup.sql",
 ];
 
 test("persistent notifications, preferences, scheduling and delivery isolation", async (t) => {

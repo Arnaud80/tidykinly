@@ -24,6 +24,7 @@ test("household managers are distinct from the singleton site administrator", as
       "supabase/migrations/20261219160000_household_admin_completion.sql",
       "supabase/migrations/20261220190000_household_managers.sql",
       "supabase/migrations/20261226105500_household_manager_task_save.sql",
+      "supabase/migrations/20261228000000_household_manager_legacy_flag_cleanup.sql",
     ]) {
       await db.exec(await readFile(file, "utf8"));
     }
@@ -53,6 +54,18 @@ test("household managers are distinct from the singleton site administrator", as
     // Legacy household-admin flags are revoked, even if an old row still has one.
     await db.exec("reset role");
     await db.exec(`update private.memberships set can_admin=true where id='${joinerMemberId}'`);
+    const cleanup = await readFile("supabase/migrations/20261228000000_household_manager_legacy_flag_cleanup.sql", "utf8");
+    await db.exec(cleanup);
+    const cleaned = await db.query<{ can_admin: boolean; xmin: string }>(
+      `select can_admin,xmin::text as xmin from private.memberships where id='${joinerMemberId}'`,
+    );
+    assert.equal(cleaned.rows[0].can_admin, false);
+    // Replaying the incremental cleanup is a true no-op for compliant rows.
+    await db.exec(cleanup);
+    const replayed = await db.query<{ can_admin: boolean; xmin: string }>(
+      `select can_admin,xmin::text as xmin from private.memberships where id='${joinerMemberId}'`,
+    );
+    assert.deepEqual(replayed.rows[0], cleaned.rows[0]);
     await identity(joiner);
     let legacyState = await snapshot();
     assert.equal(legacyState.canManage, false);
