@@ -27,6 +27,7 @@ const chain = [
   "supabase/migrations/20261226123000_task_icon_actions.sql",
   "supabase/migrations/20261226143000_single_character_icons.sql",
   fix,
+  "supabase/migrations/20261228000000_household_manager_legacy_flag_cleanup.sql",
 ];
 const config = { minutes: 10, difficulty: 2, factor: 3, frequencyDays: 7 };
 const cadence = {
@@ -680,11 +681,19 @@ test("local bootstrap applies the security migration on both sides of historical
     );
     const declaration = "supabase/migrations/20261212220000_declaration_comfort.sql";
     const singleIcon = "supabase/migrations/20261226143000_single_character_icons.sql";
+    const languageDefault = "supabase/migrations/20261227223000_notification_language_default.sql";
+    const cleanup = "supabase/migrations/20261228000000_household_manager_legacy_flag_cleanup.sql";
     assert.equal(files.filter((file: string) => file === fix).length, 2);
+    assert.equal(files.at(-1), cleanup);
+    assert.ok(files.indexOf(cleanup) > files.indexOf(languageDefault));
     assert.ok(files.indexOf(fix) < files.indexOf(declaration));
     assert.ok(files.lastIndexOf(fix) > files.indexOf(singleIcon));
     const script = await readFile("scripts/preprod-local.mjs", "utf8");
     const quotedFix = `'migrations/20261226190000_task_config_security.sql'`;
+    const quotedLanguageDefault = `'migrations/20261227223000_notification_language_default.sql'`;
+    const quotedCleanup = `'migrations/20261228000000_household_manager_legacy_flag_cleanup.sql'`;
+    assert.equal(script.split(quotedCleanup).length - 1, 1);
+    assert.ok(script.indexOf(quotedCleanup) > script.indexOf(quotedLanguageDefault));
     assert.equal(script.split(quotedFix).length - 1, 2);
     assert.ok(script.indexOf(quotedFix) < script.indexOf("'migrations/20261212220000_declaration_comfort.sql'"));
     assert.ok(script.lastIndexOf(quotedFix) > script.indexOf("'migrations/20261226143000_single_character_icons.sql'"));

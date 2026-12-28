@@ -5,7 +5,7 @@
 
 alter table private.memberships add column if not exists can_manage boolean not null default false;
 alter table private.memberships add column if not exists can_admin boolean not null default false;
-update private.memberships set can_admin=false;
+update private.memberships set can_admin=false where can_admin is distinct from false;
 
 -- Site administration is server-only: clients cannot write this table and
 -- editable user metadata is ignored. This public edition pins no account;

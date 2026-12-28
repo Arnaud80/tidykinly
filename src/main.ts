@@ -51,6 +51,7 @@ import {
   type Task,
   type RankingPeriod,
 } from "./domain.ts";
+import { escapeHtml as esc } from "./html.ts";
 import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
 import {
   companion,
@@ -213,14 +214,6 @@ let signupEmail = "";
 // Retire the browser-only household without importing it into any connected account.
 localStorage.removeItem("tidykinly.demo.v1");
 const t = (key: keyof typeof messages.fr) => messages[lang][key];
-const esc = (s: unknown) =>
-  String(s).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
 const rawLabel = (o: { fr?: string; en?: string }) =>
   o[lang] ?? t("awaitingTranslation");
 const label = (o: { fr?: string; en?: string }) => esc(rawLabel(o));
