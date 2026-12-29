@@ -44,7 +44,7 @@ test("notification copy catalog keeps FR/EN parity and aligned placeholders", ()
     notificationCopy,
     (lang, key) => notificationText(lang, key as NotificationCopyKey),
   );
-  assert.equal(count, 108);
+  assert.equal(count, 120);
 });
 
 test("public copy catalog keeps FR/EN parity and aligned placeholders", () => {

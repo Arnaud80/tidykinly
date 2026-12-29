@@ -244,20 +244,24 @@ test("generation follows independent channels and emits one combined weekly emai
   assert.equal(dailyItems.notifications[0].kind, "daily");
   assert.equal(dailyItems.deliveries.length, 1);
   assert.equal(dailyItems.deliveries[0].kind, "daily");
+  assert.deepEqual(dailyItems.push.map((item) => item.kind), ["daily"]);
   assert.deepEqual(buildDailyPayload(daily, "2026-12-21T18:00:00.000Z").period, { kind: "daily", key: "2026-12-21", start: "2026-12-21", end: "2026-12-21" });
 
   const weeklyItems = buildGenerationItems(candidate(), "2026-12-21T09:00:00.000Z");
   assert.deepEqual(weeklyItems.notifications.map((item) => item.kind), ["ranking"]);
   assert.deepEqual(weeklyItems.deliveries.map((item) => item.kind), ["weekly"]);
+  assert.deepEqual(weeklyItems.push.map((item) => item.kind), ["ranking"]);
 
   const monthlyItems = buildGenerationItems(candidate({ kind: "monthly", periodKey: "2026-11" }), "2026-12-01T09:00:00.000Z");
   assert.deepEqual(monthlyItems.deliveries.map((item) => item.kind), ["monthly"]);
   assert.equal(monthlyItems.notifications.length, 0);
+  assert.equal(monthlyItems.push.length, 0);
   const yearlyItems = buildGenerationItems(candidate({ kind: "yearly", periodKey: "2026" }), "2027-01-01T09:00:00.000Z");
   assert.deepEqual(yearlyItems.deliveries.map((item) => item.kind), ["yearly"]);
+  assert.equal(yearlyItems.push.length, 0);
 
   const optedOut = candidate({ preferences: { dailyApp: false, dailyEmail: false, rankingApp: false, weeklyEmail: false, monthlyEmail: false, yearlyEmail: false } });
-  assert.deepEqual(buildGenerationItems(optedOut, "2026-12-21T09:00:00.000Z"), { notifications: [], deliveries: [] });
+  assert.deepEqual(buildGenerationItems(optedOut, "2026-12-21T09:00:00.000Z"), { notifications: [], deliveries: [], push: [] });
   const unconfirmed = candidate({ emailConfirmed: false });
   assert.equal(buildGenerationItems(unconfirmed, "2026-12-21T09:00:00.000Z").deliveries.length, 0);
   assert.equal(buildGenerationItems(unconfirmed, "2026-12-21T09:00:00.000Z").notifications.length, 1);
