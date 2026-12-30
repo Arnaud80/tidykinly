@@ -11,9 +11,9 @@ export function isLegalPage(page: string): page is 'legal' | 'privacy' | 'cookie
 export function publicHome(lang: Lang) {
   return landingPage(lang);
 }
-export function legalFooter(lang: Lang, environment: string) {
+export function legalFooter(lang: Lang, environment: string, adminLink = "") {
   const t = (key: PublicCopyKey): string => publicText(lang, key);
-  return `<footer class="legal-footer"><div><a href="#home">Tidykinly</a> <span>v${appVersion}</span> ${environment === 'preprod' ? '<b class="preprod">Préprod</b>' : ''}</div><nav aria-label="${lang === 'fr' ? 'Informations légales' : 'Legal information'}">${(['legal','privacy','cookies','terms'] as const).map(page => `<a href="#${page}">${t(page)}</a>`).join('')}</nav></footer>`;
+  return `<footer class="legal-footer"><div><a href="#home">Tidykinly</a> <span>v${appVersion}</span> ${environment === 'preprod' ? '<b class="preprod">Préprod</b>' : ''}</div><nav aria-label="${lang === 'fr' ? 'Informations légales' : 'Legal information'}">${(['legal','privacy','cookies','terms'] as const).map(page => `<a href="#${page}">${t(page)}</a>`).join('')}</nav>${adminLink}</footer>`;
 }
 export function legalPage(page: 'legal'|'privacy'|'cookies'|'terms', lang: Lang, environment: string) {
   const t = (key: PublicCopyKey): string => publicText(lang, key);

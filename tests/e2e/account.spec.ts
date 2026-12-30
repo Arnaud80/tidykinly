@@ -29,3 +29,33 @@ for(const lang of ['fr','en'])test(`account profile, security and separate admin
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  }finally{await client.auth.signOut();}
 });
+
+test('administrator mode toggle is a red footer link, absent from the headers', async ({page, connectedHousehold}) => {
+ const client = createClient(process.env.VITE_SUPABASE_URL!, process.env.VITE_SUPABASE_PUBLISHABLE_KEY!, {auth: {persistSession: false, autoRefreshToken: false}});
+ try {
+  const login = await client.auth.signInWithPassword({email: connectedHousehold.ownerEmail, password: connectedHousehold.password});
+  expect(login.error).toBeNull();
+  sql(`insert into private.site_administrators(user_id) values('${login.data.user!.id}');`);
+  await page.reload();
+  const link = page.locator('footer .footer-admin-link[data-admin-toggle]');
+  await expect(link).toBeVisible();
+  await expect(link).toHaveText('Passer en mode Administrateur');
+  // Removed from both headers.
+  await expect(page.locator('.topbar-actions [data-admin-toggle]')).toHaveCount(0);
+  await expect(page.locator('.public-header [data-admin-toggle]')).toHaveCount(0);
+  // Red link (design-system danger token #984531 = rgb(152, 69, 49)).
+  const color = await link.evaluate((el) => getComputedStyle(el).color);
+  expect(color).toBe('rgb(152, 69, 49)');
+  // Toggles administrator mode both ways, keeping aria-pressed in sync.
+  await link.click();
+  await expect(link).toHaveText('Revenir au mode utilisateur');
+  await expect(link).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('body.admin-mode')).toHaveCount(1);
+  await link.click();
+  await expect(link).toHaveText('Passer en mode Administrateur');
+  await expect(link).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('body.admin-mode')).toHaveCount(0);
+ } finally {
+  await client.auth.signOut();
+ }
+});
