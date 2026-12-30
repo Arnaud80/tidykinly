@@ -9,100 +9,57 @@ import { scoreStatus } from "../src/domain.ts";
 import { itemActionButton, itemIcon } from "../src/ui/item-actions.ts";
 import { activationBannerMarkup } from "../src/ui/activation-banner-view.ts";
 import type { Lang } from "../src/i18n.ts";
+// Keyed FR/EN design-system catalog; all user-facing strings are preserved verbatim.
 const copy = {
-  fr: {
-    home: "Retour à l’application",
-    intro:
-      "Référence commune des composants Tidykinly. Les exemples ci-dessous utilisent des données fictives.",
-    foundations: "Fondations",
-    components: "Composants et états",
-    mascot: "Mascotte et propreté",
-    motion: "Mouvement",
-    rule: "Même mascotte, mêmes seuils : < 40, < 70, < 90, puis ≥ 90. Sans données : état neutre. Les points restent indépendants de la propreté.",
-    motionHelp:
-      "Animations douces, pause par image au survol (bouton discret sur la mascotte) et respect du réglage système de réduction des animations.",
-    primary: "Enregistrer",
-    secondary: "Annuler",
-    danger: "Supprimer",
-    disabled: "Indisponible",
-    field: "Nom du foyer",
-    error: "Renseignez le nom du foyer.",
-    invalid: "Champ en erreur",
-    loading: "Chargement…",
-    empty: "Aucune réalisation pour le moment.",
-    success: "Contribution enregistrée.",
-    room: "Cuisine",
-    buttonHelp: "Boutons sans ombre · focus vert · cibles de 44 px.",
-    itemActions: "Actions compactes et icônes personnalisables",
-    itemActionHelp:
-      "Actions à droite du nom · cibles 44 px · icône statique dans les listes · crayon réservé à la fiche · survol/focus et pression tactile grisés · focus vert · mouvement réduit respecté.",
-    activationTitle: "Bandeaux d’activation",
-    activationHelp:
-      "Bandes pleines largeur au-dessus de la navigation · texte 13,6 px · boutons 32 px avec zone tactile 44 px · focus vert · sans ombre. Le second groupe présente la confirmation manuelle.",
-    itemMeta: "Salon · 20 min · 30 pts",
-    icon: "Icône",
-    listIcon: "Icône statique dans les listes",
-    sheetIcon: "Crayon de modification dans la fiche",
-    editIconAction: "Modifier l’icône",
-    editAction: "Modifier",
-    deleteAction: "Supprimer",
-    readonlyIcon: "Icône en lecture seule",
-    sample: "Exemple : aucune donnée enregistrée.",
-    typography: "Typographie et espacements",
-    typeHelp:
-      "Police système · corps 16 px · interligne 1,5 · rayon boutons 12 px · cartes 24 px · espacements 4, 8, 12, 16, 24, 32, 48 px.",
-    colours: ["Texte", "Fond", "Surface", "Action", "Accent", "Focus", "Danger"],
-    coverage:
-      "Les pièces sans score sont exclues de la moyenne.",
-  },
-  en: {
-    home: "Back to the application",
-    intro:
-      "Shared Tidykinly component reference. The examples below use fictional data.",
-    foundations: "Foundations",
-    components: "Components and states",
-    mascot: "Mascot and cleanliness",
-    motion: "Motion",
-    rule: "One mascot, shared thresholds: < 40, < 70, < 90, then ≥ 90. Missing data: neutral. Points remain separate from cleanliness.",
-    motionHelp:
-      "Gentle animation, per-image pause on hover (discreet button on the mascot) and system reduced-motion preferences.",
-    primary: "Save",
-    secondary: "Cancel",
-    danger: "Delete",
-    disabled: "Unavailable",
-    field: "Household name",
-    error: "Enter the household name.",
-    invalid: "Invalid field",
-    loading: "Loading…",
-    empty: "No completions yet.",
-    success: "Contribution saved.",
-    room: "Kitchen",
-    buttonHelp: "Shadow-free buttons · green focus · 44 px targets.",
-    itemActions: "Compact actions and customizable icons",
-    itemActionHelp:
-      "Actions to the right of the name · 44 px targets · static icon in lists · pencil reserved to the sheet · hover/focus and touch press grayscale · green focus · reduced motion respected.",
-    activationTitle: "Activation banners",
-    activationHelp:
-      "Full-width bands above navigation · 13.6 px text · 32 px buttons with a 44 px touch hit area · green focus · no shadow. The second group shows manual confirmation.",
-    itemMeta: "Living room · 20 min · 30 pts",
-    icon: "Icon",
-    listIcon: "Static icon in lists",
-    sheetIcon: "Edit pencil in the sheet",
-    editIconAction: "Edit icon",
-    editAction: "Edit",
-    deleteAction: "Delete",
-    readonlyIcon: "Read-only icon",
-    sample: "Example: no data saved.",
-    typography: "Typography and spacing",
-    typeHelp:
-      "System font · 16 px body · 1.5 line height · 12 px button radius · 24 px cards · 4, 8, 12, 16, 24, 32, 48 px spacing.",
-    colours: ["Text", "Canvas", "Surface", "Action", "Accent", "Focus", "Danger"],
-    coverage:
-      "Unassessed rooms are excluded from the average.",
-  },
+  home: { fr: "Retour à l’application", en: "Back to the application" },
+  intro: { fr: "Référence commune des composants Tidykinly. Les exemples ci-dessous utilisent des données fictives.", en: "Shared Tidykinly component reference. The examples below use fictional data." },
+  foundations: { fr: "Fondations", en: "Foundations" },
+  components: { fr: "Composants et états", en: "Components and states" },
+  mascot: { fr: "Mascotte et propreté", en: "Mascot and cleanliness" },
+  motion: { fr: "Mouvement", en: "Motion" },
+  rule: { fr: "Même mascotte, mêmes seuils : < 40, < 70, < 90, puis ≥ 90. Sans données : état neutre. Les points restent indépendants de la propreté.", en: "One mascot, shared thresholds: < 40, < 70, < 90, then ≥ 90. Missing data: neutral. Points remain separate from cleanliness." },
+  motionHelp: { fr: "Animations douces, pause par image au survol (bouton discret sur la mascotte) et respect du réglage système de réduction des animations.", en: "Gentle animation, per-image pause on hover (discreet button on the mascot) and system reduced-motion preferences." },
+  primary: { fr: "Enregistrer", en: "Save" },
+  secondary: { fr: "Annuler", en: "Cancel" },
+  danger: { fr: "Supprimer", en: "Delete" },
+  disabled: { fr: "Indisponible", en: "Unavailable" },
+  field: { fr: "Nom du foyer", en: "Household name" },
+  error: { fr: "Renseignez le nom du foyer.", en: "Enter the household name." },
+  invalid: { fr: "Champ en erreur", en: "Invalid field" },
+  loading: { fr: "Chargement…", en: "Loading…" },
+  empty: { fr: "Aucune réalisation pour le moment.", en: "No completions yet." },
+  success: { fr: "Contribution enregistrée.", en: "Contribution saved." },
+  room: { fr: "Cuisine", en: "Kitchen" },
+  buttonHelp: { fr: "Boutons sans ombre · focus vert · cibles de 44 px.", en: "Shadow-free buttons · green focus · 44 px targets." },
+  itemActions: { fr: "Actions compactes et icônes personnalisables", en: "Compact actions and customizable icons" },
+  itemActionHelp: { fr: "Actions à droite du nom · cibles 44 px · icône statique dans les listes · crayon réservé à la fiche · survol/focus et pression tactile grisés · focus vert · mouvement réduit respecté.", en: "Actions to the right of the name · 44 px targets · static icon in lists · pencil reserved to the sheet · hover/focus and touch press grayscale · green focus · reduced motion respected." },
+  activationTitle: { fr: "Bandeaux d’activation", en: "Activation banners" },
+  activationHelp: { fr: "Bandes pleines largeur au-dessus de la navigation · texte 13,6 px · boutons 32 px avec zone tactile 44 px · focus vert · sans ombre. Le second groupe présente la confirmation manuelle.", en: "Full-width bands above navigation · 13.6 px text · 32 px buttons with a 44 px touch hit area · green focus · no shadow. The second group shows manual confirmation." },
+  itemMeta: { fr: "Salon · 20 min · 30 pts", en: "Living room · 20 min · 30 pts" },
+  icon: { fr: "Icône", en: "Icon" },
+  listIcon: { fr: "Icône statique dans les listes", en: "Static icon in lists" },
+  sheetIcon: { fr: "Crayon de modification dans la fiche", en: "Edit pencil in the sheet" },
+  editIconAction: { fr: "Modifier l’icône", en: "Edit icon" },
+  editAction: { fr: "Modifier", en: "Edit" },
+  deleteAction: { fr: "Supprimer", en: "Delete" },
+  readonlyIcon: { fr: "Icône en lecture seule", en: "Read-only icon" },
+  sample: { fr: "Exemple : aucune donnée enregistrée.", en: "Example: no data saved." },
+  typography: { fr: "Typographie et espacements", en: "Typography and spacing" },
+  typeHelp: { fr: "Police système · corps 16 px · interligne 1,5 · rayon boutons 12 px · cartes 24 px · espacements 4, 8, 12, 16, 24, 32, 48 px.", en: "System font · 16 px body · 1.5 line height · 12 px button radius · 24 px cards · 4, 8, 12, 16, 24, 32, 48 px spacing." },
+  colours: { fr: ["Texte","Fond","Surface","Action","Accent","Focus","Danger"], en: ["Text","Canvas","Surface","Action","Accent","Focus","Danger"] },
+  coverage: { fr: "Les pièces sans score sont exclues de la moyenne.", en: "Unassessed rooms are excluded from the average." },
+} as const;
+
+// Project the keyed catalog into the per-locale view expected by the renderer.
+// FR/EN parity is structural: every key carries both locales side by side.
+type DesignSystemCopy = {
+  [K in keyof typeof copy]: (typeof copy)[K][Lang];
 };
+const localizedCopy = (lang: Lang): DesignSystemCopy => Object.fromEntries(
+  Object.entries(copy).map(([key, value]) => [key, value[lang]]),
+) as DesignSystemCopy;
 export function designSystemPage(lang: Lang, preprod: boolean) {
-  const c = copy[lang],
+  const c = localizedCopy(lang),
     scores = [20, 55, 80, 96, null];
   const itemExamples = `<div class="reference-item-list"><article class="catalog-task">${itemIcon("🧹", `${c.icon} : ${c.room}`)}<div class="catalog-item-copy"><h3>${c.room}</h3><p>${c.listIcon}</p></div><div class="catalog-actions item-actions">${itemActionButton("edit", `${c.editAction} : ${c.room}`, "data-example", "reference-edit")}${itemActionButton("delete", `${c.deleteAction} : ${c.room}`, "data-example", "reference-delete")}</div></article><article class="catalog-task">${itemIcon("🧹", `${c.editIconAction} : ${c.room}`, { attribute: "data-example", id: "reference-icon" })}<div class="catalog-item-copy"><h3>${c.room}</h3><p>${c.sheetIcon}</p></div></article><article class="catalog-task">${itemIcon("🧹", c.readonlyIcon)}<div class="catalog-item-copy"><h3>${c.room}</h3><p>${c.readonlyIcon}</p></div><div class="catalog-actions item-actions">${itemActionButton("delete", `${c.deleteAction} : ${c.room}`, "data-example", "reference-disabled", true)}</div></article></div>`;
   const activationExamples = `<div class="reference-activation"><h3>${c.activationTitle}</h3><div class="activation-banners">${activationBannerMarkup({ lang, kind: "install", labelKey: "bannerInstallLabel", textKey: "bannerInstallText", action: "install", actionLabelKey: "bannerInstallAction", example: true })}${activationBannerMarkup({ lang, kind: "push", labelKey: "bannerPushLabel", textKey: "bannerPushText", action: "push", actionLabelKey: "bannerPushAction", example: true })}</div><div class="activation-banners">${activationBannerMarkup({ lang, kind: "install", labelKey: "bannerInstallLabel", textKey: "bannerInstallBrowser", action: "confirm-install", actionLabelKey: "bannerInstallConfirmedAction", example: true })}</div><p>${c.activationHelp}</p></div>`;
