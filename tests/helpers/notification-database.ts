@@ -38,8 +38,8 @@ export async function createNotificationDatabase() {
     grant usage on schema auth to authenticated; grant execute on function auth.uid() to authenticated;`);
   for (const file of schemaFiles) await db.exec(await readFile(`supabase/${file}`, "utf8"));
 
-  const identity = async (id: string) => db.exec(`reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`);
-  const service = async () => db.exec("reset role");
+  const identity = (id: string) => db.exec(`reset role; select set_config('request.jwt.claim.sub','${id}',false); set role authenticated;`);
+  const service = () => db.exec("reset role");
   const query = async (sql: string, params: unknown[] = []) => (await db.query(sql, params)).rows;
   const householdAction = async (action: string, payload: unknown = {}) => (await query("select public.household_action($1,$2::jsonb) data", [action, JSON.stringify(payload)]))[0].data;
 

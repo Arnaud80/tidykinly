@@ -1,4 +1,4 @@
-# Tidykinly — 0.26.1
+# Tidykinly — 0.26.2
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,12 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Sonar reliability cleanup — 0.26.2 (local candidate, owner acceptance pending)
+
+The first PR #86 analysis confirmed **0 new duplicated lines, 0 blocks and 0.0%**, but failed reliability on two `javascript:S2871` alerts caused by the default `.sort()` in the v2/v3 note helpers. Both now use an explicit `localeCompare` comparator with the existing zero-padded keys. The two minor `typescript:S7503` findings in `tests/helpers/notification-database.ts` are also addressed by returning the existing promises directly instead of marking `identity` and `service` as `async` without `await`. No copy, rendered HTML, interaction, CSS or migration changes are included.
+
+Targeted verification: **12/12** notification database tests, **22 passed / 8 intentional skips** across `design-system-security` and `activation-banners`, TypeScript and syntax checks, and the **0.26.2 build at 94 modules**. Prototype FR/EN HTML remains **byte-identical** to the pre-refactor baseline. Owner acceptance is required before updating PR #86; no merge or hosted production change is included.
 
 ## Sonar duplication cleanup — 0.26.1 (local candidate, owner acceptance pending)
 

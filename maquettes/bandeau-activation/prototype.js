@@ -63,7 +63,7 @@ const $ = (id) => document.getElementById(id);
 const t = (key) => copy[key][lang];
 const notes = (prefix) => Object.keys(copy)
   .filter((key) => key.startsWith(prefix))
-  .sort()
+  .sort((a, b) => a.localeCompare(b))
   .map((key) => t(key));
 
 function applyLanguage() {
