@@ -1,10 +1,14 @@
 import { escapeHtml as esc } from "../html.ts";
 import { scoreStatus as stateFor } from "../domain.ts";
 import { cleanlinessCopy } from "./cleanliness-copy.ts";
+import { animationToggleButton, isAnimationPaused } from "./animation-toggle.ts";
 import type { Lang } from "../i18n.ts";
 
 // Alternative local character; score semantics and motion remain shared.
-export function houseMascot(score: number | null, language: Lang) {
+// When animationKey is provided, the mascot is wrapped in a figure carrying a
+// discreet per-image pause button (hover/focus reveal, always visible on
+// touch); without a key the raw SVG is returned unchanged.
+export function houseMascot(score: number | null, language: Lang, animationKey?: string) {
   const state = stateFor(score);
   const grimy = state === "late" || state === "dirty";
   const sad = state === "late";
@@ -16,7 +20,7 @@ export function houseMascot(score: number | null, language: Lang) {
     state === "clean"
       ? '<path d="M132 174q18 29 36 0Z" fill="#183c29"/><path d="M141 187q9-5 18 0" stroke="#e9a47e" stroke-width="5" stroke-linecap="round"/>'
       : `<path class="ink" d="${sad ? "M135 185q15-18 30 0" : state === "dirty" ? "M137 181q13-7 26 0" : state === "unknown" ? "M140 179h20" : "M135 175q15 14 30 0"}"/>`;
-  return `<svg class="mascot house-mascot ${state}" viewBox="0 0 300 300" role="img" aria-label="${esc((language === "fr" ? "Mascotte maison : " : "House mascot: ") + cleanlinessCopy[language].moods[state])}">
+  const svg = `<svg class="mascot house-mascot ${state}" viewBox="0 0 300 300" role="img" aria-label="${esc((language === "fr" ? "Mascotte maison : " : "House mascot: ") + cleanlinessCopy[language].moods[state])}">
     <ellipse cx="150" cy="267" rx="83" ry="10" fill="#d5dfc8"/>
     <g class="character">
       <path class="house-shoe" d="M105 239q-14 10-10 22 17 10 34-2v-20M171 239v20q20 13 34 1 4-12-11-21"/>
@@ -39,4 +43,7 @@ export function houseMascot(score: number | null, language: Lang) {
     ${grimy ? `<g class="odors"><path class="stink" d="M44 155q-13-14-3-26t-2-22M255 220q15-14 4-27t2-23"/>${sad ? '<path class="stink" d="M150 31q-11-9-2-17"/><g fill="#526454"><ellipse cx="258" cy="109" rx="4" ry="2.5"/><ellipse cx="47" cy="229" rx="4" ry="2.5"/></g><path d="m253 105 5-6 5 6m-221 120 5-6 5 6" stroke="#a3afa0" stroke-width="2" fill="none"/>' : ""}</g>` : ""}
     ${state === "unknown" ? '<text x="245" y="92" font-size="32" font-family="system-ui" fill="#71826c" aria-hidden="true">?</text>' : ""}
   </svg>`;
+  if (!animationKey) return svg;
+  const paused = isAnimationPaused(animationKey);
+  return `<figure class="animated-figure${paused ? " animation-paused" : ""}" data-animation-figure="${esc(animationKey)}">${svg}${animationToggleButton(animationKey, language)}</figure>`;
 }

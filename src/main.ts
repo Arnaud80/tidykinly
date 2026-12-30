@@ -56,8 +56,8 @@ import { legalPage, legalFooter, isLegalPage, publicHome } from "./public.ts";
 import {
   companion,
   roomCleanliness,
-  motionButton,
 } from "./ui/cleanliness.ts";
+import { bindAnimationToggles } from "./ui/animation-toggle.ts";
 import { taskActionCard } from "./ui/task-action.ts";
 import { pointsChart, bindPointsChart } from "./ui/points-chart.ts";
 import { iconPicker, type IconKind } from "./ui/icon-picker.ts";
@@ -149,7 +149,6 @@ async function refreshCatalog() {
 }
 let wantsInvitation = false;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let motionPaused = reducedMotion.matches;
 let invitedEmail = "";
 let invitationName = "";
 let invitationCanConfirm = false;
@@ -747,7 +746,7 @@ function render() {
   document.documentElement.lang = lang;
   document.body.classList.toggle(
     "paused",
-    motionPaused || reducedMotion.matches,
+    reducedMotion.matches,
   );
   const route = location.hash.slice(1);
   const legal = isLegalPage(route);
@@ -758,19 +757,14 @@ function render() {
   const navigation=adminMode ? ["admin-templates","admin-rooms","account"] : ["home","tasks","ranking","trophies","history","settings","account"];
   const accountShortcut = authenticated ? `<button class="text-button account-shortcut" data-page="account">${accountCopy[lang].account}</button>` : "";
   const languageButton = `<button id="language" class="text-button" aria-label="${lang === "fr" ? "Switch to English" : "Passer en français"}">${lang === "fr" ? "<strong>FR</strong> / EN" : "FR / <strong>EN</strong>"}</button>`;
-  const motionControl = motionButton(
-    lang,
-    motionPaused || reducedMotion.matches,
-    reducedMotion.matches,
-  );
   const accountButton = `<button class="text-button" ${authenticated ? 'id="logout"' : 'data-open="auth"'}>${authenticated ? t("logout") : t("connect")}</button>`;
   const feedback = notice
     ? `<div class="notice" role="status">${esc(notice)}<button id="dismiss" aria-label="${t("back")}">×</button></div>`
     : "";
   if ((!live && !(authenticated && (page === "account" || (adminMode && catalog?.isAdmin)))) || legal) {
-    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${accountShortcut}${motionControl}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
+    app.innerHTML = `<div class="public-shell"><header class="public-header"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><div>${accountShortcut}${languageButton}${accountButton}</div></header><main><div id="feedback">${feedback}</div>${legal ? legalPage(route, lang, environment) : householdFailed ? `<section class="card"><h1>${t("error")}</h1><button class="primary" id="retry-household">${lang === "fr" ? "Réessayer" : "Try again"}</button></section>` : authenticated ? `<section class="card"><h1>${t(pendingInvite ? "joinHousehold" : "onboarding")}</h1>${pendingInvite ? "" : `<p>${t("onboardingHelp")}</p>`}<button class="primary" data-open="setup">${pendingInvite ? t("joinHousehold") : `${t("setup")} / ${t("joinHousehold")}`}</button></section>` : publicHome(lang)}</main>${footer}</div>${dialog()}`;
   } else {
-    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div class="topbar-actions">${notifications.bell()}${accountShortcut}${motionControl}${languageButton}${accountButton}</div></div>${activationBanners.banners()}${notifications.panel()}<div id="feedback">${feedback}</div>${refusalNotices()}${page === "notification-snapshot" ? notifications.snapshotPage() : page === "account" ? `${accountPage(state,accountIdentity,lang,accountDraft)}${notifications.preferencesSection()}${activationBanners.installSection()}` : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
+    app.innerHTML = `<div class="shell"><aside class="sidebar"><a class="brand" href="#home"><span>⌃</span>tidykinly</a><nav aria-label="Navigation">${navigation.map((p) => `<button data-page="${p}" class="${page === p ? "active" : ""}" ${page === p ? 'aria-current="page"' : ""}><span aria-hidden="true">${icon[p]}</span>${p === "account" ? accountCopy[lang].account : p === "admin-templates" ? roomCopy[lang].admin : p === "admin-rooms" ? roomCopy[lang].roomTypes : p === "trophies" ? t("trophiesNav") : t(p as keyof typeof messages.fr)}</button>`).join("")}</nav><div class="sidebar-footer"><span>v${appVersion}</span>${environment === "preprod" ? '<span class="preprod">Préprod</span>' : ""}</div></aside><main><div class="topbar">${householdSwitcher()}<div class="topbar-actions">${notifications.bell()}${accountShortcut}${languageButton}${accountButton}</div></div>${activationBanners.banners()}${notifications.panel()}<div id="feedback">${feedback}</div>${refusalNotices()}${page === "notification-snapshot" ? notifications.snapshotPage() : page === "account" ? `${accountPage(state,accountIdentity,lang,accountDraft)}${notifications.preferencesSection()}${activationBanners.installSection()}` : adminMode && catalog?.isAdmin ? siteAdministration(catalog,lang,page) : page === "home" ? home() : page === "tasks" ? `<div class="page-heading"><h1>${t("allTasks")}</h1><button type="button" class="adhoc-cta" data-adhoc>＋ ${t("adhocCta")}</button></div><div class="task-grid">${tasks()}</div>` : page === "ranking" ? `<h1>${t("ranking")}</h1>${board()}${pointsChart(state, period, lang)}` : page === "trophies" ? trophiesPage() : page === "history" ? history() : settings()}${footer}</main></div>${dialog()}`;
   }
   bind();
   if (!modal && focusOrigin) {
@@ -843,37 +837,7 @@ function bind() {
     }catch{security.querySelector<HTMLElement>("#account-security-error")!.textContent=accountCopy[lang].retry;}
     finally{accountPending=false;controls.forEach(b=>b.disabled=false);}
   });
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-motion]")
-    .forEach((button) => {
-      button.onclick = () => {
-        motionPaused = !motionPaused;
-        document.body.classList.toggle(
-          "paused",
-          motionPaused || reducedMotion.matches,
-        );
-        document
-          .querySelectorAll<HTMLButtonElement>("[data-motion]")
-          .forEach((control) => {
-            const template = document.createElement("template");
-            template.innerHTML = motionButton(
-              lang,
-              motionPaused || reducedMotion.matches,
-              reducedMotion.matches,
-            );
-            const next = template.content.firstElementChild!;
-            control.innerHTML = next.innerHTML;
-            control.setAttribute(
-              "aria-label",
-              next.getAttribute("aria-label")!,
-            );
-            control.setAttribute(
-              "aria-pressed",
-              next.getAttribute("aria-pressed")!,
-            );
-          });
-      };
-    });
+  bindAnimationToggles(lang);
   document
     .querySelectorAll<HTMLButtonElement>("[data-recovery-request]")
     .forEach((button) => {
@@ -2310,6 +2274,5 @@ setInterval(() => {
 }, 60000);
 
 reducedMotion.addEventListener("change", () => {
-  motionPaused = reducedMotion.matches;
   render();
 });

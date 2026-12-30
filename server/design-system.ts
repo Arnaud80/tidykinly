@@ -83,8 +83,6 @@ export function createDesignSystemHandler(
       return respond(200, {
         html: (dependencies.render ?? designSystemPage)(
           body.language,
-          body.paused === true,
-          body.reduced === true,
           env.VITE_APP_ENV === "preprod",
         ),
       });

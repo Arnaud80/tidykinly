@@ -165,14 +165,7 @@
     transparent 8px 16px
   );
 }
-.motion-control {
-  display: inline-flex;
-  gap: 8px;
-  align-items: center;
-  min-height: 44px;
-}
 .landing-art .mascot {
-  max-width: 360px;
   margin: auto;
 }
 @media (max-width: 600px) {
@@ -188,13 +181,6 @@
   }
   .companion-layout h2 {
     font-size: 1.1rem;
-  }
-  .motion-control span:last-child {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
   }
   .room-task-details {
     gap: 10px;
