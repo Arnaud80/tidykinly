@@ -1,95 +1,140 @@
-/* Discreet activation banners (install + push) under the topbar, and the
+/* Activation banners (install + push) before the app navigation, and the
    install fallback card in preferences. Design approved in
-   maquettes/bandeau-activation (v2): slim single-row bar on wide containers,
-   compact 36px controls (above the WCAG 2.2 AA 24px minimum), 44px on coarse
-   pointers (Apple HIG / WCAG 2.2 AAA), one filled primary action, ghost
-   dismissal choices, no shadow, shared green focus token. */
+   maquettes/bandeau-activation-epure (v3): full-width sage bands, square
+   corners, no card or shadow, compact type and controls. Visual buttons are
+   32px high while their pseudo-element preserves a 44px touch hit area. */
 
 .activation-banners {
+  --activation-control-border: #6b7c64;
+  --activation-control-hover: #dfe7d4;
   container-type: inline-size;
   display: grid;
-  gap: 8px;
-  padding: 4px 20px 10px;
+  gap: 0;
+  width: 100%;
+  background: var(--color-sage, #e9efdf);
 }
 .activation-banner {
+  width: 100%;
+  border-bottom: 1px solid var(--color-line, #d8dfce);
+  border-radius: 0;
+  background: var(--color-sage, #e9efdf);
+  color: var(--color-ink, #183c29);
+}
+.activation-banner-inner {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--color-line, #d8dfce);
-  border-radius: 10px;
-  background: var(--color-surface, #fffaf3);
+  max-width: 1660px;
+  margin: 0 auto;
+  padding: 9px 14px;
 }
 .activation-banner-text {
   flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.85rem;
   line-height: 1.35;
-}
-.activation-banner-note {
-  display: block;
-  margin-top: 2px;
-  color: var(--color-muted, #526454);
-  font-size: 0.8rem;
-  font-weight: 400;
+  overflow-wrap: anywhere;
 }
 .activation-banner-actions {
   display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
+  justify-content: flex-end;
+  column-gap: 6px;
+  row-gap: 12px;
 }
 .activation-primary,
 .activation-ghost {
-  min-height: 36px;
-  padding: 6px 12px;
-  border-radius: 8px;
+  position: relative;
+  min-height: 32px;
+  padding: 5px 11px;
+  border-radius: 999px;
   box-shadow: none;
-  font-size: 0.85rem;
+  font-size: 0.75rem;
   font-weight: 600;
+  line-height: 1.2;
   white-space: nowrap;
+}
+/* The 12px row gap matches the two 6px vertical extensions, keeping wrapped
+   hit areas disjoint; the 6px column gap matches the two 3px side extensions. */
+.activation-primary::after,
+.activation-ghost::after {
+  content: "";
+  position: absolute;
+  inset: -6px -3px;
 }
 .activation-primary {
   border: 1px solid var(--color-action, #1d572f);
   background: var(--color-action, #1d572f);
   color: #fff;
 }
-.activation-primary:hover { background: var(--color-action-hover, #215f35); }
+.activation-primary:hover {
+  border-color: var(--color-action-hover, #215f35);
+  background: var(--color-action-hover, #215f35);
+}
 .activation-ghost {
   border: 1px solid transparent;
   background: transparent;
   color: var(--color-muted, #526454);
   font-weight: 500;
 }
-.activation-ghost:hover { background: var(--color-sage, #e9efdf); color: var(--color-ink, #183c29); }
+.activation-later {
+  border-color: var(--activation-control-border);
+  border-radius: 999px;
+  color: var(--color-ink, #183c29);
+  font-weight: 600;
+}
+.activation-never {
+  padding: 5px 6px;
+  border-radius: 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.activation-later:hover,
+.activation-never:hover {
+  background: var(--activation-control-hover);
+  color: var(--color-ink, #183c29);
+}
 .activation-primary:focus-visible,
 .activation-ghost:focus-visible {
   outline: 3px solid var(--color-focus, #1d572f);
   outline-offset: 3px;
 }
 
-/* Narrow containers stack the text above a wrapping button row; touch
-   pointers keep 44px targets. Container queries make the banner adapt to its
-   zone, not to the viewport. */
+/* Narrow screens keep the same compact band, with the message above a
+   wrapping action row. The pseudo-element hit areas remain 44px high. */
 @container (max-width: 560px) {
-  .activation-banner { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
-  .activation-banner-text { flex: 1 1 100%; }
-  .activation-banner-actions { flex-wrap: wrap; }
+  .activation-banner-inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 9px 12px;
+  }
+  .activation-banner-text { flex: 0 1 auto; width: 100%; }
+  .activation-banner-actions { width: 100%; justify-content: flex-start; }
 }
-@media (pointer: coarse) {
+@media (prefers-reduced-motion: reduce) {
   .activation-primary,
-  .activation-ghost { min-height: 44px; }
+  .activation-ghost { transition: none; }
 }
 
-/* Preferences fallback card (account page, after the notification card). */
+/* Preferences fallback card (account page, after the notification card).
+   Its conventional 44px button needs no additional pseudo-element target. */
 .activation-prefs { margin-top: 24px; }
 .activation-prefs h2 { margin: 0 0 8px; font-size: 1.2rem; }
 .activation-prefs .muted { color: var(--color-muted, #526454); font-size: 0.9rem; margin: 0 0 12px; }
 .activation-prefs-status { margin: 0 0 12px; font-weight: 600; }
-.activation-prefs .activation-banner-note { margin: 0 0 12px; font-size: 0.85rem; }
+.activation-banner-note { color: var(--color-muted, #526454); font-size: 0.85rem; }
+.activation-prefs .activation-banner-note { display: block; margin: 0 0 12px; }
 .activation-prefs-button {
-  border-color: var(--color-line, #d8dfce);
   min-height: 44px;
+  padding: 8px 14px;
+  border-color: var(--color-line, #d8dfce);
+  border-radius: var(--radius-control, 12px);
   color: var(--color-ink, #183c29);
+  font-size: 0.85rem;
 }
+.activation-prefs-button::after { content: none; }

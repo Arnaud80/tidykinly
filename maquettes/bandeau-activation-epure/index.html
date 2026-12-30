@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Tidykinly · Bandeau d’activation épuré — prototype v3 approuvé</title>
+    <link rel="stylesheet" href="./prototype.css">
+    <script type="module" src="./prototype.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#prototype-main">Aller au prototype</a>
+    <header class="atelier-header">
+      <a class="atelier-brand" href="./" aria-label="Tidykinly, accueil du prototype">
+        <span class="brand-chevron" aria-hidden="true">⌃</span>
+        <span>tidykinly</span>
+      </a>
+      <div class="atelier-header-actions">
+        <span class="atelier-meta" id="prototype-meta"></span>
+        <button class="atelier-language" id="language-toggle" type="button"></button>
+      </div>
+    </header>
+
+    <main class="atelier-main" id="prototype-main">
+      <section class="atelier-intro" aria-labelledby="prototype-title">
+        <p class="eyebrow" id="prototype-eyebrow"></p>
+        <h1 id="prototype-title"></h1>
+        <p class="atelier-lead" id="prototype-lead"></p>
+        <p class="prototype-disclaimer" id="prototype-disclaimer" role="note"></p>
+      </section>
+
+      <section class="demo-controls" aria-labelledby="demo-heading">
+        <h2 id="demo-heading" data-copy="demoHeading"></h2>
+        <div class="demo-control-row">
+          <div class="demo-kind-group" role="group" aria-labelledby="kind-label">
+            <span id="kind-label" data-copy="kindLabel"></span>
+            <button type="button" data-kind="install-browser" data-copy="kindInstallBrowser" aria-pressed="false"></button>
+            <button type="button" data-kind="install-prompt" data-copy="kindInstallPrompt" aria-pressed="false"></button>
+            <button type="button" data-kind="push" data-copy="kindPush" aria-pressed="false"></button>
+            <button type="button" data-kind="both" data-copy="kindBoth" aria-pressed="true"></button>
+          </div>
+          <button type="button" class="demo-reset" id="reset-demo" data-copy="reset"></button>
+        </div>
+        <p class="demo-status" id="demo-status" role="status"></p>
+      </section>
+
+      <section class="view-section" aria-labelledby="mobile-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="mobile-eyebrow"></p>
+            <h2 id="mobile-heading"></h2>
+          </div>
+          <p class="section-description" id="mobile-description"></p>
+        </div>
+        <div class="device-row">
+          <div class="app-frame phone-frame">
+            <div data-banner-frame="mobile"></div>
+            <div class="app-chrome" aria-hidden="true">
+              <header class="mobile-header">
+                <span class="app-brand"><span class="app-chevron">⌃</span> tidykinly</span>
+                <span class="mobile-header-actions"><span class="app-icon">◔</span><span class="app-icon">◎</span></span>
+              </header>
+              <div class="app-content">
+                <div class="skeleton-title"></div>
+                <div class="skeleton-card"></div>
+                <div class="skeleton-card"></div>
+              </div>
+              <nav class="mobile-nav"><span>⌂</span><span>✓</span><span>♜</span><span>◎</span></nav>
+            </div>
+          </div>
+          <div class="device-notes" id="mobile-notes"></div>
+        </div>
+      </section>
+
+      <section class="view-section" aria-labelledby="desktop-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="desktop-eyebrow"></p>
+            <h2 id="desktop-heading"></h2>
+          </div>
+          <p class="section-description" id="desktop-description"></p>
+        </div>
+        <div class="device-row">
+          <div class="app-frame desktop-frame">
+            <div data-banner-frame="desktop"></div>
+            <div class="desktop-body" aria-hidden="true">
+              <aside class="app-sidebar">
+                <span class="app-brand"><span class="app-chevron">⌃</span> tidykinly</span>
+                <div class="sidebar-lines"><span></span><span></span><span></span><span></span></div>
+              </aside>
+              <div class="desktop-main">
+                <div class="app-topbar"><span class="household-pill">Maison démo</span><span class="app-icon">◔</span></div>
+                <div class="app-content">
+                  <div class="skeleton-title"></div>
+                  <div class="skeleton-grid"><div class="skeleton-card"></div><div class="skeleton-card"></div><div class="skeleton-card"></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="device-notes" id="desktop-notes"></div>
+        </div>
+      </section>
+
+      <section class="view-section" aria-labelledby="choices-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="choices-eyebrow"></p>
+            <h2 id="choices-heading"></h2>
+          </div>
+        </div>
+        <div class="choices-grid" id="choices-grid"></div>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,8 +1,9 @@
 import "./activation-banners.css";
 import type { Lang } from "../i18n.ts";
 import { activationText, type ActivationCopyKey } from "./activation-copy.ts";
+import { activationBannerMarkup } from "./activation-banner-view.ts";
 import { installBannerVisible, pushBannerVisible, type BannerFlags } from "../activation-visibility.ts";
-import { initInstallCapture, installState, promptInstall, type InstallState } from "../install.ts";
+import { clearInstallConfirmation, confirmManualInstall, initInstallCapture, installState, promptInstall, type InstallState } from "../install.ts";
 import { pushStatus, subscribePush, type PushState } from "../push.ts";
 
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
@@ -18,14 +19,14 @@ export type ActivationHooks = {
   notify: (message: string) => void;
 };
 
-// Two discreet, independent banners under the topbar (install + push), each
-// with three choices: the action, "Later" (session snooze) and "Don't show
-// again" (permanent per-device opt-out with a confirmation pointing to
-// preferences). Visibility rules live in src/activation-visibility.ts; this
-// class only feeds them real state and wires the interactions.
+// Independent install and push banners before the app navigation, each with
+// three choices: the action, "Later" (session snooze) and "Don't show again"
+// (permanent per-device opt-out with a confirmation pointing to preferences).
+// Manual install paths add an explicit "It's installed" confirmation because
+// iOS does not notify the site when a home-screen shortcut is added.
 export class ActivationBanners {
   private push: PushState | null = null;
-  private install: InstallState = { installed: false, canPrompt: false, ios: false, installable: false };
+  private install: InstallState = { installed: false, confirmation: null, canPrompt: false, ios: false, installable: false };
   private busy = false;
 
   constructor(private hooks: ActivationHooks) {
@@ -63,7 +64,11 @@ export class ActivationBanners {
   private installVisible(): boolean {
     return this.hooks.live()
       && installBannerVisible(
-        { installed: this.install.installed, installable: this.install.installable },
+        {
+          installed: this.install.installed,
+          confirmed: this.install.confirmation !== null,
+          installable: this.install.installable,
+        },
         this.flags("install"),
       );
   }
@@ -92,37 +97,64 @@ export class ActivationBanners {
   }
 
   private installBanner(): string {
-    const note = this.install.canPrompt
-      ? ""
-      : `<small class="activation-banner-note">${esc(this.c(this.install.ios ? "bannerInstallIos" : "bannerInstallBrowser"))}</small>`;
-    const action = this.install.canPrompt
-      ? `<button type="button" class="activation-primary" data-activation-install>${esc(this.c("bannerInstallAction"))}</button>`
-      : "";
-    return `<div class="activation-banner" data-activation-banner="install" role="region" aria-label="${esc(this.c("bannerInstallLabel"))}"><p class="activation-banner-text">${esc(this.c("bannerInstallText"))}${note}</p><div class="activation-banner-actions">${action}<button type="button" class="activation-ghost" data-activation-snooze="install">${esc(this.c("bannerLater"))}</button><button type="button" class="activation-ghost" data-activation-dismiss="install">${esc(this.c("bannerNever"))}</button></div></div>`;
+    const manual = !this.install.canPrompt;
+    const textKey = manual
+      ? this.install.ios ? "bannerInstallIos" : "bannerInstallBrowser"
+      : "bannerInstallText";
+    return activationBannerMarkup({
+      lang: this.hooks.lang(),
+      kind: "install",
+      labelKey: "bannerInstallLabel",
+      textKey,
+      action: manual ? "confirm-install" : "install",
+      actionLabelKey: manual ? "bannerInstallConfirmedAction" : "bannerInstallAction",
+    });
   }
 
   private pushBanner(): string {
-    return `<div class="activation-banner" data-activation-banner="push" role="region" aria-label="${esc(this.c("bannerPushLabel"))}"><p class="activation-banner-text">${esc(this.c("bannerPushText"))}</p><div class="activation-banner-actions"><button type="button" class="activation-primary" data-activation-push>${esc(this.c("bannerPushAction"))}</button><button type="button" class="activation-ghost" data-activation-snooze="push">${esc(this.c("bannerLater"))}</button><button type="button" class="activation-ghost" data-activation-dismiss="push">${esc(this.c("bannerNever"))}</button></div></div>`;
+    return activationBannerMarkup({
+      lang: this.hooks.lang(),
+      kind: "push",
+      labelKey: "bannerPushLabel",
+      textKey: "bannerPushText",
+      action: "push",
+      actionLabelKey: "bannerPushAction",
+    });
   }
 
   // Preferences fallback: rendered on the account page right after the
   // notification preferences card, so both actions remain reachable after a
-  // permanent dismissal.
+  // permanent dismissal. Manual paths offer the same explicit confirmation.
   installSection(): string {
     if (!this.hooks.live()) return "";
     const installed = this.install.installed;
-    const note = !installed && !this.install.canPrompt
+    const confirmed = this.install.confirmation !== null;
+    const done = installed || confirmed;
+    const note = !done && !this.install.canPrompt
       ? `<p class="activation-banner-note">${esc(this.c(this.install.ios ? "bannerInstallIos" : "bannerInstallBrowser"))}</p>`
       : "";
-    const button = !installed && this.install.canPrompt
-      ? `<button type="button" class="activation-ghost activation-prefs-button" data-activation-install>${esc(this.c("prefsInstallButton"))}</button>`
-      : "";
-    return `<section class="card activation-prefs" aria-labelledby="activation-install-heading"><h2 id="activation-install-heading">${esc(this.c("prefsInstallTitle"))}</h2><p class="muted">${esc(this.c("prefsInstallHelp"))}</p><p class="activation-prefs-status">${esc(this.c(installed ? "prefsInstallStatusInstalled" : "prefsInstallStatusNot"))}</p>${note}${button}</section>`;
+    const action = done
+      ? confirmed && !installed
+        ? `<button type="button" class="activation-ghost activation-prefs-button" data-activation-reset-install>${esc(this.c("prefsInstallResetButton"))}</button>`
+        : ""
+      : this.install.canPrompt
+        ? `<button type="button" class="activation-ghost activation-prefs-button" data-activation-install>${esc(this.c("prefsInstallButton"))}</button>`
+        : `<button type="button" class="activation-ghost activation-prefs-button" data-activation-confirm-install>${esc(this.c("bannerInstallConfirmedAction"))}</button>`;
+    const statusKey = installed
+      ? "prefsInstallStatusInstalled"
+      : confirmed ? "prefsInstallStatusConfirmed" : "prefsInstallStatusNot";
+    return `<section class="card activation-prefs" aria-labelledby="activation-install-heading"><h2 id="activation-install-heading">${esc(this.c("prefsInstallTitle"))}</h2><p class="muted">${esc(this.c("prefsInstallHelp"))}</p><p class="activation-prefs-status">${esc(this.c(statusKey))}</p>${note}${action}</section>`;
   }
 
   bind(): void {
     document.querySelectorAll<HTMLButtonElement>("[data-activation-install]").forEach((button) => {
       button.onclick = () => void this.runInstall();
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-activation-confirm-install]").forEach((button) => {
+      button.onclick = () => this.runManualConfirm();
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-activation-reset-install]").forEach((button) => {
+      button.onclick = () => this.runInstallReset();
     });
     document.querySelectorAll<HTMLButtonElement>("[data-activation-push]").forEach((button) => {
       button.onclick = () => void this.runPush();
@@ -143,15 +175,29 @@ export class ActivationBanners {
     });
   }
 
+  private runManualConfirm(): void {
+    confirmManualInstall();
+    this.install = installState();
+    this.hooks.notify(this.c("bannerInstallConfirmed"));
+  }
+
+  private runInstallReset(): void {
+    clearInstallConfirmation();
+    localStorage.removeItem(dismissedKey("install"));
+    sessionStorage.removeItem(snoozedKey("install"));
+    this.install = installState();
+    this.hooks.notify(this.c("bannerInstallReset"));
+  }
+
   private async runInstall(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     try {
-      const prompted = await promptInstall();
+      const outcome = await promptInstall();
       this.install = installState();
-      if (this.install.installed) {
+      if (this.install.installed || this.install.confirmation !== null || outcome === "accepted") {
         this.hooks.notify(this.c("bannerInstallDone"));
-      } else if (prompted) {
+      } else if (outcome === "dismissed") {
         // The native prompt was dismissed: snooze for the session rather than nag.
         sessionStorage.setItem(snoozedKey("install"), "1");
       }

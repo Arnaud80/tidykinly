@@ -4,10 +4,17 @@ import {
   installBannerVisible,
   pushBannerVisible,
   type BannerFlags,
+  type InstallBannerContext,
   type PushBannerContext,
 } from "../src/activation-visibility.ts";
 
 const noFlags: BannerFlags = { dismissed: false, snoozed: false };
+const installContext = (overrides: Partial<InstallBannerContext> = {}): InstallBannerContext => ({
+  installed: false,
+  confirmed: false,
+  installable: true,
+  ...overrides,
+});
 const pushContext = (overrides: Partial<PushBannerContext> = {}): PushBannerContext => ({
   live: true,
   configured: true,
@@ -18,18 +25,23 @@ const pushContext = (overrides: Partial<PushBannerContext> = {}): PushBannerCont
 });
 
 test("install banner hides on browsers without any install path", () => {
-  assert.equal(installBannerVisible({ installed: false, installable: false }, noFlags), false);
+  assert.equal(installBannerVisible(installContext({ installable: false }), noFlags), false);
 });
 
-test("install banner shows on any device while not installed, and hides once installed", () => {
-  assert.equal(installBannerVisible({ installed: false, installable: true }, noFlags), true);
-  assert.equal(installBannerVisible({ installed: true, installable: true }, noFlags), false);
+test("install banner shows on any device while neither installed nor confirmed", () => {
+  assert.equal(installBannerVisible(installContext(), noFlags), true);
+  assert.equal(installBannerVisible(installContext({ installed: true }), noFlags), false);
+});
+
+test("install banner hides after a native or explicit manual installation confirmation", () => {
+  assert.equal(installBannerVisible(installContext({ confirmed: true }), noFlags), false);
+  assert.equal(installBannerVisible(installContext({ confirmed: true }), { dismissed: false, snoozed: true }), false);
 });
 
 test("install banner respects permanent dismissal and session snooze independently", () => {
-  assert.equal(installBannerVisible({ installed: false, installable: true }, { dismissed: true, snoozed: false }), false);
-  assert.equal(installBannerVisible({ installed: false, installable: true }, { dismissed: false, snoozed: true }), false);
-  assert.equal(installBannerVisible({ installed: false, installable: true }, { dismissed: true, snoozed: true }), false);
+  assert.equal(installBannerVisible(installContext(), { dismissed: true, snoozed: false }), false);
+  assert.equal(installBannerVisible(installContext(), { dismissed: false, snoozed: true }), false);
+  assert.equal(installBannerVisible(installContext(), { dismissed: true, snoozed: true }), false);
 });
 
 test("push banner requires every condition: live, configured, supported, permission, not subscribed", () => {
@@ -56,7 +68,7 @@ test("push banner respects permanent dismissal and session snooze independently"
 test("install and push flags are independent: dismissing one keeps the other visible", () => {
   const installFlags: BannerFlags = { dismissed: true, snoozed: false };
   const pushFlags: BannerFlags = { dismissed: false, snoozed: false };
-  assert.equal(installBannerVisible({ installed: false, installable: true }, installFlags), false);
+  assert.equal(installBannerVisible(installContext(), installFlags), false);
   assert.equal(pushBannerVisible(pushContext(), pushFlags), true);
 });
 
@@ -64,5 +76,5 @@ test("iOS without home-screen install: unsupported push hides the push banner, i
   // pushSupport() reports supported=false when iOS is not installed, which is
   // the signal the component feeds here; the install banner remains visible.
   assert.equal(pushBannerVisible(pushContext({ supported: false }), noFlags), false);
-  assert.equal(installBannerVisible({ installed: false, installable: true }, noFlags), true);
+  assert.equal(installBannerVisible(installContext(), noFlags), true);
 });

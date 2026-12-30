@@ -53,7 +53,7 @@ test("activation copy catalog keeps FR/EN parity and aligned placeholders", () =
     activationCopy,
     (lang, key) => activationText(lang, key as ActivationCopyKey),
   );
-  assert.equal(count, 20);
+  assert.equal(count, 25);
 });
 
 test("public copy catalog keeps FR/EN parity and aligned placeholders", () => {

@@ -1,5 +1,6 @@
 import "./style.css";
 import "./ui/reference.css";
+import "./ui/activation-banners.css";
 import { environment, supabase } from "./api.ts";
 import { designSystemPage } from "../server/design-system-view.ts";
 import { bindAnimationToggles } from "./ui/animation-toggle.ts";

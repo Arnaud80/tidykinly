@@ -9,6 +9,7 @@ export type BannerFlags = {
 
 export type InstallBannerContext = {
   installed: boolean;
+  confirmed: boolean;
   installable: boolean;
 };
 
@@ -20,13 +21,14 @@ export type PushBannerContext = {
   subscribed: boolean;
 };
 
-// Install banner: any device (desktop included), while the app is not
-// installed, the browser can actually install it (native prompt, iOS
+// Install banner: any device (desktop included), while the app is neither
+// running installed nor confirmed installed (native event or explicit manual
+// confirmation), the browser can actually install it (native prompt, iOS
 // instructions, or a Chromium/Safari desktop menu) and the banner was neither
 // dismissed permanently nor snoozed for the session. Browsers without any
 // install path (e.g. desktop Firefox) never see the proposal.
 export function installBannerVisible(context: InstallBannerContext, flags: BannerFlags): boolean {
-  return !context.installed && context.installable && !flags.dismissed && !flags.snoozed;
+  return !context.installed && !context.confirmed && context.installable && !flags.dismissed && !flags.snoozed;
 }
 
 // Push banner: connected account, push configured, browser able to subscribe

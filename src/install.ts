@@ -4,19 +4,48 @@ import { isAppInstalled, isIosDevice } from "./device.ts";
 // PWA criteria are met (manifest + service worker + HTTPS); we prevent the
 // automatic mini-infobar and keep the event so the banners and the
 // preferences block can trigger the native prompt on demand. iOS never fires
-// it: instructions are shown instead.
+// it: instructions and an explicit user confirmation are shown instead.
 
 type InstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice?: Promise<{ outcome: "accepted" | "dismissed" }> };
+export type InstallConfirmation = "native" | "manual" | null;
+export type InstallPromptOutcome = "accepted" | "dismissed" | "unavailable";
 
-let deferredPrompt: InstallPromptEvent | null = null;
-let listening = false;
+export const installConfirmationKey = "tidykinly.install.confirmation";
 
 export type InstallState = {
   installed: boolean;
+  confirmation: InstallConfirmation;
   canPrompt: boolean;
   ios: boolean;
   installable: boolean;
 };
+
+let deferredPrompt: InstallPromptEvent | null = null;
+let listening = false;
+let memoryConfirmation: InstallConfirmation = null;
+
+function readConfirmation(): InstallConfirmation {
+  if (memoryConfirmation) return memoryConfirmation;
+  if (typeof localStorage === "undefined") return null;
+  try {
+    const value = localStorage.getItem(installConfirmationKey);
+    if (value === "native" || value === "manual") memoryConfirmation = value;
+  } catch {
+    // Storage can be unavailable in hardened browsing contexts; the in-memory
+    // confirmation still hides the proposal for the current page lifetime.
+  }
+  return memoryConfirmation;
+}
+
+function storeConfirmation(value: Exclude<InstallConfirmation, null>): void {
+  memoryConfirmation = value;
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(installConfirmationKey, value);
+  } catch {
+    // Keep the in-memory confirmation when persistent storage is blocked.
+  }
+}
 
 export function initInstallCapture(onChange: () => void): void {
   if (listening) return;
@@ -28,6 +57,10 @@ export function initInstallCapture(onChange: () => void): void {
   });
   window.addEventListener("appinstalled", () => {
     deferredPrompt = null;
+    // Chromium notifies native installation even when the current tab does not
+    // switch to standalone mode. Remember it so the proposal stays hidden
+    // after a reload instead of reappearing in the ordinary browser tab.
+    storeConfirmation("native");
     onChange();
   });
 }
@@ -45,18 +78,42 @@ export function installState(): InstallState {
   const canPrompt = deferredPrompt !== null;
   return {
     installed: isAppInstalled(),
+    confirmation: readConfirmation(),
     canPrompt,
     ios,
     installable: canPrompt || hasManualInstallPath(ios),
   };
 }
 
-// Triggers the native install prompt. Returns false when the browser did not
-// offer one (iOS, unsupported, already handled): callers show instructions.
-export async function promptInstall(): Promise<boolean> {
+// iOS and other manual paths cannot notify the site when the home-screen
+// shortcut is added. The explicit "It's installed" action records that user
+// declaration per device; standalone mode remains independently detected.
+export function confirmManualInstall(): void {
+  storeConfirmation("manual");
+}
+
+// Explicit preferences reset for an accidental confirmation or a later
+// uninstall. Standalone detection itself remains browser-controlled.
+export function clearInstallConfirmation(): void {
+  memoryConfirmation = null;
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.removeItem(installConfirmationKey);
+  } catch {
+    // The in-memory reset still applies when persistent storage is blocked.
+  }
+}
+
+// Triggers the native install prompt and returns the actual user outcome when
+// the browser exposes userChoice. Acceptance is recorded immediately so a
+// delayed or missing appinstalled event cannot turn it into a false dismissal.
+export async function promptInstall(): Promise<InstallPromptOutcome> {
   const event = deferredPrompt;
-  if (!event) return false;
+  if (!event) return "unavailable";
   deferredPrompt = null;
   await event.prompt();
-  return true;
+  if (!event.userChoice) return "dismissed";
+  const { outcome } = await event.userChoice;
+  if (outcome === "accepted") storeConfirmation("native");
+  return outcome;
 }
