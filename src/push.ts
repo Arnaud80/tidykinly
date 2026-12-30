@@ -4,6 +4,7 @@ import {
   pushSubscriptionsStatus,
   vapidPublicKey,
 } from "./api.ts";
+import { isIosDevice, isStandalone } from "./device.ts";
 
 // Browser-side Web Push subscription management. The VAPID public key is a
 // build-time public value (VITE_VAPID_PUBLIC_KEY); without it the push UI stays
@@ -21,13 +22,11 @@ export type PushState = {
 };
 
 function iosDevice(): boolean {
-  const ua = navigator.userAgent;
-  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  return isIosDevice();
 }
 
 function standalone(): boolean {
-  return window.matchMedia("(display-mode: standalone)").matches ||
-    (navigator as unknown as { standalone?: boolean }).standalone === true;
+  return isStandalone();
 }
 
 export function pushSupport(): { configured: boolean; supported: boolean; iosNeedsHomeScreen: boolean; permission: NotificationPermission | "unsupported" } {

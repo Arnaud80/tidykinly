@@ -3,6 +3,11 @@
 // and shows a local notification. No tracking, no analytics, no third-party requests.
 // Clicking a notification focuses an existing Tidykinly window or opens a new one
 // on the in-app deep link carried by the payload (same-origin only).
+// The fetch listener below intentionally does not call respondWith: requests keep
+// their default network behavior, and its presence satisfies the service-worker
+// criterion for PWA installability (manifest + service worker + HTTPS).
+
+self.addEventListener("fetch", () => {});
 
 self.addEventListener("push", (event) => {
   let data = {};

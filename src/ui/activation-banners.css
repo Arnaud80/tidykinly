@@ -1,0 +1,95 @@
+/* Discreet activation banners (install + push) under the topbar, and the
+   install fallback card in preferences. Design approved in
+   maquettes/bandeau-activation (v2): slim single-row bar on wide containers,
+   compact 36px controls (above the WCAG 2.2 AA 24px minimum), 44px on coarse
+   pointers (Apple HIG / WCAG 2.2 AAA), one filled primary action, ghost
+   dismissal choices, no shadow, shared green focus token. */
+
+.activation-banners {
+  container-type: inline-size;
+  display: grid;
+  gap: 8px;
+  padding: 4px 20px 10px;
+}
+.activation-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-line, #d8dfce);
+  border-radius: 10px;
+  background: var(--color-surface, #fffaf3);
+}
+.activation-banner-text {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.35;
+}
+.activation-banner-note {
+  display: block;
+  margin-top: 2px;
+  color: var(--color-muted, #526454);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+.activation-banner-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.activation-primary,
+.activation-ghost {
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.activation-primary {
+  border: 1px solid var(--color-action, #1d572f);
+  background: var(--color-action, #1d572f);
+  color: #fff;
+}
+.activation-primary:hover { background: var(--color-action-hover, #215f35); }
+.activation-ghost {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--color-muted, #526454);
+  font-weight: 500;
+}
+.activation-ghost:hover { background: var(--color-sage, #e9efdf); color: var(--color-ink, #183c29); }
+.activation-primary:focus-visible,
+.activation-ghost:focus-visible {
+  outline: 3px solid var(--color-focus, #1d572f);
+  outline-offset: 3px;
+}
+
+/* Narrow containers stack the text above a wrapping button row; touch
+   pointers keep 44px targets. Container queries make the banner adapt to its
+   zone, not to the viewport. */
+@container (max-width: 560px) {
+  .activation-banner { flex-wrap: wrap; gap: 8px; padding: 10px 12px; }
+  .activation-banner-text { flex: 1 1 100%; }
+  .activation-banner-actions { flex-wrap: wrap; }
+}
+@media (pointer: coarse) {
+  .activation-primary,
+  .activation-ghost { min-height: 44px; }
+}
+
+/* Preferences fallback card (account page, after the notification card). */
+.activation-prefs { margin-top: 24px; }
+.activation-prefs h2 { margin: 0 0 8px; font-size: 1.2rem; }
+.activation-prefs .muted { color: var(--color-muted, #526454); font-size: 0.9rem; margin: 0 0 12px; }
+.activation-prefs-status { margin: 0 0 12px; font-weight: 600; }
+.activation-prefs .activation-banner-note { margin: 0 0 12px; font-size: 0.85rem; }
+.activation-prefs-button {
+  border-color: var(--color-line, #d8dfce);
+  min-height: 44px;
+  color: var(--color-ink, #183c29);
+}
