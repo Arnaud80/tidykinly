@@ -273,3 +273,56 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Per-image pause button: discreet overlay on the animated mascot, revealed
+   on hover and keyboard focus, always visible on touch pointers, hidden when
+   the OS requests reduced motion (animations are already off then). */
+.animated-figure {
+  position: relative;
+  margin: 0;
+  width: 100%;
+  max-width: 300px;
+}
+.animated-figure .mascot { max-width: none; }
+.landing-art .animated-figure {
+  max-width: 360px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.animation-toggle {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--color-line, #d8dfce);
+  border-radius: 8px;
+  background: var(--color-surface, #fffaf3);
+  background: color-mix(in srgb, var(--color-surface, #fffaf3) 88%, transparent);
+  color: var(--color-muted, #526454);
+  font-size: 0.8rem;
+  line-height: 1;
+  box-shadow: none;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--motion-feedback, 180ms) ease;
+}
+.animated-figure:hover .animation-toggle,
+.animated-figure:focus-within .animation-toggle,
+.animation-toggle:focus-visible { opacity: 1; }
+.animation-toggle:hover { color: var(--color-ink, #183c29); }
+.animation-toggle:focus-visible {
+  outline: 3px solid var(--color-focus, #1d572f);
+  outline-offset: 2px;
+}
+.animated-figure.animation-paused .mascot,
+.animated-figure.animation-paused .mascot * {
+  animation-play-state: paused !important;
+}
+@media (pointer: coarse) {
+  .animation-toggle { opacity: 0.85; min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animation-toggle { display: none; }
+}

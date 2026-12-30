@@ -454,3 +454,20 @@ main {
     transition: none;
   }
 }
+
+.notification-push {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid #e9e8da;
+}
+.notification-push h3 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+.notification-push-status {
+  margin: 12px 0;
+  font-weight: 600;
+}
+.notification-push button {
+  min-height: 44px;
+}

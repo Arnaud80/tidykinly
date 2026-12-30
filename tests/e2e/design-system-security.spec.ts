@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures.ts";
 
 test("design-system ignores remote HTML and renders the shared static reference", async ({
   page,
-}) => {
+}, testInfo) => {
   const payload = {
     html: '<img src="invalid" onerror="window.__sonarXss=true"><div id="remote-xss">REMOTE_XSS</div>',
   };
@@ -20,6 +20,11 @@ test("design-system ignores remote HTML and renders the shared static reference"
     // The intercepted response is only an authorization signal. Its markup
     // must never reach the DOM, while the shared local reference still renders.
     await expect(page.locator(".reference-gallery .house-mascot")).toHaveCount(5);
+    await expect(page.locator(".reference-activation .activation-banner")).toHaveCount(3);
+    await expect(page.locator(".reference-activation [data-activation-confirm-install]")).toHaveText("C’est installé");
+    await page.locator(".reference-activation [data-activation-push]").click();
+    await expect(page.locator("#reference-feedback")).toContainText("Exemple");
+    await page.locator(".reference-activation").screenshot({ path: `test-results/design-system-activation-${testInfo.project.name}.png` });
     await expect(page.locator("#remote-xss")).toHaveCount(0);
     await expect(page.locator("img[onerror]")).toHaveCount(0);
     await expect(page.locator("#design-system")).not.toContainText("REMOTE_XSS");

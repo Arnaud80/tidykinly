@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Tidykinly · Bandeaux d’activation et d’installation — prototype v2</title>
+    <link rel="stylesheet" href="./prototype.css">
+    <script type="module" src="./prototype.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#prototype-main">Aller au prototype</a>
+    <header class="atelier-header">
+      <a class="atelier-brand" href="./" aria-label="Tidykinly, accueil du prototype">
+        <span class="brand-chevron" aria-hidden="true">⌃</span>
+        <span>tidykinly</span>
+      </a>
+      <div class="atelier-header-actions">
+        <span class="atelier-meta" id="prototype-meta">PROTOTYPE V2 · 29 DÉCEMBRE 2026</span>
+        <button class="atelier-language" id="language-toggle" type="button">English</button>
+      </div>
+    </header>
+
+    <main class="atelier-main" id="prototype-main">
+      <section class="atelier-intro" aria-labelledby="prototype-title">
+        <p class="eyebrow" id="prototype-eyebrow">ATELIER DE CONCEPTION · PROPOSITION UNIQUE · V2 DISCÈTE</p>
+        <h1 id="prototype-title">Deux bandeaux discrets, trois choix.</h1>
+        <p class="atelier-lead" id="prototype-lead">Sous l’en-tête, deux bandeaux fins et indépendants — installation et notifications — avec des boutons compacts tenant sur une ligne : « Plus tard », l’action, ou « Ne plus afficher ».</p>
+        <p class="prototype-disclaimer" id="prototype-disclaimer" role="note">Prototype visuel · données fictives · aucune notification envoyée · comportements à valider par le porteur.</p>
+      </section>
+
+      <section class="view-section" aria-labelledby="mobile-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="mobile-eyebrow">VUE 01 · SMARTPHONE</p>
+            <h2 id="mobile-heading">Les deux bandeaux, empilés</h2>
+          </div>
+          <p class="section-description" id="mobile-description">Sur smartphone non installé, le bandeau installation s’affiche ; le bandeau notifications s’y ajoute si le compte est connecté et l’appareil non abonné. Sur iPhone, l’installation reste prioritaire.</p>
+        </div>
+        <div class="device-row">
+          <div class="phone-frame">
+            <div class="app-topbar"><span class="app-brand">⌃ tidykinly</span><span class="app-bell" aria-hidden="true">◔</span></div>
+            <div class="banner" data-kind="install" data-frame="m" role="region" aria-label="Installation">
+              <p class="banner-text" data-copy="installText"></p>
+              <div class="banner-actions">
+                <button type="button" class="banner-primary" data-action="done" data-copy="installAction"></button>
+                <button type="button" class="banner-ghost" data-action="snooze" data-copy="later"></button>
+                <button type="button" class="banner-ghost" data-action="dismiss" data-copy="never"></button>
+              </div>
+              <p class="banner-confirm" role="status" hidden></p>
+            </div>
+            <div class="banner" data-kind="push" data-frame="m" role="region" aria-label="Notifications">
+              <p class="banner-text" data-copy="pushText"></p>
+              <div class="banner-actions">
+                <button type="button" class="banner-primary" data-action="done" data-copy="pushAction"></button>
+                <button type="button" class="banner-ghost" data-action="snooze" data-copy="later"></button>
+                <button type="button" class="banner-ghost" data-action="dismiss" data-copy="never"></button>
+              </div>
+              <p class="banner-confirm" role="status" hidden></p>
+            </div>
+            <p class="banner-ios-note" data-copy="installIos"></p>
+            <div class="app-content" aria-hidden="true">
+              <div class="skeleton-card"></div>
+              <div class="skeleton-card"></div>
+            </div>
+            <button type="button" class="reset-demo" data-reset="m" data-copy="reset" hidden></button>
+          </div>
+          <div class="device-notes" id="mobile-notes"></div>
+        </div>
+      </section>
+
+      <section class="view-section" aria-labelledby="desktop-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="desktop-eyebrow">VUE 02 · ORDINATEUR</p>
+            <h2 id="desktop-heading">Une ligne, des boutons compacts</h2>
+          </div>
+          <p class="section-description" id="desktop-description">Sur ordinateur, le bandeau installation s’affiche aussi (Chrome et Edge le permettent). Texte à gauche, trois boutons compacts à droite, sur une seule ligne.</p>
+        </div>
+        <div class="device-row">
+          <div class="desktop-frame">
+            <div class="app-topbar"><span class="app-brand">⌃ tidykinly</span><span class="app-bell" aria-hidden="true">◔</span></div>
+            <div class="banner" data-kind="install" data-frame="d" role="region" aria-label="Installation">
+              <p class="banner-text" data-copy="installText"></p>
+              <div class="banner-actions">
+                <button type="button" class="banner-primary" data-action="done" data-copy="installAction"></button>
+                <button type="button" class="banner-ghost" data-action="snooze" data-copy="later"></button>
+                <button type="button" class="banner-ghost" data-action="dismiss" data-copy="never"></button>
+              </div>
+              <p class="banner-confirm" role="status" hidden></p>
+            </div>
+            <div class="banner" data-kind="push" data-frame="d" role="region" aria-label="Notifications">
+              <p class="banner-text" data-copy="pushText"></p>
+              <div class="banner-actions">
+                <button type="button" class="banner-primary" data-action="done" data-copy="pushAction"></button>
+                <button type="button" class="banner-ghost" data-action="snooze" data-copy="later"></button>
+                <button type="button" class="banner-ghost" data-action="dismiss" data-copy="never"></button>
+              </div>
+              <p class="banner-confirm" role="status" hidden></p>
+            </div>
+            <div class="app-content" aria-hidden="true">
+              <div class="skeleton-card"></div>
+              <div class="skeleton-card"></div>
+              <div class="skeleton-card"></div>
+            </div>
+            <button type="button" class="reset-demo" data-reset="d" data-copy="reset" hidden></button>
+          </div>
+          <div class="device-notes" id="desktop-notes"></div>
+        </div>
+      </section>
+
+      <section class="view-section" aria-labelledby="choices-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="choices-eyebrow">VUE 03 · COMPORTEMENT DES TROIS CHOIX</p>
+            <h2 id="choices-heading">Plus tard, le faire, ou ne plus afficher</h2>
+          </div>
+        </div>
+        <div class="choices-grid" id="choices-grid"></div>
+      </section>
+
+      <section class="view-section" aria-labelledby="prefs-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" id="prefs-eyebrow">VUE 04 · REPLI TOUJOURS DISPONIBLE</p>
+            <h2 id="prefs-heading">Depuis les préférences</h2>
+          </div>
+          <p class="section-description" id="prefs-description">Même après « Ne plus afficher », les deux actions restent accessibles dans les préférences du compte : le bloc notifications push existe déjà, un bloc installation l’accompagne.</p>
+        </div>
+        <div class="prefs-mock">
+          <div class="prefs-block">
+            <h3 id="prefs-push-title"></h3>
+            <p class="muted" id="prefs-push-help"></p>
+            <p class="prefs-status" id="prefs-push-status"></p>
+            <button type="button" class="banner-ghost" id="prefs-push-button"></button>
+          </div>
+          <div class="prefs-block">
+            <h3 id="prefs-install-title"></h3>
+            <p class="muted" id="prefs-install-help"></p>
+            <p class="prefs-status" id="prefs-install-status"></p>
+            <button type="button" class="banner-ghost" id="prefs-install-button"></button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

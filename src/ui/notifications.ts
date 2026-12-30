@@ -22,6 +22,7 @@ import type {
   NotificationPreferences,
 } from "../notification-domain.ts";
 import { notificationText, type NotificationCopyKey } from "./notifications-copy.ts";
+import { pushStatus, subscribePush, unsubscribePush, type PushState } from "../push.ts";
 
 const esc = (value: unknown) => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{(household|period|leader|points)\}/g, (_, key: string) => String(values[key] ?? ""));
@@ -101,6 +102,8 @@ export class NotificationCenter {
   status = "";
   snapshot: NotificationSnapshot | null = null;
   snapshotError = "";
+  push: PushState | null = null;
+  pushBusy = false;
   private pendingHash = "";
   private routeSequence = 0;
   private focusAfterRender = "";
@@ -137,6 +140,8 @@ export class NotificationCenter {
     this.status = "";
     this.snapshot = null;
     this.snapshotError = "";
+    this.push = null;
+    this.pushBusy = false;
     this.focusAfterRender = "";
     this.focusPreferences = false;
     this.pendingHash = preserveRoute ? pendingHash : "";
@@ -153,7 +158,7 @@ export class NotificationCenter {
 
   async refresh() {
     if (!this.hooks.live()) { this.clear(); return; }
-    const [itemsResult, preferencesResult] = await Promise.allSettled([listNotifications(), notificationPreferences()]);
+    const [itemsResult, preferencesResult, pushResult] = await Promise.allSettled([listNotifications(), notificationPreferences(), pushStatus()]);
     if (itemsResult.status === "fulfilled") {
       this.items = itemsResult.value;
       this.error = "";
@@ -163,6 +168,7 @@ export class NotificationCenter {
       const language = preferencesResult.value?.language;
       if (language && language !== this.hooks.lang()) this.hooks.languageChanged(language);
     } else if (!this.error) this.error = this.c("error");
+    if (pushResult.status === "fulfilled") this.push = pushResult.value;
   }
 
   route(hash: string): boolean {
@@ -286,7 +292,26 @@ export class NotificationCenter {
   preferencesSection(): string {
     if (!this.hooks.live()) return "";
     const preferences = this.preferences;
-    return `<section id="notification-preferences" class="card notification-preferences" aria-labelledby="notification-preferences-heading"><div class="catalog-heading"><h2 id="notification-preferences-heading">${esc(this.c("preferencesTitle"))}</h2></div><p>${esc(this.c("preferencesIntro"))}</p>${!preferences ? `<p role="status">${esc(this.c("loading"))}</p><button type="button" data-notification-retry>${esc(this.c("retry"))}</button>` : `<form id="notification-preferences-form"><fieldset><legend>${esc(this.c("appPreferences"))}</legend><p class="muted">${esc(this.c("appPreferencesHelp"))}</p>${this.preferenceRow("dailyApp", this.c("dailyPreference"), this.c("dailyPreferenceHelp"))}${this.preferenceRow("rankingApp", this.c("rankingPreference"), this.c("rankingPreferenceHelp"))}</fieldset><fieldset><legend>${esc(this.c("emailPreferences"))}</legend><p class="muted">${esc(this.c("emailPreferencesHelp"))}</p>${this.preferenceRow("dailyEmail", this.c("dailyEmailPreference"), this.c("dailyEmailPreferenceHelp"))}${this.preferenceRow("weeklyEmail", this.c("weeklyPreference"), this.c("weeklyPreferenceHelp"))}${this.preferenceRow("monthlyEmail", this.c("monthlyPreference"), this.c("monthlyPreferenceHelp"))}${this.preferenceRow("yearlyEmail", this.c("yearlyPreference"), this.c("yearlyPreferenceHelp"))}</fieldset><button class="primary" type="submit">${esc(this.c("save"))}</button></form>${this.scheduleSection(preferences)}`}<p class="notification-status" role="status" aria-live="polite">${esc(this.status)}</p>${this.error ? `<p class="form-error" role="alert">${esc(this.error)}</p>` : ""}<p class="muted">${esc(this.c("privacyNote"))}</p></section>`;
+    return `<section id="notification-preferences" class="card notification-preferences" aria-labelledby="notification-preferences-heading"><div class="catalog-heading"><h2 id="notification-preferences-heading">${esc(this.c("preferencesTitle"))}</h2></div><p>${esc(this.c("preferencesIntro"))}</p>${!preferences ? `<p role="status">${esc(this.c("loading"))}</p><button type="button" data-notification-retry>${esc(this.c("retry"))}</button>` : `<form id="notification-preferences-form"><fieldset><legend>${esc(this.c("appPreferences"))}</legend><p class="muted">${esc(this.c("appPreferencesHelp"))}</p>${this.preferenceRow("dailyApp", this.c("dailyPreference"), this.c("dailyPreferenceHelp"))}${this.preferenceRow("rankingApp", this.c("rankingPreference"), this.c("rankingPreferenceHelp"))}</fieldset><fieldset><legend>${esc(this.c("emailPreferences"))}</legend><p class="muted">${esc(this.c("emailPreferencesHelp"))}</p>${this.preferenceRow("dailyEmail", this.c("dailyEmailPreference"), this.c("dailyEmailPreferenceHelp"))}${this.preferenceRow("weeklyEmail", this.c("weeklyPreference"), this.c("weeklyPreferenceHelp"))}${this.preferenceRow("monthlyEmail", this.c("monthlyPreference"), this.c("monthlyPreferenceHelp"))}${this.preferenceRow("yearlyEmail", this.c("yearlyPreference"), this.c("yearlyPreferenceHelp"))}</fieldset><button class="primary" type="submit">${esc(this.c("save"))}</button></form>${this.pushSection()}${this.scheduleSection(preferences)}`}<p class="notification-status" role="status" aria-live="polite">${esc(this.status)}</p>${this.error ? `<p class="form-error" role="alert">${esc(this.error)}</p>` : ""}<p class="muted">${esc(this.c("privacyNote"))}</p></section>`;
+  }
+
+  private pushSection(): string {
+    const push = this.push;
+    // Like any unconfigured channel, push stays hidden without a VAPID key.
+    if (!push?.configured) return "";
+    let body: string;
+    if (!push.supported) {
+      body = `<p class="muted">${esc(this.c(push.iosNeedsHomeScreen ? "pushIosHelp" : "pushUnsupported"))}</p>`;
+    } else if (push.permission === "denied") {
+      body = `<p class="muted">${esc(this.c("pushDeniedHelp"))}</p>`;
+    } else {
+      const devices = push.devices
+        ? ` · ${number(push.devices, this.hooks.lang())} ${esc(this.c(push.devices === 1 ? "pushDeviceOne" : "pushDevices"))}`
+        : "";
+      const status = push.subscribed ? `${esc(this.c("pushEnabledStatus"))}${devices}` : esc(this.c("pushDisabledStatus"));
+      body = `<p class="notification-push-status" role="status">${status}</p><button type="button" data-push-toggle ${this.pushBusy ? "disabled" : ""}>${esc(this.c(push.subscribed ? "pushDisable" : "pushEnable"))}</button>`;
+    }
+    return `<div class="notification-push"><h3>${esc(this.c("pushPreferences"))}</h3><p class="muted">${esc(this.c("pushPreferencesHelp"))}</p>${body}</div>`;
   }
 
   private scheduleSection(preferences: NotificationPreferencesSnapshot): string {
@@ -375,6 +400,24 @@ export class NotificationCenter {
       const hash = "#preferences";
       if (location.hash === hash) this.route(hash);
       else location.hash = hash;
+    });
+    document.querySelectorAll<HTMLButtonElement>("[data-push-toggle]").forEach(button => button.onclick = async () => {
+      if (this.pushBusy) return;
+      this.pushBusy = true;
+      this.status = "";
+      this.error = "";
+      this.hooks.render();
+      try {
+        if (this.push?.subscribed) {
+          await unsubscribePush();
+          this.status = this.c("pushDisabledStatus");
+        } else {
+          await subscribePush();
+          this.status = this.c("pushEnabledStatus");
+        }
+        this.push = await pushStatus();
+      } catch { this.error = this.c("pushError"); }
+      finally { this.pushBusy = false; this.hooks.render(); }
     });
     document.querySelectorAll<HTMLButtonElement>("[data-notification-retry]").forEach(button => button.onclick = () => void this.refresh().then(() => this.hooks.render()));
     document.querySelector<HTMLFormElement>("#notification-preferences-form")?.addEventListener("submit", async event => {

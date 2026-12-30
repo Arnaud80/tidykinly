@@ -9,6 +9,9 @@ import type {
 } from "./notification-domain.ts";
 const env = (import.meta as unknown as { env: Record<string, string> }).env;
 export const environment = env.VITE_APP_ENV || "development";
+// Public VAPID key for the Web Push channel; safe to expose, inlined at build
+// time. Without it the push UI stays hidden and no subscription is attempted.
+export const vapidPublicKey = env.VITE_VAPID_PUBLIC_KEY || "";
 const targetAllowed =
   environment !== "preprod" ||
   env.VITE_SUPABASE_URL === "http://127.0.0.1:55321" ||
@@ -183,4 +186,15 @@ export async function notificationSnapshot(
   id: string,
 ): Promise<NotificationSnapshot | null> {
   return notificationRpc<NotificationSnapshot | null>("notification_snapshot", { source, id });
+}
+
+export type PushSubscriptionsStatus = { count: number; lastSeenAt: string | null };
+export async function pushSubscriptionSave(endpoint: string, p256dh: string, auth: string): Promise<boolean> {
+  return notificationRpc<boolean>("push_subscription_save", { endpoint, p256dh, auth });
+}
+export async function pushSubscriptionRemove(endpoint: string): Promise<boolean> {
+  return notificationRpc<boolean>("push_subscription_remove", { endpoint });
+}
+export async function pushSubscriptionsStatus(): Promise<PushSubscriptionsStatus | null> {
+  return notificationRpc<PushSubscriptionsStatus | null>("push_subscriptions_status");
 }
