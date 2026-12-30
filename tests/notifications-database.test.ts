@@ -22,6 +22,7 @@ const schemaFiles = [
   "migrations/20261226190000_task_config_security.sql", "migrations/20261227190000_notifications_recap.sql",
   "migrations/20261227223000_notification_language_default.sql",
   "migrations/20261228000000_household_manager_legacy_flag_cleanup.sql",
+  "migrations/20261229000000_notifications_push.sql",
 ];
 
 test("persistent notifications, preferences, scheduling and delivery isolation", async (t) => {

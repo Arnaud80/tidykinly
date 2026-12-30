@@ -39,10 +39,5 @@ export function roomCleanliness(
 export function companion(score: number | null, lang: Lang) {
   const c = cleanlinessCopy[lang],
     status = c.states[scoreStatus(score)];
-  return `<section class="card companion-card" aria-label="${c.title}"><div class="companion-layout"><div><h2>${c.title}</h2><span class="status ${scoreStatus(score)}">${status}</span><div class="cleanliness-score"><strong>${score === null ? "—" : Math.round(score)}</strong>${score === null ? "" : "<span>/ 100</span>"}</div>${score === null ? `<p>${c.unknownHelp}</p>` : ""}</div>${houseMascot(score, lang)}</div></section>`;
-}
-export function motionButton(lang: Lang, paused: boolean, reduced: boolean) {
-  const c = cleanlinessCopy[lang],
-    text = reduced ? c.reduced : paused ? c.resume : c.pause;
-  return `<button type="button" class="motion-control" data-motion aria-pressed="${paused}" ${reduced ? "disabled" : ""} aria-label="${text}"><span aria-hidden="true">${paused ? "▷" : "Ⅱ"}</span><span>${text}</span></button>`;
+  return `<section class="card companion-card" aria-label="${c.title}"><div class="companion-layout"><div><h2>${c.title}</h2><span class="status ${scoreStatus(score)}">${status}</span><div class="cleanliness-score"><strong>${score === null ? "—" : Math.round(score)}</strong>${score === null ? "" : "<span>/ 100</span>"}</div>${score === null ? `<p>${c.unknownHelp}</p>` : ""}</div>${houseMascot(score, lang, "companion")}</div></section>`;
 }

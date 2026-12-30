@@ -7,6 +7,7 @@ import {
   type NotificationCopyKey,
 } from "../src/ui/notifications-copy.ts";
 import { publicCopy, publicText, type PublicCopyKey } from "../src/public-copy.ts";
+import { activationCopy, activationText, type ActivationCopyKey } from "../src/ui/activation-copy.ts";
 
 // Parity guards for the keyed message catalogs: each key carries both locales
 // side by side, so these checks keep FR/EN copy aligned (non-empty strings,
@@ -44,7 +45,15 @@ test("notification copy catalog keeps FR/EN parity and aligned placeholders", ()
     notificationCopy,
     (lang, key) => notificationText(lang, key as NotificationCopyKey),
   );
-  assert.equal(count, 108);
+  assert.equal(count, 120);
+});
+
+test("activation copy catalog keeps FR/EN parity and aligned placeholders", () => {
+  const count = assertCatalogParity(
+    activationCopy,
+    (lang, key) => activationText(lang, key as ActivationCopyKey),
+  );
+  assert.equal(count, 25);
 });
 
 test("public copy catalog keeps FR/EN parity and aligned placeholders", () => {

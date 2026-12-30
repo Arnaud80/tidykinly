@@ -107,6 +107,32 @@ for (const language of ["fr", "en"] as const) {
     await expect(page.locator(".notification-status")).toContainText(language === "fr" ? "Horaires enregistrés" : "Schedule saved");
     const savedSchedule = await owner.rpc("notification_preferences");
     expect(savedSchedule.data.schedule.dailyHour).toBe(19);
+
+    // The push block follows the build-time VAPID public key: visible with its
+    // enable button when configured, fully hidden otherwise (unconfigured channel).
+    const pushBlock = page.locator(".notification-push");
+    if (process.env.VITE_VAPID_PUBLIC_KEY) {
+      await expect(pushBlock).toBeVisible();
+      await expect(pushBlock.locator("h3")).toContainText(language === "fr" ? "Notifications push" : "Push notifications");
+      if (testInfo.project.name === "mobile") {
+        // iPhone user agent without a home-screen install: push requires the PWA install first.
+        await expect(pushBlock).toContainText(language === "fr" ? "écran d’accueil" : "home screen");
+      } else {
+        // Headless Chromium denies notifications by default: the blocked state
+        // must show first. Then stub a granted permission to see the enable button.
+        await expect(pushBlock).toContainText(language === "fr" ? "bloquées dans les réglages" : "blocked in this browser");
+        await page.addInitScript(() => {
+          Object.defineProperty(Notification, "permission", { get: () => "granted", configurable: true });
+        });
+        await page.reload();
+        await page.locator("#notification-bell").click();
+        await page.locator("[data-notification-preferences]").click();
+        await expect(page.locator(".notification-push [data-push-toggle]")).toContainText(language === "fr" ? "Activer sur cet appareil" : "Enable on this device");
+      }
+    } else {
+      await expect(pushBlock).toHaveCount(0);
+    }
+
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
     await page.screenshot({ path: `/tmp/tidykinly-notification-preferences-${language}-${testInfo.project.name}.png` });
 

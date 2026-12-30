@@ -73,16 +73,43 @@ for (const lang of ["fr", "en"] as const)
           () => document.documentElement.scrollWidth <= innerWidth,
         ),
       ).toBe(true);
-      await page.locator("[data-motion]").click();
-      await expect(page.locator("[data-motion]")).toHaveAttribute(
-        "aria-pressed",
-        "true",
-      );
+      const figure = page.locator('[data-animation-figure="companion"]');
+      const toggle = figure.locator("[data-animation-toggle]");
+      // Discreet overlay: hidden until the figure is hovered (fine pointers),
+      // always visible on touch pointers.
+      if (info.project.name !== "mobile") {
+        expect(await toggle.evaluate((node) => getComputedStyle(node).opacity)).toBe("0");
+        await figure.hover();
+        await expect(toggle).toHaveCSS("opacity", "1");
+      } else {
+        expect(parseFloat(await toggle.evaluate((node) => getComputedStyle(node).opacity))).toBeGreaterThan(0);
+      }
+      await toggle.click();
+      await expect(toggle).toHaveAttribute("aria-pressed", "true");
       expect(
-        await page
+        await figure
           .locator(".character")
           .evaluate((node) => getComputedStyle(node).animationPlayState),
       ).toBe("paused");
+      // The per-image pause survives SPA re-renders (module-level state).
+      await page.locator("[data-page=tasks]").click();
+      await page.locator("[data-page=home]").click();
+      const toggleAfterRender = page.locator('[data-animation-figure="companion"] [data-animation-toggle]');
+      await expect(toggleAfterRender).toHaveAttribute("aria-pressed", "true");
+      expect(
+        await page
+          .locator('[data-animation-figure="companion"] .character')
+          .evaluate((node) => getComputedStyle(node).animationPlayState),
+      ).toBe("paused");
+      // Resume on a second click.
+      await page.locator('[data-animation-figure="companion"]').hover();
+      await toggleAfterRender.click();
+      await expect(toggleAfterRender).toHaveAttribute("aria-pressed", "false");
+      expect(
+        await page
+          .locator('[data-animation-figure="companion"] .character')
+          .evaluate((node) => getComputedStyle(node).animationPlayState),
+      ).toBe("running");
       await page.locator("[data-room=bathroom]").click();
       await expect(page.locator("#room-details-bathroom")).toBeVisible();
       await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -163,14 +190,16 @@ for (const lang of ["fr", "en"] as const)
         page.locator(".reference-gallery .house-mascot"),
       ).toHaveCount(5);
       await expect(page.locator(".reference-grid meter")).toHaveCount(4);
+      // Every gallery mascot carries its own discreet pause button.
+      await expect(page.locator(".reference-gallery [data-animation-toggle]")).toHaveCount(5);
       await page.emulateMedia({ reducedMotion: "reduce" });
-      await expect(page.locator("[data-motion]").first()).toBeDisabled();
-      expect(
-        await page
-          .locator(".reference-gallery .character")
-          .first()
-          .evaluate((node) => getComputedStyle(node).animationName),
-      ).toBe("none");
+      // Reduced motion: animations off and per-image pause buttons hidden.
+      await expect(page.locator(".reference-gallery [data-animation-toggle]").first()).toBeHidden();
+      // Auto-retrying assertion: the locator is re-resolved until the reduced
+      // motion styles apply (a raw evaluate could read a detached node).
+      await expect(
+        page.locator(".reference-gallery .character").first(),
+      ).toHaveCSS("animation-name", "none");
       await page
         .locator("#mascot")
         .screenshot({

@@ -1,8 +1,9 @@
 import "./style.css";
 import "./ui/reference.css";
+import "./ui/activation-banners.css";
 import { environment, supabase } from "./api.ts";
 import { designSystemPage } from "../server/design-system-view.ts";
-import { motionButton } from "./ui/cleanliness.ts";
+import { bindAnimationToggles } from "./ui/animation-toggle.ts";
 import type { Lang } from "./i18n.ts";
 let lang: Lang =
   new URLSearchParams(location.search).get("lang") === "en"
@@ -11,7 +12,6 @@ let lang: Lang =
       ? "en"
       : "fr";
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let paused = reduced.matches;
 let authorized = false;
 const accessCopy = {
   fr: {
@@ -62,11 +62,7 @@ async function render() {
         "Content-Type": "application/json",
         Authorization: `Bearer ${session.access_token}`,
       },
-      body: JSON.stringify({
-        language: lang,
-        paused,
-        reduced: reduced.matches,
-      }),
+      body: JSON.stringify({ language: lang }),
     });
     if (!response.ok) {
       accessState(
@@ -89,14 +85,12 @@ async function render() {
     }
     authorized = true;
     document.documentElement.lang = lang;
-    document.body.classList.toggle("paused", paused || reduced.matches);
+    document.body.classList.toggle("paused", reduced.matches);
     // The response proves administrator authorization, but its HTML is not a
     // trusted DOM source. Render the same static reference from the shared
     // local view instead of injecting remote markup.
     document.querySelector("#design-system")!.innerHTML = designSystemPage(
       lang,
-      paused,
-      reduced.matches,
       environment === "preprod",
     );
 
@@ -110,13 +104,7 @@ async function render() {
             ?.focus(),
         );
       };
-    document.querySelectorAll<HTMLButtonElement>("[data-motion]").forEach(
-      (button) =>
-        (button.onclick = () => {
-          paused = !paused;
-          updateMotion();
-        }),
-    );
+    bindAnimationToggles(lang);
     document
       .querySelectorAll<HTMLButtonElement>("[data-example]")
       .forEach(
@@ -139,27 +127,11 @@ async function render() {
   }
 }
 
-function updateMotion() {
-  document.body.classList.toggle("paused", paused || reduced.matches);
-  document
-    .querySelectorAll<HTMLButtonElement>("[data-motion]")
-    .forEach((button) => {
-      const template = document.createElement("template");
-      template.innerHTML = motionButton(
-        lang,
-        paused || reduced.matches,
-        reduced.matches,
-      );
-      const next = template.content.firstElementChild!;
-      button.innerHTML = next.innerHTML;
-      button.disabled = reduced.matches;
-      button.setAttribute("aria-label", next.getAttribute("aria-label")!);
-      button.setAttribute("aria-pressed", next.getAttribute("aria-pressed")!);
-    });
-}
 reduced.addEventListener("change", () => {
-  paused = reduced.matches;
-  updateMotion();
+  // No rendered input depends on the motion preference anymore (per-image
+  // pause buttons are hidden by a CSS media query), so only the shared body
+  // class is updated: re-rendering here would detach the gallery nodes.
+  document.body.classList.toggle("paused", reduced.matches);
 });
 void render();
 supabase?.auth.onAuthStateChange((event) => {

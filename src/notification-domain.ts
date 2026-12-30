@@ -134,6 +134,17 @@ export type GeneratedDelivery = {
   payload: DailyPayload | RecapPayload;
 };
 
+// Push mirrors the in-app channel: one push item per generated app
+// notification, saved only when the user owns at least one browser
+// subscription (re-checked in SQL) and still gated by the same app preference.
+export type GeneratedPushDelivery = {
+  membershipId: string;
+  kind: "daily" | "ranking";
+  periodKey: string;
+  language: "fr" | "en";
+  payload: DailyPayload | RecapPayload;
+};
+
 const pad = (value: number) => String(value).padStart(2, "0");
 
 function shiftDay(key: string, amount: number): string {
@@ -330,23 +341,31 @@ export function buildRecapPayload(candidate: NotificationCandidate, generatedAt:
 export function buildGenerationItems(candidate: NotificationCandidate, generatedAt: string): {
   notifications: GeneratedNotification[];
   deliveries: GeneratedDelivery[];
+  push: GeneratedPushDelivery[];
 } {
   const notifications: GeneratedNotification[] = [];
   const deliveries: GeneratedDelivery[] = [];
+  const push: GeneratedPushDelivery[] = [];
   if (candidate.kind === "daily") {
     const payload = buildDailyPayload(candidate, generatedAt);
-    if (candidate.preferences.dailyApp) notifications.push({ membershipId: candidate.membershipId, kind: "daily", periodKey: candidate.periodKey, payload });
+    if (candidate.preferences.dailyApp) {
+      notifications.push({ membershipId: candidate.membershipId, kind: "daily", periodKey: candidate.periodKey, payload });
+      push.push({ membershipId: candidate.membershipId, kind: "daily", periodKey: candidate.periodKey, language: candidate.language, payload });
+    }
     if (candidate.preferences.dailyEmail && candidate.emailConfirmed) deliveries.push({ membershipId: candidate.membershipId, kind: "daily", periodKey: candidate.periodKey, language: candidate.language, payload });
-    return { notifications, deliveries };
+    return { notifications, deliveries, push };
   }
   const payload = buildRecapPayload(candidate, generatedAt);
   if (candidate.kind === "weekly") {
-    if (candidate.preferences.rankingApp) notifications.push({ membershipId: candidate.membershipId, kind: "ranking", periodKey: candidate.periodKey, payload });
+    if (candidate.preferences.rankingApp) {
+      notifications.push({ membershipId: candidate.membershipId, kind: "ranking", periodKey: candidate.periodKey, payload });
+      push.push({ membershipId: candidate.membershipId, kind: "ranking", periodKey: candidate.periodKey, language: candidate.language, payload });
+    }
     if (candidate.preferences.weeklyEmail && candidate.emailConfirmed) deliveries.push({ membershipId: candidate.membershipId, kind: "weekly", periodKey: candidate.periodKey, language: candidate.language, payload });
   } else if (candidate.kind === "monthly" && candidate.preferences.monthlyEmail && candidate.emailConfirmed) {
     deliveries.push({ membershipId: candidate.membershipId, kind: "monthly", periodKey: candidate.periodKey, language: candidate.language, payload });
   } else if (candidate.kind === "yearly" && candidate.preferences.yearlyEmail && candidate.emailConfirmed) {
     deliveries.push({ membershipId: candidate.membershipId, kind: "yearly", periodKey: candidate.periodKey, language: candidate.language, payload });
   }
-  return { notifications, deliveries };
+  return { notifications, deliveries, push };
 }
