@@ -3,6 +3,14 @@
   "framework": "vite",
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
+  "functions": {
+    "api/cron-notifications.mjs": {
+      "includeFiles": [
+        "src/notification-domain.ts",
+        "src/domain.ts"
+      ]
+    }
+  },
   "crons": [
     {
       "path": "/api/cron-notifications",
