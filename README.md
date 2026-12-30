@@ -1,4 +1,4 @@
-# Tidykinly — 0.26.3
+# Tidykinly — 0.26.4
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,12 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Cron schema correction — 0.26.4 (local candidate, owner acceptance pending)
+
+The first 0.26.3 preview, `dpl_AxLzz6dNYqNK1mNsr7R6R5eqdsGs`, failed before build with the authoritative schema error ``functions.api/cron-notifications.mjs.includeFiles should be string``. The array form is therefore replaced by the single glob string `src/{notification-domain,domain}.ts`, which still expands to exactly the two required runtime files. `tests/cron-packaging.test.ts` now asserts the Vercel-required string type and expands the braces before comparing the included files with the imported TypeScript dependency graph. It rejects both the original missing configuration and the array form rejected by Vercel, then passes with the string glob.
+
+Targeted verification remains **25/25** cron packaging, handler, dispatch and notification-domain tests, with TypeScript/JSON/diff checks and the **0.26.4 build**. Owner acceptance is required before updating PR #87. No merge or hosted change is included; the production cron remains unverified until a schema-valid deployment passes the authenticated dry run.
 
 ## Cron serverless packaging hotfix — 0.26.3 (local candidate, owner acceptance pending)
 

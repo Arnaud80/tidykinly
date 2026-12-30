@@ -5,10 +5,7 @@
   "outputDirectory": "dist",
   "functions": {
     "api/cron-notifications.mjs": {
-      "includeFiles": [
-        "src/notification-domain.ts",
-        "src/domain.ts"
-      ]
+      "includeFiles": "src/{notification-domain,domain}.ts"
     }
   },
   "crons": [
