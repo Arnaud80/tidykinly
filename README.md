@@ -1,4 +1,4 @@
-# Tidykinly — 0.26.2
+# Tidykinly — 0.26.4
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,20 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Cron schema correction — 0.26.4 (local candidate, owner acceptance pending)
+
+The first 0.26.3 preview, `dpl_AxLzz6dNYqNK1mNsr7R6R5eqdsGs`, failed before build with the authoritative schema error ``functions.api/cron-notifications.mjs.includeFiles should be string``. The array form is therefore replaced by the single glob string `src/{notification-domain,domain}.ts`, which still expands to exactly the two required runtime files. `tests/cron-packaging.test.ts` now asserts the Vercel-required string type and expands the braces before comparing the included files with the imported TypeScript dependency graph. It rejects both the original missing configuration and the array form rejected by Vercel, then passes with the string glob.
+
+Targeted verification remains **25/25** cron packaging, handler, dispatch and notification-domain tests, with TypeScript/JSON/diff checks and the **0.26.4 build**. Owner acceptance is required before updating PR #87. No merge or hosted change is included; the production cron remains unverified until a schema-valid deployment passes the authenticated dry run.
+
+## Cron serverless packaging hotfix — 0.26.3 (local candidate, owner acceptance pending)
+
+The 0.26.2 production deployment was READY on `b944cbfa3abc0809603a090059e728882046647e`, both public domains rendered 0.26.2 without browser errors, and the push migration was applied and verified. The authenticated read-only cron check then exposed a release-blocking packaging defect: HTTP 500 `FUNCTION_INVOCATION_FAILED`, with runtime log `ERR_MODULE_NOT_FOUND` for `/var/task/src/notification-domain.ts` imported by `server/notification-dispatch.mjs`. Vercel's Node file trace did not include the TypeScript dependency reached through the `.mjs` serverless chain.
+
+`vercel.json` now declares `functions["api/cron-notifications.mjs"].includeFiles` with exactly `src/notification-domain.ts` and `src/domain.ts`, the complete local TypeScript dependency chain. No runtime code, copy, UI or SQL migration changes are included. `tests/cron-packaging.test.ts` traverses local imports from the API entrypoint and requires every TypeScript runtime dependency to be declared exactly, preventing unrelated broad `src` inclusion and future missing dependencies. The test fails on the unfixed configuration and passes with the fix.
+
+Targeted verification: **25/25** cron packaging, cron handler, dispatch and notification-domain tests, TypeScript and JSON checks, and the **0.26.3 build**. Owner acceptance is required before push and a new production promotion. The hosted cron remains unverified until the new deployment passes the authenticated `?dryRun=1` check; no real notification send is authorized for verification.
 
 ## Sonar reliability cleanup — 0.26.2 (local candidate, owner acceptance pending)
 
