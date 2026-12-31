@@ -62,7 +62,7 @@ export function v8ToLcov({ v8Dir, root, sourceDirs = defaultSourceDirs }) {
         }
         if (best) da.set(line, best.count > 0 ? 1 : 0);
       }
-      const key = rel.split("\\").join("/");
+      const key = rel.replaceAll("\\", "/");
       const existing = records.get(key);
       if (existing) {
         for (const [line, hit] of da) existing.da.set(line, Math.max(existing.da.get(line) ?? -1, hit));
