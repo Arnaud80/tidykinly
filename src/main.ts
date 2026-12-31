@@ -1393,7 +1393,7 @@ function bind() {
   );
   document.querySelectorAll<HTMLButtonElement>("[data-period]").forEach(
     (b) =>
-      (b.onclick = async () => {
+      (b.onclick = () => {
         period = b.dataset.period as typeof period;
         render();
       }),

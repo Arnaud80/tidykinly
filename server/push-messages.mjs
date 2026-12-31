@@ -7,10 +7,12 @@ const text = (value, fallback = "") => (typeof value === "string" && value.trim(
 export function pushMessage({ kind, language, payload, origin, notificationId }) {
  const lang = language === "en" ? "en" : "fr";
  const household = text(payload?.householdName, lang === "en" ? "your household" : "votre foyer");
- const base = String(origin || "").replace(/\/+$/, "");
+ // Trim trailing slashes without a backtracking regex (Sonar S8786).
+ let base = String(origin || "");
+ while (base.endsWith("/")) base = base.slice(0, -1);
  if (kind === "daily") {
   return {
-   title: lang === "en" ? "A small task to log?" : "Une petite tâche à saisir ?",
+   title: lang === "en" ? `A small task to log? · ${household}` : `Une petite tâche à saisir ? · ${household}`,
    body: lang === "en"
     ? `You have not logged a declaration today in ${household}. At your own pace, add a gesture you completed.`
     : `Vous n’avez encore saisi aucune déclaration aujourd’hui dans ${household}. À votre rythme, ajoutez un geste réalisé.`,
@@ -29,7 +31,7 @@ export function pushMessage({ kind, language, payload, origin, notificationId })
     ? `No active contribution in ${household} this week. Open the recap.`
     : `Aucune contribution active dans ${household} cette semaine. Ouvrez le récapitulatif.`);
  return {
-  title: lang === "en" ? "The weekly ranking is out" : "Le classement de la semaine est arrivé",
+  title: lang === "en" ? `The weekly ranking is out · ${household}` : `Le classement de la semaine est arrivé · ${household}`,
   body,
   url: notificationId
    ? `${base}/#snapshot=app:${encodeURIComponent(notificationId)}`

@@ -206,7 +206,7 @@ test("push deliveries are claimed and sent to every subscribed browser", async (
   assert.equal(summary.pushFailed, 0);
   assert.equal(sent.length, 1);
   assert.equal(sent[0].target.endpoint, pushTarget.endpoint);
-  assert.equal(sent[0].payload.title, "Une petite tâche à saisir ?");
+  assert.equal(sent[0].payload.title, "Une petite tâche à saisir ? · Maison Test");
   assert.match(sent[0].payload.url, /#declare=household-1/);
   const finish = calls.find((call) => call.name === "worker_finish_push_delivery");
   assert.deepEqual(finish?.args, { p_id: pushDelivery.id, p_success: true, p_error: null });
@@ -229,7 +229,7 @@ test("ranking push links to the mirrored in-app snapshot in English", async () =
     sendPush: async (_target: any, payload: any) => { sent.push(payload); },
   });
   assert.equal(summary.pushSent, 1);
-  assert.equal(sent[0].title, "The weekly ranking is out");
+  assert.equal(sent[0].title, "The weekly ranking is out · Maison Test");
   assert.match(sent[0].body, /Camille leads the week with 12 pts/);
   assert.match(sent[0].url, new RegExp(`#snapshot=app:${pushDelivery.notification_id}`));
 });

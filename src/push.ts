@@ -42,10 +42,10 @@ export function pushSupport(): { configured: boolean; supported: boolean; iosNee
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const base64 = (base64String + padding).replaceAll("-", "+").replaceAll("_", "/");
   const raw = atob(base64);
   const output = new Uint8Array(raw.length);
-  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index);
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.codePointAt(index) ?? 0;
   return output;
 }
 
@@ -53,7 +53,7 @@ function keyToBase64(key: ArrayBuffer | null): string {
   if (!key) throw new Error("missing_subscription_key");
   const bytes = new Uint8Array(key);
   let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
+  for (const byte of bytes) binary += String.fromCodePoint(byte);
   return btoa(binary);
 }
 

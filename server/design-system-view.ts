@@ -18,7 +18,7 @@ const copy = {
   mascot: { fr: "Mascotte et propreté", en: "Mascot and cleanliness" },
   motion: { fr: "Mouvement", en: "Motion" },
   rule: { fr: "Même mascotte, mêmes seuils : < 40, < 70, < 90, puis ≥ 90. Sans données : état neutre. Les points restent indépendants de la propreté.", en: "One mascot, shared thresholds: < 40, < 70, < 90, then ≥ 90. Missing data: neutral. Points remain separate from cleanliness." },
-  motionHelp: { fr: "Animations douces, pause par image au survol (bouton discret sur la mascotte) et respect du réglage système de réduction des animations.", en: "Gentle animation, per-image pause on hover (discreet button on the mascot) and system reduced-motion preferences." },
+  motionHelp: { fr: "Animations douces, pause par image au clic (bouton discret révélé sur la mascotte en cliquant dessus) et respect du réglage système de réduction des animations.", en: "Gentle animation, per-image pause on click (discreet button revealed on the mascot when clicking it) and system reduced-motion preferences." },
   primary: { fr: "Enregistrer", en: "Save" },
   secondary: { fr: "Annuler", en: "Cancel" },
   danger: { fr: "Supprimer", en: "Delete" },
