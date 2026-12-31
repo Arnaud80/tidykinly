@@ -1,4 +1,4 @@
-# Tidykinly — 0.26.5
+# Tidykinly — 0.26.6
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,18 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## SonarCloud follow-up: accepted PATH risks, coverage pipeline, CI-based analysis — 0.26.6 (local candidate, owner acceptance pending)
+
+After the 0.26.5 analysis (Security B/7, Reliability C/23, coverage not measured, duplications 8.6%):
+
+1. **Security**: the 7 remaining vulnerabilities are all `S4036` (PATH trust) in local preproduction scripts and CI e2e fixtures. They are marked **accepted (WONTFIX)** in SonarCloud with the same documented rationale as the 0.23.3 decision: commands (`docker`, `supabase`) resolve through the PATH inherited from the operator or the CI runner; no user input or remote flow reaches it, and the only code-level "fix" (hard-coded absolute binary paths) would break portability. Next analysis should rate Security **A**.
+2. **Reliability**: the 23 remaining reliability issues are Web accessibility rules inside `maquettes/` — design prototypes and historical archives, not shipped product code. `sonar-project.properties` now scopes analysis to `src,server,api,scripts,supabase` (plus `tests` as test sources), so `maquettes/**` leaves the analysis scope (issues and duplication) as soon as CI-based analysis is active.
+3. **Coverage**: Automatic Analysis cannot import coverage, so the repo is prepared for CI-based analysis: `npm run test:coverage` runs the unit tests with Node's built-in V8 coverage and converts it to `coverage/lcov.info` (zero new dependencies; 40 first-party files, 84.1% lines locally), `.github/workflows/sonarcloud.yml` runs that plus `SonarSource/sonarqube-scan-action` (pinned v7.8.6), guarded on a `SONAR_TOKEN` repository **secret** (a repository *variable* is accepted as a fallback, but fork PRs are then explicitly skipped: this repo is public and variables are exposed to fork `pull_request` workflows — prefer a secret), and `sonar-project.properties` declares `sonar.javascript.lcov.reportPaths`.
+
+**Two manual owner steps remain** (not doable from the repo): disable **Automatic Analysis** in SonarCloud (project → Administration → Analysis Method) and provide **`SONAR_TOKEN`** (repository secret preferred; a variable works but is exposed to fork PRs in this public repo — the workflow skips forks in that case). Once both are done, the next push/PR shows measured coverage and the maquettes issues disappear.
+
+Targeted verification: 166/166 unit tests, `npm run test:coverage` produces `coverage/lcov.info`, `tsc --noEmit`, build 0.26.6. No hosted change; owner acceptance required before any push.
 
 ## Household-named notifications, click-to-pause animations and Sonar cleanup — 0.26.5 (local candidate, owner acceptance pending)
 

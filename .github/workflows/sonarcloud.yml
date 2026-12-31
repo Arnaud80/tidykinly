@@ -1,0 +1,68 @@
+name: SonarCloud
+# CI-based SonarCloud analysis with unit-test coverage import.
+#
+# Activation requires two owner-side steps that cannot be done from the repo:
+#   1. SonarCloud → project tidykinly → Administration → Analysis Method →
+#      turn OFF "Automatic Analysis" (the scan fails while it is enabled);
+#   2. provide SONAR_TOKEN (SonarCloud → My Account → Security → generate a
+#      token with "Execute Analysis" permission). Prefer a repository SECRET:
+#      this repository is public and repository *variables* are readable from
+#      fork pull_request workflows, unlike secrets. A variable is accepted as a
+#      fallback, but fork PRs are skipped below so the token never runs on
+#      untrusted code.
+# Configuration lives in sonar-project.properties (scope + LCOV path).
+# Note: the secrets context is not allowed in `if` expressions, so token
+# availability is detected by a dedicated step writing an output.
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop, main]
+  pull_request:
+    branches: [develop, main]
+permissions:
+  contents: read
+concurrency:
+  group: sonarcloud-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  scan:
+    # Never on fork PRs: in a public repo the vars context is exposed to fork
+    # pull_request workflows, so the token must not reach them.
+    if: ${{ github.event_name != 'pull_request' || !github.event.pull_request.head.repo.fork }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history so the scanner can attach blame information to PRs.
+          fetch-depth: 0
+          persist-credentials: false
+      # secrets cannot be referenced in `if`, so detect the token via env+output.
+      - name: Detect SONAR_TOKEN
+        id: token
+        env:
+          # Secret first; repository variable only as a fallback.
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN || vars.SONAR_TOKEN }}
+        run: |
+          if [ -n "${SONAR_TOKEN:-}" ]; then
+            echo "present=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=no" >> "$GITHUB_OUTPUT"
+            echo "::notice::SONAR_TOKEN is not configured; skipping the SonarCloud scan."
+          fi
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ steps.token.outputs.present == 'yes' }}
+        with:
+          node-version: "24"
+          cache: npm
+      # Runs the unit tests with Node's V8 coverage and writes coverage/lcov.info.
+      - name: Install dependencies and measure coverage
+        if: ${{ steps.token.outputs.present == 'yes' }}
+        run: |
+          npm ci --ignore-scripts
+          npm run test:coverage
+      - uses: SonarSource/sonarqube-scan-action@864a648910483f0f84293e64e24d9d1e915a53ea # v7.8.6
+        if: ${{ steps.token.outputs.present == 'yes' }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN || vars.SONAR_TOKEN }}
+          SONAR_HOST_URL: https://sonarcloud.io
