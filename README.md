@@ -1,4 +1,4 @@
-# Tidykinly — 0.26.4
+# Tidykinly — 0.26.5
 
 A responsive French-English family home-care application built with TypeScript, Vite and Supabase.
 
@@ -16,6 +16,16 @@ Tidykinly is free software released under the **GNU Affero General Public Licens
 | Production (`main`) | https://tidykinly.vercel.app | Supabase project `tidykinly` in DUHAMEL |
 
 The former Vercel project `tidykinly-preprod` was deleted. Production was renamed from `tidykinly-prod` to `tidykinly`. Only `main` deploys to Vercel; `develop` is tested locally. Vercel Authentication remains enabled. Public project identifiers are recorded in `infrastructure/projects.json`.
+
+## Household-named notifications, click-to-pause animations and Sonar cleanup — 0.26.5 (local candidate, owner acceptance pending)
+
+Three owner requests from the 30 December 2026 review are implemented locally:
+
+1. **Notifications name the household on every channel.** In-app ranking notices now include the household name in their body (the daily reminder and the item metadata already did), Web Push titles carry the household (`· <household>`), and every recap e-mail subject is prefixed with `[<household>]` so a member of several households can tell them apart in an inbox. FR/EN copy is updated in the keyed catalogs; unit tests assert the push titles and the escaped subject.
+2. **Pause button on click only.** The per-image pause overlay is no longer revealed on hover or permanently on touch pointers: clicking the animated figure reveals only the pause button (`.animation-controls`), the button stays visible on keyboard focus and while paused, and remains hidden under `prefers-reduced-motion`. `mascot.spec.ts` now asserts click-to-reveal on desktop and mobile.
+3. **Sonar report improvements.** Fixes for the open reliability/security issues in product code and CI: non-backtracking e-mail validation (`server/invitations.mjs`), trailing-slash trims without super-linear regexes (`server/push-messages.mjs`, `server/notification-dispatch.mjs`), `replaceAll`/`codePointAt`/`fromCodePoint` (`src/push.ts`), `new Array` (`src/domain.ts`), no `async` without `await` (`src/main.ts`), no `throw` in `finally` (`scripts/preprod-smoke.mjs`), generic font family (`src/style.css`), and `npm ci --ignore-scripts` plus the locally installed Playwright binary instead of `npx` in `ci.yml`. The two largest parallel FR/EN catalogs (`src/i18n.ts`, `src/task-copy.ts`) are refactored to the keyed-catalog pattern already used by `publicCopy`/`notificationCopy` (verified deep-equal before/after, 222 + 61 keys), removing the biggest duplication block Sonar flagged. Historical `maquettes/` and the SQL bootstrap snapshots are left untouched.
+
+Targeted verification: **166/166 unit tests**, `tsc --noEmit` and the **0.26.5 build** pass. No push, merge or hosted change is included; owner acceptance and an explicit preproduction request are required first.
 
 ## Cron schema correction — 0.26.4 (local candidate, owner acceptance pending)
 

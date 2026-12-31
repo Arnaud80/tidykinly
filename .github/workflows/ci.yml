@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run check
   audit:
     needs: validate
@@ -66,7 +66,7 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       # Cache the Supabase Docker images so `preprod:start` boots without
       # re-pulling several GB on every run. Tags are pinned by the supabase
       # CLI version (package-lock) and config.toml.
@@ -98,9 +98,9 @@ jobs:
       - name: Install Playwright browser and dependencies
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" != "true" ]; then
-            npx playwright install chromium
+            ./node_modules/.bin/playwright install chromium
           fi
-          npx playwright install-deps chromium
+          ./node_modules/.bin/playwright install-deps chromium
       - name: Wait for local preproduction
         run: |
           for _ in $(seq 1 120); do
@@ -131,9 +131,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "PR run: skipping @en-flow duplicates; the full suite runs on develop/main."
-            npx playwright test --grep-invert "@en-flow"
+            ./node_modules/.bin/playwright test --grep-invert "@en-flow"
           else
-            npx playwright test
+            ./node_modules/.bin/playwright test
           fi
       - name: Stop local preproduction
         if: always()

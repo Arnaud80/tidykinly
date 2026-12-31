@@ -122,7 +122,7 @@ button[hidden],
   display: block;
   font-size: 3.5rem;
   color: var(--color-accent);
-  font-family: Georgia;
+  font-family: Georgia, serif;
   height: 44px;
 }
 .sidebar nav {

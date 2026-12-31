@@ -102,7 +102,9 @@ export async function runNotificationDispatch({
  }
  if (!local && env.ALLOW_EXTERNAL_NOTIFICATIONS !== 'true') throw new Error('external_notifications_not_authorized');
  if (!local && (!env.APP_ORIGIN || !env.RESEND_API_KEY || !(env.NOTIFICATION_FROM || env.INVITATION_FROM))) throw new Error('mail_unavailable');
- const origin = (suppliedOrigin || (local ? env.LOCAL_APP_ORIGIN || 'http://127.0.0.1:5173' : env.APP_ORIGIN)).replace(/\/+$/, '');
+ // Trim trailing slashes without a backtracking regex (Sonar S8786).
+ let origin = String(suppliedOrigin || (local ? env.LOCAL_APP_ORIGIN || 'http://127.0.0.1:5173' : env.APP_ORIGIN));
+ while (origin.endsWith('/')) origin = origin.slice(0, -1);
  // Validate the origin before any generation or delivery side effects.
  const originUrl = new URL(origin);
  if (originUrl.username || originUrl.password || originUrl.pathname !== '/' || originUrl.search || originUrl.hash ||

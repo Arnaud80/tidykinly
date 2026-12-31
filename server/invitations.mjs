@@ -2,6 +2,16 @@ import { metric } from '@vercel/functions';
 import { notificationEmail } from './email-templates.mjs';
 import { createClient } from '@supabase/supabase-js';
 
+// Same contract as the previous /^[^\s@]+@[^\s@]+\.[^\s@]+$/ check, without the
+// super-linear regex backtracking (Sonar S8786): one @, no whitespace, and a
+// domain of at least "x.y" with no leading or trailing dot.
+function isPlausibleEmail(value) {
+  const at = value.indexOf('@');
+  if (at <= 0 || value.lastIndexOf('@') !== at || /\s/.test(value)) return false;
+  const domain = value.slice(at + 1);
+  return domain.length > 2 && domain.includes('.') && !domain.startsWith('.') && !domain.endsWith('.');
+}
+
 export function invitationEmail(invite, origin, language) {
   // The fragment never reaches HTTP logs or referrer headers.
   return notificationEmail({ kind: 'invitation', language, origin,
@@ -41,7 +51,7 @@ export function createInvitationHandler(env, dependencies = {}) {
         for await (const chunk of req) { raw += chunk; if (raw.length > 2048) return respond(413, { error: 'invalid_request' }); }
         body = JSON.parse(raw);
       } else if (typeof body === 'string') body = JSON.parse(body);
-      if (typeof body.email !== 'string' || body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim())) return respond(400, { error: 'invalid_email' });
+      if (typeof body.email !== 'string' || body.email.length > 254 || !isPlausibleEmail(body.email.trim())) return respond(400, { error: 'invalid_email' });
       const { data: identity, error: authError } = await client.auth.getUser();
       if (authError || !identity.user) return respond(401, { error: 'unauthenticated' });
       const worker = clientFactory(url, env.SUPABASE_SECRET_KEY, { auth: { persistSession: false, autoRefreshToken: false } });

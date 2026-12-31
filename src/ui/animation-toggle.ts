@@ -6,6 +6,11 @@ import { cleanlinessCopy } from "./cleanliness-copy.ts";
 // the set survives re-renders (SPA renders rebuild the DOM) so a paused
 // mascot stays paused while the user navigates. OS reduced-motion is handled
 // separately through the body "paused" class and hides these buttons (CSS).
+//
+// The overlay button is revealed only when the user clicks the animation
+// itself (the figure gets an "animation-controls" class); it also stays
+// visible on keyboard focus and while the image is paused, so the resume
+// action remains reachable. Hover no longer reveals it.
 
 const pausedKeys = new Set<string>();
 
@@ -18,8 +23,9 @@ export function setAnimationPaused(key: string, paused: boolean): void {
   else pausedKeys.delete(key);
 }
 
-// Discreet overlay button rendered inside each animated figure. It appears on
-// hover / keyboard focus (CSS) and stays visible on touch pointers.
+// Discreet overlay button rendered inside each animated figure. It appears
+// when the figure is clicked (CSS "animation-controls" class), on keyboard
+// focus, and while paused; it stays hidden otherwise (CSS).
 export function animationToggleButton(key: string, lang: Lang): string {
   const paused = isAnimationPaused(key);
   const label = paused ? cleanlinessCopy[lang].resume : cleanlinessCopy[lang].pause;
@@ -43,8 +49,18 @@ export function handleAnimationToggle(button: HTMLButtonElement, lang: Lang): vo
   if (icon) icon.textContent = paused ? "▷" : "Ⅱ";
 }
 
+// Clicking the animation itself reveals (or hides again) its pause button;
+// clicks on the button are left to handleAnimationToggle.
+export function handleAnimationFigureClick(figure: HTMLElement, event: MouseEvent): void {
+  if ((event.target as HTMLElement | null)?.closest("[data-animation-toggle]")) return;
+  figure.classList.toggle("animation-controls");
+}
+
 export function bindAnimationToggles(lang: Lang): void {
   document.querySelectorAll<HTMLButtonElement>("[data-animation-toggle]").forEach((button) => {
     button.onclick = () => handleAnimationToggle(button, lang);
+  });
+  document.querySelectorAll<HTMLElement>("[data-animation-figure]").forEach((figure) => {
+    figure.onclick = (event) => handleAnimationFigureClick(figure, event);
   });
 }

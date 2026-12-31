@@ -56,6 +56,16 @@ for (const kind of recapEmailKinds) for (const language of ["fr", "en"]) {
   });
 }
 
+test("every recap subject names the household so multi-household inboxes stay distinguishable", () => {
+  for (const kind of recapEmailKinds) for (const language of ["fr", "en"]) {
+    const payload = kind === "daily" ? dailyPayload : { ...recapPayload, period: { ...recapPayload.period, kind } };
+    const email = recapEmail({ kind, language, origin, payload, actionUrl: `${origin}/#snapshot=email:id`, preferencesUrl: `${origin}/#preferences` });
+    assert.ok(email.subject.includes("[Les <Tilleuls>]"), `${kind}/${language}: ${email.subject}`);
+    assert.ok(email.html.includes(`<title>[Les &lt;Tilleuls&gt;]`), `${kind}/${language} html title must escape the household name`);
+    assert.ok(!email.html.includes("<title>[Les <Tilleuls>]"), "raw household markup must not reach the html title");
+  }
+});
+
 test("recap point units remain pts in French and English", () => {
   for (const language of ["fr", "en"]) {
     const email = recapEmail({ kind: "weekly", language, origin, payload: recapPayload, actionUrl: `${origin}/#snapshot=email:id`, preferencesUrl: `${origin}/#preferences` });

@@ -21,6 +21,7 @@ const checked = async (result) => {
   assert.ifError(result.error);
   return result.data;
 };
+let cleanupError = null;
 try {
   for (let index = 0; index < clients.length; index++) {
     const email = `qa.${randomBytes(8).toString("hex")}@tidykinly.invalid`,
@@ -128,8 +129,10 @@ try {
         input: `delete from private.households where id in (select household_id from private.memberships where user_id in (${quoted}));`,
       },
     );
+    // No jump statement inside finally: the failure is reported after cleanup.
     if (result.status !== 0)
-      throw new Error("Could not clean up disposable local test households.");
+      cleanupError = new Error("Could not clean up disposable local test households.");
     for (const id of ids) await checked(await admin.auth.admin.deleteUser(id));
   }
 }
+if (cleanupError) throw cleanupError;
