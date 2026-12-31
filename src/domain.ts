@@ -342,8 +342,8 @@ export function pointsEvolution(
   return {
     buckets,
     members: state.members.map((member) => {
-      const points = Array<number>(buckets.length).fill(0);
-      const provisional = Array<number>(buckets.length).fill(0);
+      const points = new Array<number>(buckets.length).fill(0);
+      const provisional = new Array<number>(buckets.length).fill(0);
       let total = 0;
       let provisionalTotal = 0;
       buckets.forEach((bucket, index) => {

@@ -75,15 +75,11 @@ for (const lang of ["fr", "en"] as const)
       ).toBe(true);
       const figure = page.locator('[data-animation-figure="companion"]');
       const toggle = figure.locator("[data-animation-toggle]");
-      // Discreet overlay: hidden until the figure is hovered (fine pointers),
-      // always visible on touch pointers.
-      if (info.project.name !== "mobile") {
-        expect(await toggle.evaluate((node) => getComputedStyle(node).opacity)).toBe("0");
-        await figure.hover();
-        await expect(toggle).toHaveCSS("opacity", "1");
-      } else {
-        expect(parseFloat(await toggle.evaluate((node) => getComputedStyle(node).opacity))).toBeGreaterThan(0);
-      }
+      // Discreet overlay: hidden until the animation itself is clicked, on
+      // every pointer type; the click reveals only the pause button.
+      expect(await toggle.evaluate((node) => getComputedStyle(node).opacity)).toBe("0");
+      await figure.click();
+      await expect(toggle).toHaveCSS("opacity", "1");
       await toggle.click();
       await expect(toggle).toHaveAttribute("aria-pressed", "true");
       expect(
@@ -101,8 +97,7 @@ for (const lang of ["fr", "en"] as const)
           .locator('[data-animation-figure="companion"] .character')
           .evaluate((node) => getComputedStyle(node).animationPlayState),
       ).toBe("paused");
-      // Resume on a second click.
-      await page.locator('[data-animation-figure="companion"]').hover();
+      // Resume on a second click (the button stays visible while paused).
       await toggleAfterRender.click();
       await expect(toggleAfterRender).toHaveAttribute("aria-pressed", "false");
       expect(

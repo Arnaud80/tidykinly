@@ -275,8 +275,9 @@
 }
 
 /* Per-image pause button: discreet overlay on the animated mascot, revealed
-   on hover and keyboard focus, always visible on touch pointers, hidden when
-   the OS requests reduced motion (animations are already off then). */
+   only when the animation is clicked (the figure carries "animation-controls"),
+   on keyboard focus and while the image is paused, hidden when the OS requests
+   reduced motion (animations are already off then). */
 .animated-figure {
   position: relative;
   margin: 0;
@@ -308,8 +309,8 @@
   opacity: 0;
   transition: opacity var(--motion-feedback, 180ms) ease;
 }
-.animated-figure:hover .animation-toggle,
-.animated-figure:focus-within .animation-toggle,
+.animated-figure.animation-controls .animation-toggle,
+.animated-figure.animation-paused .animation-toggle,
 .animation-toggle:focus-visible { opacity: 1; }
 .animation-toggle:hover { color: var(--color-ink, #183c29); }
 .animation-toggle:focus-visible {
@@ -321,7 +322,7 @@
   animation-play-state: paused !important;
 }
 @media (pointer: coarse) {
-  .animation-toggle { opacity: 0.85; min-width: 44px; min-height: 44px; }
+  .animation-toggle { min-width: 44px; min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .animation-toggle { display: none; }

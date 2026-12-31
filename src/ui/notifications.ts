@@ -263,8 +263,8 @@ export class NotificationCenter {
     const body = daily
       ? fill(this.c("dailyBody"), { household: payload.householdName })
       : recap.totals?.tasks
-        ? fill(this.c("rankingBody"), { period: periodText(payload, lang), leader: leader?.name || "—", points: points(leader?.points, lang) })
-        : fill(this.c("rankingEmpty"), { period: periodText(payload, lang) });
+        ? fill(this.c("rankingBody"), { household: payload.householdName, period: periodText(payload, lang), leader: leader?.name || "—", points: points(leader?.points, lang) })
+        : fill(this.c("rankingEmpty"), { household: payload.householdName, period: periodText(payload, lang) });
     return {
       tag: this.c(daily ? "dailyTag" : "rankingTag"),
       title: this.c(daily ? "dailyTitle" : "rankingTitle"),
