@@ -1,6 +1,6 @@
 {
   "name": "tidykinly",
-  "version": "0.26.5",
+  "version": "0.26.6",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,7 +20,8 @@
     "notifications:dispatch": "node --experimental-strip-types scripts/notifications-dispatch.mjs",
     "notifications:scheduler": "node --experimental-strip-types scripts/notifications-dispatch.mjs --watch",
     "prod:auth:diff": "supabase --workdir infrastructure/production config diff --remote=xcyaojjayzyomqnpreel",
-    "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes"
+    "prod:auth:push": "supabase --workdir infrastructure/production config push --remote=xcyaojjayzyomqnpreel --yes",
+    "test:coverage": "node scripts/coverage-lcov.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.121.0",
